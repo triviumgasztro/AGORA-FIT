@@ -57,7 +57,7 @@ export default function DietUploadPage() {
           </p>
 
           <section>
-            <h2 className="font-display text-[1.0625rem] font-bold text-ink">Mi történik a feltöltés után?</h2>
+            <h2 className="type-title text-ink">Mi történik a feltöltés után?</h2>
             <ol className="mt-5 flex flex-col">
               {process.map((step, i) => (
                 <li key={step.title} className="relative flex gap-4 pb-6 last:pb-0">
@@ -80,7 +80,7 @@ export default function DietUploadPage() {
           </section>
 
           <section>
-            <h2 className="font-display text-[1.0625rem] font-bold text-ink">Korábbi étrendjeid</h2>
+            <h2 className="type-title text-ink">Korábbi étrendjeid</h2>
             <ul className="mt-2">
               {uploadedDiets.map((diet) => (
                 <li key={diet.id} className="flex items-start gap-3 border-b border-sand-200 py-3.5 last:border-0">

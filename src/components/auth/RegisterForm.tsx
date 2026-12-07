@@ -34,7 +34,7 @@ export function RegisterForm() {
 
   return (
     <div>
-      <h1 className="font-display text-2xl font-bold leading-tight text-ink">Regisztráció</h1>
+      <h1 className="type-display text-ink">Regisztráció</h1>
       <p className="mt-1 text-[14px] text-muted">
         Hozd létre a fiókod, töltsd fel az edződ étrendjét, és rendeld meg az első étkezéseidet.
       </p>

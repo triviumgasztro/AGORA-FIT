@@ -14,7 +14,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_80%_at_20%_0%,rgb(255_255_255/0.07),transparent_60%)]"
         />
         <Logo tone="light" size="lg" href="/belepes" className="relative" />
-        <p className="relative mt-4 max-w-xs text-[14.5px] leading-relaxed text-cream/75 lg:mt-0 lg:max-w-sm lg:font-display lg:text-[1.75rem] lg:font-semibold lg:leading-snug lg:text-cream">
+        <p className="relative mt-4 max-w-xs text-[14.5px] leading-relaxed text-cream/75 lg:mt-0 lg:max-w-sm lg:font-display lg:text-[2.125rem] lg:font-medium lg:leading-tight lg:text-cream">
           Az edződ étrendje szerint, frissen, az AGORA konyhájából.
         </p>
         <p className="relative hidden text-[12.5px] text-cream/55 lg:block">AGORA Étterem és Kávézó</p>

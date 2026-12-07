@@ -53,24 +53,22 @@ export function ScreenHeader({
   account?: boolean;
 }) {
   return (
-    <header className="mb-7 lg:mb-10">
+    <header className="mb-7 lg:mb-9">
       {back && (
         <Link
           href={back.href}
           transitionTypes={["nav-back"]}
-          className="press -ml-1.5 mb-3 inline-flex h-9 items-center gap-0.5 pr-2 text-[14px] font-medium text-forest-800"
+          className="press -ml-1.5 mb-3 inline-flex h-9 items-center gap-0.5 pr-2 text-[1rem] font-medium text-forest-800"
         >
           <ChevronLeft className="size-5" strokeWidth={1.75} aria-hidden />
           {back.label}
         </Link>
       )}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-          <h1 className="mt-1 font-display text-[1.875rem] font-bold leading-[1.12] text-ink lg:text-[2.125rem]">
-            {title}
-          </h1>
-          {description && <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">{description}</p>}
+          <h1 className={cn("type-display text-ink", eyebrow && "mt-2")}>{title}</h1>
+          {description && <p className="type-body mt-2 max-w-xl text-muted">{description}</p>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {action}
@@ -85,8 +83,8 @@ export function ScreenHeader({
 export function SectionTitle({ title, trailing, className }: { title: ReactNode; trailing?: ReactNode; className?: string }) {
   return (
     <div className={cn("mb-3 flex items-baseline justify-between gap-4", className)}>
-      <h2 className="font-display text-[1.0625rem] font-bold text-ink">{title}</h2>
-      {trailing && <div className="text-[13.5px] text-muted">{trailing}</div>}
+      <h2 className="type-title text-ink">{title}</h2>
+      {trailing && <div className="type-small text-muted">{trailing}</div>}
     </div>
   );
 }

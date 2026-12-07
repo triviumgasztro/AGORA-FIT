@@ -44,7 +44,7 @@ export function DaySheet({
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
             <p className="text-[13px] text-muted">{kept.length} / 5 étkezés</p>
-            <p className="font-display text-[1.0625rem] font-bold text-ink tabular">{formatFt(subtotal)}</p>
+            <p className="type-title text-ink tabular">{formatFt(subtotal)}</p>
           </div>
           <Button onClick={onClose} className="min-w-28">
             Kész

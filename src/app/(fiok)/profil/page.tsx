@@ -20,12 +20,12 @@ export default function ProfilePage() {
       <ScreenHeader title="Fiók" account={false} />
 
       <div className="mb-9 flex items-center gap-4">
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-full bg-forest-800 font-display text-[1.25rem] font-bold text-cream">
+        <span className="type-title flex size-16 shrink-0 items-center justify-center rounded-full bg-forest-800 text-cream">
           {customer.lastName[0]}
           {customer.firstName[0]}
         </span>
         <div className="min-w-0">
-          <p className="font-display text-[1.25rem] font-bold text-ink">{customerFullName}</p>
+          <p className="type-title text-ink">{customerFullName}</p>
           <p className="truncate text-[14px] text-muted">{customer.email}</p>
           <p className="text-[13px] text-muted">Ügyfél {formatDateLong(customer.memberSince)} óta</p>
         </div>

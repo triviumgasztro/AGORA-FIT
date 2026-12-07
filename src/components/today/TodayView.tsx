@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Clock, Truck } from "lucide-react";
 import { AccountButton, SectionTitle } from "@/components/app/Screen";
-import { CalorieRing, MacroBars } from "@/components/app/Progress";
+import { MacroBars } from "@/components/app/Progress";
 import { MealImage } from "@/components/meals/MealImage";
 import { MealSheet } from "@/components/meals/MealSheet";
 import { MEAL_SLOTS, currentDiet, dayLabel, slotLabel } from "@/data/meal-plan";
@@ -79,102 +79,144 @@ export function TodayView({
           : `${dayLabel(dayKeyOf(delivery.date)).toLowerCase()}, ${formatDateShort(delivery.date)}`
       : null;
 
+  const minutesUntil = next?.when === "Ma" ? toMinutes(slotTime(next.meal)) - minutes : null;
+  const countdown =
+    minutesUntil === null
+      ? next
+        ? `Holnap ${slotTime(next.meal)}`
+        : null
+      : minutesUntil < 60
+        ? `${minutesUntil} perc múlva`
+        : `${Math.floor(minutesUntil / 60)} óra ${minutesUntil % 60 ? `${minutesUntil % 60} perc ` : ""}múlva`;
+  const nextValues = next ? mealNutrition(next.meal) : null;
+  const eaten = plan ? plan.meals.filter((m) => toMinutes(slotTime(m)) <= minutes) : [];
+  const eatenKcal = eaten.reduce((sum, m) => sum + mealNutrition(m).kcal, 0);
+
   return (
     <>
       <header className="flex items-start justify-between gap-4">
-        <div className="min-w-0 animate-fade">
+        <div className="min-w-0 animate-rise-slow">
           <p className="eyebrow">
             {dayLabel(dayKeyOf(today))}, {formatDateShort(today)}
           </p>
-          <h1 className="mt-1.5 font-display text-[1.625rem] font-bold leading-tight text-ink lg:text-[1.875rem]">
-            {hello.title}
-          </h1>
-          <p className="mt-1 text-[15px] text-muted">{hello.line}</p>
+          <h1 className="type-title mt-2 text-[1.625rem] text-ink lg:type-display">{hello.title}</h1>
+          <p className="type-small mt-1 text-muted">{hello.line}</p>
         </div>
         <AccountButton />
       </header>
 
-      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-10 lg:mt-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-12">
-        {/* Next meal */}
-        <section aria-label="Következő étkezés" className="animate-rise">
-          <p className="eyebrow mb-2.5">Következő étkezés</p>
-          {next ? (
+      <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-11 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-14">
+        {/* The next meal – the hero of the screen */}
+        <section aria-label="Következő étkezés">
+          {next && nextValues ? (
             <>
               <button
                 type="button"
                 onClick={() => setOpen(next)}
-                className="press group relative block w-full overflow-hidden rounded-[var(--radius-photo)] text-left"
+                aria-label={`${next.meal.name} – részletek`}
+                className="press relative -mx-1 block w-[calc(100%+0.5rem)] animate-rise-slow overflow-hidden rounded-[1.875rem] text-left shadow-[0_30px_50px_-36px_rgb(40_30_15/0.55)] [animation-delay:60ms] lg:mx-0 lg:w-full"
               >
                 <MealImage
                   src={next.meal.image}
                   alt={next.meal.name}
                   slot={next.meal.slot}
                   priority
-                  className={cn("w-full", next.meal.image ? "aspect-[4/3] lg:aspect-[5/4]" : "aspect-[16/10]")}
+                  caption
+                  sizes="(min-width: 1024px) 720px, 100vw"
+                  className="aspect-[10/11] w-full sm:aspect-[16/11] lg:aspect-[16/10]"
                 />
-                {next.meal.image && (
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgb(12_20_17/0.62)] via-[rgb(12_20_17/0.25)] to-transparent px-5 pb-4 pt-16 text-white">
-                    <span className="block text-[13px] text-white/85">
-                      {next.when} {slotTime(next.meal)} · {slotLabel(next.meal.slot)}
-                    </span>
-                    <span className="mt-0.5 block font-display text-[1.375rem] font-bold leading-snug">{next.meal.name}</span>
+                {countdown && (
+                  <span className="absolute left-4 top-4 inline-flex h-[30px] items-center gap-1.5 rounded-full bg-forest-900/80 px-3 text-[13px] font-medium text-cream backdrop-blur-md">
+                    <Clock className="size-3.5" strokeWidth={2} aria-hidden />
+                    {countdown}
                   </span>
                 )}
               </button>
-              {!next.meal.image && (
-                <button type="button" onClick={() => setOpen(next)} className="mt-4 block text-left">
-                  <span className="block text-[13px] text-muted">
-                    {next.when} {slotTime(next.meal)} · {slotLabel(next.meal.slot)}
-                  </span>
-                  <span className="mt-0.5 block font-display text-[1.375rem] font-bold leading-snug text-ink">
-                    {next.meal.name}
-                  </span>
+              <div className="mt-5 flex animate-rise-slow items-end justify-between gap-4 px-1 [animation-delay:120ms] lg:px-0">
+                <div className="min-w-0">
+                  <p className="eyebrow">
+                    Következő · {slotTime(next.meal)} · {slotLabel(next.meal.slot)}
+                  </p>
+                  <h2 className="type-display mt-2 text-ink max-lg:text-[1.875rem]">{next.meal.name}</h2>
+                  <p className="type-small mt-2 text-ink-soft tabular">
+                    <span className="font-semibold text-ink">{formatNumber(nextValues.kcal)} kcal</span> ·{" "}
+                    {formatNumber(nextValues.protein)} g fehérje
+                    <span className="hidden lg:inline">
+                      {" "}
+                      · {formatNumber(nextValues.carbs)} g szénhidrát · {formatNumber(nextValues.fat)} g zsír
+                    </span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpen(next)}
+                  aria-label="Részletek"
+                  className="press mb-0.5 flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-forest-800 shadow-[0_1px_2px_rgb(24_34_31/0.06),0_8px_18px_-12px_rgb(24_34_31/0.3)]"
+                >
+                  <ArrowRight className="size-5" strokeWidth={1.6} aria-hidden />
                 </button>
-              )}
-              <p className="mt-1.5 text-[13.5px] text-muted tabular">
-                {formatNumber(mealNutrition(next.meal).kcal)} kcal · {formatNumber(mealNutrition(next.meal).protein)} g fehérje
-              </p>
+              </div>
             </>
           ) : (
-            <p className="text-[15px] text-muted">Erre a napra nincs érvényes étrended.</p>
+            <p className="type-body text-muted">Erre a napra nincs érvényes étrended.</p>
           )}
         </section>
 
-        <div className="flex flex-col gap-9">
+        <div className="flex flex-col gap-10">
           {/* The rest of today */}
           {plan && (
             <section aria-label="Mai étkezések">
-              <SectionTitle title="Ma" trailing={`${plan.meals.length} étkezés`} />
-              <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-0">
-                {plan.meals.map((meal) => {
+              <SectionTitle
+                title={<><span className="lg:hidden">A nap többi étkezése</span><span className="hidden lg:inline">A nap</span></>}
+                trailing={`${plan.meals.length}-ből ${eaten.length}`}
+              />
+              <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 lg:mx-0 lg:flex-col lg:gap-0 lg:overflow-visible lg:px-0 lg:pb-0">
+                {plan.meals.map((meal, i) => {
                   const past = toMinutes(slotTime(meal)) <= minutes;
                   const isNext = next?.when === "Ma" && next.meal.id === meal.id;
                   return (
-                    <li key={meal.id} className="snap-start lg:border-b lg:border-sand-200 lg:last:border-0">
+                    <li
+                      key={meal.id}
+                      className="w-32 shrink-0 animate-rise-slow snap-start lg:w-auto"
+                      style={{ animationDelay: `${120 + i * 60}ms` }}
+                    >
                       <button
                         type="button"
                         onClick={() => setOpen({ meal, when: "Ma" })}
                         className={cn(
-                          "press flex w-[76px] flex-col gap-1.5 text-left lg:w-full lg:flex-row lg:items-center lg:gap-4 lg:py-2.5",
-                          past && "opacity-45",
+                          "press flex w-full flex-col text-left transition-opacity lg:flex-row lg:items-center lg:gap-3.5 lg:py-2",
+                          past && "opacity-55",
                         )}
                       >
-                        <MealImage
-                          src={meal.image}
-                          alt=""
-                          slot={meal.slot}
-                          sizes="76px"
-                          className={cn(
-                            "size-[76px] shrink-0 rounded-[var(--radius-photo)] lg:size-14 lg:rounded-xl",
-                            isNext && "ring-2 ring-forest-800 ring-offset-2 ring-offset-cream",
+                        <span className="relative shrink-0">
+                          <MealImage
+                            src={meal.image}
+                            alt=""
+                            slot={meal.slot}
+                            sizes="128px"
+                            className={cn(
+                              "size-32 rounded-[1.375rem] lg:size-[54px] lg:rounded-2xl",
+                              isNext && "ring-[1.5px] ring-forest-800 ring-offset-2 ring-offset-cream",
+                            )}
+                          />
+                          {past && (
+                            <span className="absolute right-2 top-2 flex size-6 items-center justify-center rounded-full bg-forest-800 text-cream lg:hidden">
+                              <Check className="size-3.5" strokeWidth={2.6} aria-hidden />
+                            </span>
                           )}
-                        />
-                        <span className="min-w-0">
-                          <span className={cn("block text-[12.5px] tabular", isNext ? "font-semibold text-forest-800" : "text-muted")}>
-                            {slotTime(meal)}
-                            <span className="hidden lg:inline"> · {isNext ? "következik" : slotLabel(meal.slot)}</span>
+                        </span>
+                        <span className="mt-2.5 min-w-0 flex-1 lg:mt-0">
+                          <span className="eyebrow block">
+                            {slotTime(meal)} · {slotLabel(meal.slot)}
                           </span>
-                          <span className="hidden truncate text-[14.5px] font-semibold text-ink lg:block">{meal.name}</span>
+                          <span className="type-small mt-1 line-clamp-2 block font-medium text-ink lg:mt-0.5 lg:truncate">{meal.name}</span>
+                        </span>
+                        <span className="hidden shrink-0 lg:block">
+                          {past ? (
+                            <Check className="size-4 text-forest-800" strokeWidth={2.4} aria-label="Elfogyasztva" />
+                          ) : (
+                            <span className="type-small text-muted tabular">{formatNumber(mealNutrition(meal).kcal)}</span>
+                          )}
                         </span>
                       </button>
                     </li>
@@ -184,38 +226,55 @@ export function TodayView({
             </section>
           )}
 
-          {/* Today's plan, quietly */}
+          {/* Today's numbers, quietly */}
           {totals && (
-            <section aria-label="Mai tápérték" className="flex items-center gap-5">
-              <CalorieRing value={totals.kcal} target={currentDiet.dailyTarget.kcal} />
-              <MacroBars value={totals} target={currentDiet.dailyTarget} className="flex-1" />
+            <section aria-label="Mai tápérték">
+              <div className="flex items-baseline justify-between gap-4">
+                <p className="eyebrow">Ma eddig</p>
+                <p className="type-small text-muted tabular">cél {formatNumber(currentDiet.dailyTarget.kcal)} kcal</p>
+              </div>
+              <p className="mt-2 tabular">
+                <span className="type-display text-ink">{formatNumber(eatenKcal)}</span>{" "}
+                <span className="type-small text-muted">/ {formatNumber(totals.kcal)} kcal ma</span>
+              </p>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-sand-100" aria-hidden>
+                <div
+                  className="h-full origin-left rounded-full bg-forest-800"
+                  style={{
+                    width: `${totals.kcal ? Math.min(100, (eatenKcal / totals.kcal) * 100) : 0}%`,
+                    animation: "bar-fill 700ms var(--ease-out-soft) 200ms both",
+                  }}
+                />
+              </div>
+              <MacroBars value={totals} target={currentDiet.dailyTarget} className="mt-5" />
+              <p className="type-small mt-3 text-muted">A makrók a mai étkezések előírt mennyiségeiből számolva.</p>
             </section>
           )}
 
           {/* One or two quiet status lines */}
-          <section aria-label="Szállítás és rendelés" className="border-t border-sand-200">
+          <section aria-label="Szállítás és rendelés" className="-mt-2">
             {delivery && deliveryDay && (
-              <div className="flex items-center justify-between gap-4 border-b border-sand-200 py-3.5">
+              <div className="flex items-center gap-3.5 border-b border-sand-200 py-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-forest-50 text-forest-800">
+                  <Truck className="size-[18px]" strokeWidth={1.6} aria-hidden />
+                </span>
                 <div className="min-w-0">
-                  <p className="text-[14.5px] font-semibold text-ink">
-                    Szállítás {deliveryDay} {delivery.window}
+                  <p className="type-body font-medium text-ink first-letter:uppercase">
+                    {deliveryDay} {delivery.window}
                   </p>
-                  <p className="text-[13px] text-muted">{delivery.detail}</p>
+                  <p className="type-small truncate text-muted">Kiszállítás · {delivery.detail}</p>
                 </div>
               </div>
             )}
-            <Link
-              href="/rendeles"
-              transitionTypes={["tab"]}
-              className="press flex items-center justify-between gap-4 py-3.5"
-            >
-              <div className="min-w-0">
-                <p className="text-[14.5px] font-semibold text-ink">{ONTO[dayKeyOf(orderDay)]} még rendelhetsz</p>
-                <p className="text-[13px] text-muted">Határidő: ma {DEADLINE_TIME}</p>
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold text-forest-800">
-                Rendelés <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+            <Link href="/rendeles" transitionTypes={["tab"]} className="press flex items-center gap-3.5 py-3.5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brass-light text-brass">
+                <Clock className="size-[18px]" strokeWidth={1.6} aria-hidden />
               </span>
+              <div className="min-w-0 flex-1">
+                <p className="type-body font-medium text-ink">{ONTO[dayKeyOf(orderDay)]} még rendelhetsz</p>
+                <p className="type-small text-muted">Határidő: ma {DEADLINE_TIME}</p>
+              </div>
+              <ChevronRight className="size-5 shrink-0 text-sand-300" strokeWidth={1.6} aria-hidden />
             </Link>
           </section>
         </div>

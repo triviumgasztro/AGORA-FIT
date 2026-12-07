@@ -1,15 +1,19 @@
 import Image from "next/image";
-import { Apple, Cherry, Moon, Sunrise, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import type { MealSlot } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
-/** Calm, food-neutral tones per meal – a placeholder that does not pretend to be a dish. */
-const PLACEHOLDER: Record<MealSlot, { bg: string; fg: string; icon: LucideIcon }> = {
-  reggeli: { bg: "bg-[#ebe3d4]", fg: "text-[#9a8562]", icon: Sunrise },
-  tizorai: { bg: "bg-[#e6e8dc]", fg: "text-[#7f8a63]", icon: Apple },
-  ebed: { bg: "bg-[#dfe6e0]", fg: "text-[#5f7d70]", icon: UtensilsCrossed },
-  uzsonna: { bg: "bg-[#efe2dc]", fg: "text-[#a8786a]", icon: Cherry },
-  vacsora: { bg: "bg-[#dfe1e3]", fg: "text-[#6c7680]", icon: Moon },
+/**
+ * Placeholder tones per meal: a linen background and the soft colours of a
+ * plate seen from above. Deliberately abstract – it marks where AGORA's own
+ * photo goes and does not pretend to be the dish.
+ */
+const PLACEHOLDER: Record<MealSlot, { bg: string; a: string; b: string; c: string }> = {
+  reggeli: { bg: "#e9dfcd", a: "#dcc497", b: "#b98d5a", c: "#efe2c4" },
+  tizorai: { bg: "#e8e6dc", a: "#efe6d2", b: "#d9a27a", c: "#f6f1e6" },
+  ebed: { bg: "#e2e4d8", a: "#cfa46c", b: "#7e9a5c", c: "#e8d6b2" },
+  uzsonna: { bg: "#efe3dc", a: "#f3e7df", b: "#d88a86", c: "#f8f3ee" },
+  vacsora: { bg: "#e3e1dd", a: "#dd9a70", b: "#86a061", c: "#ecc79a" },
 };
 
 /**
@@ -36,16 +40,22 @@ export function MealImage({
   caption?: boolean;
 }) {
   const p = PLACEHOLDER[slot];
-  const Icon = p.icon;
   return (
-    <div className={cn("relative overflow-hidden", !src && p.bg, className)}>
+    <div
+      className={cn("relative overflow-hidden", !src && "meal-placeholder", className)}
+      style={src ? undefined : ({ "--ph-bg": p.bg, "--ph-a": p.a, "--ph-b": p.b, "--ph-c": p.c } as CSSProperties)}
+    >
       {src ? (
         <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" />
       ) : (
-        <div aria-hidden className={cn("absolute inset-0 flex flex-col items-center justify-center gap-2", p.fg)}>
-          <Icon className="size-[clamp(18px,22%,44px)] opacity-70" strokeWidth={1.25} />
-          {caption && <span className="text-[11px] font-medium tracking-wide opacity-80">Fotó hamarosan</span>}
-        </div>
+        <>
+          <span aria-hidden className="meal-plate" />
+          {caption && (
+            <span className="absolute bottom-3 left-3 rounded-full bg-paper/75 px-2 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-ink/55 backdrop-blur-sm">
+              AGORA fotó hamarosan
+            </span>
+          )}
+        </>
       )}
     </div>
   );

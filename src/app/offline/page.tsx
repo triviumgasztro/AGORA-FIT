@@ -7,7 +7,7 @@ export default function OfflinePage() {
   return (
     <main className="screen-x flex min-h-dvh flex-col items-center justify-center text-center">
       <WifiOff className="size-7 text-forest-800" strokeWidth={1.5} aria-hidden />
-      <h1 className="mt-5 font-display text-2xl font-bold text-ink">Nincs internetkapcsolat</h1>
+      <h1 className="type-display mt-5 text-ink">Nincs internetkapcsolat</h1>
       <p className="mt-2 max-w-xs text-[15px] leading-relaxed text-muted">
         A korábban megnyitott oldalak így is elérhetők. A rendeléshez kapcsolat kell – próbáld újra, amint újra
         online vagy.

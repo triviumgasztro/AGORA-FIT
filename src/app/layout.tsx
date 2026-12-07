@@ -1,16 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Manrope } from "next/font/google";
+import { Fraunces, Geist } from "next/font/google";
 import { ServiceWorker } from "@/components/app/ServiceWorker";
 import "./globals.css";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+/** Titles, dish names and totals: a warm, characterful serif with optical sizes. */
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
   subsets: ["latin", "latin-ext"],
+  axes: ["opsz"],
   display: "swap",
 });
 
-const inter = Inter({
-  variable: "--font-inter",
+/** Text and numbers: a modern, compact grotesque with tabular figures. */
+const geist = Geist({
+  variable: "--font-geist",
   subsets: ["latin", "latin-ext"],
   display: "swap",
 });
@@ -36,7 +39,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="hu" className={`${manrope.variable} ${inter.variable} antialiased`}>
+    <html lang="hu" className={`${fraunces.variable} ${geist.variable} antialiased`}>
       <body className="min-h-dvh">
         {children}
         <ServiceWorker />

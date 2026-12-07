@@ -41,7 +41,7 @@ export function OrderSummary({
   return (
     <div className="rounded-[var(--radius-photo)] bg-white p-6 shadow-[0_1px_2px_rgb(16_22_20/0.04),0_12px_32px_-18px_rgb(16_22_20/0.18)]">
       <p className="eyebrow">Összesítő · {quote.mealCount} adag</p>
-      <p className="mt-1 font-display text-[1.0625rem] font-bold text-ink">{weekLabel}</p>
+      <p className="type-title mt-1 text-ink">{weekLabel}</p>
 
       <dl className="mt-5 border-t border-sand-200 pt-3">
         <Row label={`Ételek (${quote.mealCount} adag)`} value={formatFt(quote.mealsSubtotal)} />
@@ -71,7 +71,7 @@ export function OrderSummary({
 
       <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-4">
         <span className="text-sm font-semibold text-ink">Fizetendő (becsült)</span>
-        <span key={quote.total} className="animate-fade whitespace-nowrap font-display text-2xl font-bold leading-none text-forest-800 tabular">{formatFt(quote.total)}</span>
+        <span key={quote.total} className="type-display animate-fade whitespace-nowrap text-forest-800 tabular">{formatFt(quote.total)}</span>
       </div>
       <p className="mt-2 text-[12px] text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
 

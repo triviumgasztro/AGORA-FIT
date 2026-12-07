@@ -33,7 +33,7 @@ export function CalorieRing({ value, target, size = 64 }: { value: number; targe
         />
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center leading-none">
-        <span className="font-display text-[13px] font-bold tabular text-ink">{fmt.format(value)}</span>
+        <span className="text-[13px] font-semibold tabular text-ink">{fmt.format(value)}</span>
         <span className="mt-0.5 text-[9.5px] text-muted">kcal</span>
       </span>
       <span className="sr-only">
@@ -49,28 +49,27 @@ const MACROS = [
   { key: "fat", label: "Zsír", color: "bg-macro-fat" },
 ] as const;
 
-/** Three thin macro bars – small, never the centre of attention. */
+/** Three thin macro bars side by side – small, never the centre of attention. */
 export function MacroBars({ value, target, className }: { value: Nutrition; target: Nutrition; className?: string }) {
   return (
-    <dl className={cn("grid gap-2.5", className)}>
+    <dl className={cn("grid grid-cols-3 gap-4", className)}>
       {MACROS.map((m, i) => {
         const v = value[m.key];
         const t = target[m.key];
         const share = t > 0 ? Math.min(1, v / t) : 0;
         return (
-          <div key={m.key}>
-            <div className="flex items-baseline justify-between text-[12px]">
-              <dt className="text-muted">{m.label}</dt>
-              <dd className="tabular text-ink-soft">
-                {fmt.format(v)} <span className="text-muted">/ {fmt.format(t)} g</span>
-              </dd>
-            </div>
-            <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-sand-200" aria-hidden>
+          <div key={m.key} className="min-w-0">
+            <dt className="type-small text-muted">{m.label}</dt>
+            <dd className="mt-0.5 tabular">
+              <span className="type-body font-medium text-ink">{fmt.format(v)}</span>{" "}
+              <span className="type-small text-muted">/ {fmt.format(t)} g</span>
+            </dd>
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-sand-100" aria-hidden>
               <div
                 className={cn("h-full origin-left rounded-full", m.color)}
                 style={{
                   width: `${share * 100}%`,
-                  animation: `bar-fill 900ms var(--ease-out-soft) ${200 + i * 70}ms both`,
+                  animation: `bar-fill 700ms var(--ease-out-soft) ${250 + i * 70}ms both`,
                 }}
               />
             </div>
@@ -93,7 +92,7 @@ export function NutritionRow({ value, className }: { value: Nutrition; className
     <dl className={cn("grid grid-cols-4 gap-3", className)}>
       {items.map(([v, l]) => (
         <div key={l}>
-          <dd className="font-display text-[1.125rem] font-bold tabular text-ink">{v}</dd>
+          <dd className="type-title tabular text-ink">{v}</dd>
           <dt className="text-[12px] text-muted">{l}</dt>
         </div>
       ))}

@@ -349,7 +349,7 @@ export function OrderFlow() {
                   <ChevronLeft className="size-5" strokeWidth={1.75} aria-hidden />
                 </button>
               )}
-              <h2 className="font-display text-[1.375rem] font-bold leading-tight text-ink">{STEPS[step].title}</h2>
+              <h2 className="type-title text-ink">{STEPS[step].title}</h2>
             </div>
 
             {/* ------------------------------------------------------ 1. Napok */}
@@ -443,7 +443,7 @@ export function OrderFlow() {
                 )}
 
                 <fieldset>
-                  <legend className="font-display text-[1.0625rem] font-bold text-ink">Étkezések minden napra</legend>
+                  <legend className="type-title text-ink">Étkezések minden napra</legend>
                   <p className="mt-1 text-[13.5px] text-muted">
                     Minden kiválasztott napra érvényes; napokra lebontva a napra koppintva állíthatod.
                   </p>
@@ -471,7 +471,7 @@ export function OrderFlow() {
                 {dates.length > 0 && (
                   <section aria-labelledby="basket-title">
                     <div className="mb-1 flex items-baseline justify-between gap-3">
-                      <h3 id="basket-title" className="font-display text-[1.0625rem] font-bold text-ink">
+                      <h3 id="basket-title" className="type-title text-ink">
                         Kiválasztva · {orderedDates.length} nap, {quote.mealCount} adag
                       </h3>
                       <button type="button" onClick={() => update(() => ({}))} className="press text-[13px] font-medium text-forest-800 hover:underline">
@@ -609,7 +609,7 @@ export function OrderFlow() {
                 </dl>
 
                 <section aria-labelledby="lines-title">
-                  <h3 id="lines-title" className="font-display text-[1.0625rem] font-bold text-ink">
+                  <h3 id="lines-title" className="type-title text-ink">
                     Étkezések · {quote.mealCount} adag
                   </h3>
                   <p className="mt-1 text-[13.5px] text-muted">Pontosan az előírt összetevőkből és mennyiségekben. Koppints egy étkezésre a részletekért.</p>
@@ -639,7 +639,7 @@ export function OrderFlow() {
                   ))}
                   <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-3">
                     <dt className="font-semibold text-ink">Végösszeg</dt>
-                    <dd className="whitespace-nowrap font-display text-[1.375rem] font-bold text-forest-800 tabular">{formatFt(quote.total)}</dd>
+                    <dd className="type-title whitespace-nowrap text-forest-800 tabular">{formatFt(quote.total)}</dd>
                   </div>
                   <p className="mt-1 text-[12.5px] text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
                 </dl>
@@ -720,7 +720,7 @@ export function OrderFlow() {
       >
         <div className="mx-auto flex max-w-[1120px] items-center gap-4 px-5 py-3">
           <div className="min-w-0 flex-1" aria-live="polite">
-            <p key={quote.total} className="animate-fade font-display text-[1.1875rem] font-bold leading-tight text-ink tabular">
+            <p key={quote.total} className="type-title animate-fade text-ink tabular">
               {formatFt(quote.total)}
             </p>
             {quote.minimumShortfall > 0 ? (

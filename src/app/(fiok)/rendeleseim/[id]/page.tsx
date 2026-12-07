@@ -39,7 +39,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
     <Screen className="max-w-3xl">
       <ScreenHeader back={{ href: "/rendeleseim", label: "Rendeléseim" }} eyebrow={<OrderStatusLabel status={order.status} />} title={orderPeriod(order)} />
 
-      <p className="-mt-3 mb-8 font-display text-[1.75rem] font-bold text-forest-800 tabular">{formatFt(order.total)}</p>
+      <p className="type-display -mt-3 mb-8 text-forest-800 tabular">{formatFt(order.total)}</p>
 
       <dl>
         {rows.map(([label, value]) => (

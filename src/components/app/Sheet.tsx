@@ -56,7 +56,7 @@ export function Sheet({
         <div aria-hidden className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-sand-300 lg:hidden" />
         <div className="flex shrink-0 items-start justify-between gap-4 px-5 pb-3 pt-4 lg:px-7 lg:pt-7">
           <div className="min-w-0">
-            <h2 id={titleId} className="font-display text-[1.375rem] font-bold leading-tight text-ink">
+            <h2 id={titleId} className="type-title text-ink">
               {title}
             </h2>
             {description && <p className="mt-1 text-[13.5px] text-muted">{description}</p>}

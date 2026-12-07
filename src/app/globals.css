@@ -36,8 +36,8 @@
   --color-macro-carbs: #c49a55;
   --color-macro-fat: #b56f55;
 
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
 
   --radius-card: 0.5rem;
   --radius-photo: 1rem;
@@ -45,10 +45,14 @@
   --radius-control: 0.875rem;
 
   --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+  /* A small overshoot for selections: lively, never bouncy. */
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   --animate-rise: rise 260ms var(--ease-out-soft) both;
   --animate-fade: fade-in 200ms var(--ease-out-soft) both;
   --animate-pulse-soft: pulse-soft 1.4s ease-in-out infinite;
+  --animate-pop: pop 300ms var(--ease-spring) both;
+  --animate-rise-slow: rise 420ms var(--ease-out-soft) both;
 }
 
 @layer base {
@@ -61,7 +65,9 @@
     background-color: var(--color-cream);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: "tnum" 0, "lnum" 1;
+    font-size: 1rem;
+    line-height: 1.45;
+    font-feature-settings: "lnum" 1;
     overscroll-behavior-y: none;
   }
 
@@ -78,20 +84,63 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
 }
 
-/* Small section label – sentence case, quiet. */
-@utility eyebrow {
-  font-size: 0.8125rem;
-  line-height: 1.25rem;
+/*
+ * Type system – five sizes only (docs/dizajn/v2/koncepcio.md):
+ * display 34 · title 22 (Fraunces) · body 16 · small 13 · label 11 (Geist).
+ */
+@utility type-display {
+  font-family: var(--font-display);
+  font-size: 2.125rem;
+  line-height: 1.08;
   font-weight: 500;
+  letter-spacing: -0.012em;
+  font-variation-settings: "opsz" 60;
+}
+
+@utility type-title {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.008em;
+  font-variation-settings: "opsz" 36;
+}
+
+@utility type-body {
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+@utility type-small {
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+/* Small section label – uppercase, spaced, quiet. */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
   color: var(--color-muted);
 }
 
 @utility tabular {
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* The soft lift used by the few real surfaces (summary, delivery card, sheets). */
+@utility surface {
+  background-color: white;
+  border-radius: 1.5rem;
+  box-shadow:
+    0 1px 2px rgb(24 34 31 / 0.05),
+    0 14px 34px -24px rgb(24 34 31 / 0.4);
 }
 
 @utility hairline {
@@ -138,6 +187,18 @@
   }
 }
 
+@keyframes pop {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
 @keyframes pulse-soft {
   50% {
     opacity: 0.55;
@@ -155,6 +216,43 @@
   from {
     transform: scaleX(0);
   }
+}
+
+/* ------------------------------------------------- photo placeholder */
+/* A plate from above in the meal's tones, until AGORA's own photo arrives. */
+.meal-placeholder {
+  isolation: isolate;
+  background:
+    radial-gradient(90% 70% at 15% 10%, rgb(255 255 255 / 0.5), transparent 55%),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.018) 0 2px, transparent 2px 5px),
+    var(--ph-bg);
+}
+.meal-plate {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(74%, 74cqh, 520px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fbf9f5 0 58%, #f1ece3 59% 63%, #fbf9f5 64% 100%);
+  box-shadow:
+    0 22px 40px -18px rgb(40 30 15 / 0.45),
+    0 2px 6px rgb(40 30 15 / 0.12);
+}
+.meal-plate::after {
+  content: "";
+  position: absolute;
+  inset: 21%;
+  border-radius: 50%;
+  filter: blur(5px);
+  background:
+    radial-gradient(40% 45% at 35% 38%, var(--ph-a) 0 60%, transparent 62%),
+    radial-gradient(38% 40% at 66% 60%, var(--ph-b) 0 60%, transparent 62%),
+    radial-gradient(circle, var(--ph-c) 0 70%, transparent 72%);
+}
+.meal-placeholder {
+  container-type: size;
 }
 
 /* ---------------------------------------------------------------- sheets */
