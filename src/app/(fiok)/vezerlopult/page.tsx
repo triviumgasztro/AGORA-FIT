@@ -137,7 +137,9 @@ export default function DashboardPage() {
                   href={`/etrend/${today.day}`}
                   className="group flex h-full flex-col overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-paper transition-colors hover:border-forest-800/40"
                 >
-                  <MealImage src={meal.image} alt={meal.name} slot={meal.slot} className="aspect-[4/3]" sizes="(min-width: 1280px) 240px, 50vw" />
+                  {meal.image && (
+                    <MealImage src={meal.image} alt={meal.name} slot={meal.slot} className="aspect-[4/3]" sizes="(min-width: 1280px) 240px, 50vw" />
+                  )}
                   <div className="flex flex-1 flex-col p-4">
                     <p className="eyebrow text-forest-700">
                       {s.label} · {s.time}

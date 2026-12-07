@@ -3,6 +3,7 @@ import type { Meal } from "@/lib/types";
 import { getFood } from "@/data/foods";
 import { MEAL_SLOTS } from "@/data/meal-plan";
 import { formatQuantity, mealNutrition } from "@/lib/nutrition";
+import { cn } from "@/lib/cn";
 import { MealImage } from "./MealImage";
 import { NutritionGrid } from "./Nutrition";
 
@@ -12,8 +13,16 @@ export function MealCard({ meal }: { meal: Meal }) {
   const nutrition = mealNutrition(meal);
 
   return (
-    <article className="grid overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-paper md:grid-cols-[220px_1fr]">
-      <MealImage src={meal.image} alt={meal.name} slot={meal.slot} className="aspect-[16/9] md:aspect-auto md:h-full" />
+    <article
+      className={cn(
+        "grid overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-paper",
+        meal.image && "md:grid-cols-[260px_1fr]",
+      )}
+    >
+      {/* The photo column only appears once the dish has a real photo. */}
+      {meal.image && (
+        <MealImage src={meal.image} alt={meal.name} slot={meal.slot} className="aspect-[4/3] md:aspect-auto md:h-full" />
+      )}
       <div className="flex flex-col gap-5 p-5 sm:p-6">
         <header>
           <p className="eyebrow flex items-center gap-2 text-forest-700">
