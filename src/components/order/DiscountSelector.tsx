@@ -1,19 +1,11 @@
 "use client";
 
-import { BadgePercent, CreditCard, UserCheck } from "lucide-react";
-import { ChoiceCard } from "@/components/ui/ChoiceCard";
 import { TextField } from "@/components/ui/Field";
-import { Notice } from "@/components/ui/Notice";
 import { DISCOUNTS } from "@/data/ordering";
 import { PREPAID_WEEKLY_RULE } from "@/data/discounts";
 import type { DiscountId } from "@/lib/types";
 import { formatFt } from "@/lib/format";
-
-const icons = {
-  nincs: <BadgePercent className="size-5" strokeWidth={1.5} />,
-  elore_fizetett: <CreditCard className="size-5" strokeWidth={1.5} />,
-  edzoi_ajanlas: <UserCheck className="size-5" strokeWidth={1.5} />,
-};
+import { cn } from "@/lib/cn";
 
 /**
  * Single-choice discount picker. A radio group is used deliberately:
@@ -39,56 +31,87 @@ export function DiscountSelector({
   prepaidAvailable?: boolean;
 }) {
   return (
-    <fieldset className="flex flex-col gap-4">
+    <fieldset>
       <legend className="sr-only">Kedvezmény kiválasztása</legend>
-      <Notice tone="info">
-        Egy rendeléshez <strong className="font-semibold">egy kedvezmény</strong> választható – a kedvezmények nem
-        vonhatók össze. A kedvezmény az ételek árára vonatkozik.
-      </Notice>
-
-      <div className="flex flex-col gap-3">
+      <ul>
         {DISCOUNTS.map((d) => {
           const disabled = d.id === "elore_fizetett" && !prepaidAvailable;
+          const checked = value === d.id;
+          const saving = !disabled ? amounts[d.id] : undefined;
           return (
-            <ChoiceCard
-              key={d.id}
-              name="discount"
-              value={d.id}
-              checked={value === d.id}
-              disabled={disabled}
-              onChange={() => onChange(d.id)}
-              icon={icons[d.id]}
-              title={d.rate ? `${d.label} · −${Math.round(d.rate * 100)}%` : d.label}
-              description={
-                disabled
-                  ? `Azokra a hetekre jár, amelyekben legalább ${PREPAID_WEEKLY_RULE.conditions?.minDaysPerWeek ?? 1} napra rendelsz – ebben a kosárban nincs ilyen hét.`
-                  : d.description
-              }
-              meta={!disabled && amounts[d.id] ? `−${formatFt(amounts[d.id]!)}` : undefined}
-            />
+            <li key={d.id} className="border-b border-sand-200 last:border-0">
+              <label
+                className={cn(
+                  "flex items-start gap-3.5 py-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest-700",
+                  disabled ? "cursor-not-allowed" : "press cursor-pointer",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="discount"
+                  value={d.id}
+                  checked={checked}
+                  disabled={disabled}
+                  onChange={() => onChange(d.id)}
+                  className="sr-only"
+                />
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150",
+                    checked ? "border-forest-800" : "border-sand-300",
+                    disabled && "border-sand-200",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-2.5 rounded-full bg-forest-800 transition-transform duration-150",
+                      checked ? "scale-100" : "scale-0",
+                    )}
+                  />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className={cn("block text-[15px] font-medium", disabled ? "text-muted" : "text-ink")}>
+                    {d.label}
+                    {d.rate > 0 && <span className="text-muted"> · −{Math.round(d.rate * 100)}%</span>}
+                  </span>
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-muted">
+                    {disabled
+                      ? `Azokra a hetekre jár, amelyekben legalább ${PREPAID_WEEKLY_RULE.conditions?.minDaysPerWeek ?? 1} napra rendelsz – ebben a rendelésben nincs ilyen hét.`
+                      : d.description}
+                  </span>
+                </span>
+                {saving ? (
+                  <span className="shrink-0 pt-0.5 text-[14px] font-semibold text-brass tabular">−{formatFt(saving)}</span>
+                ) : null}
+              </label>
+
+              {checked && d.id === "edzoi_ajanlas" && (
+                <div className="animate-rise pb-5 pl-[2.125rem]">
+                  <TextField
+                    label="Személyi edzői ajánlói kód"
+                    value={trainerCode}
+                    onChange={(e) => onTrainerCodeChange(e.target.value.toUpperCase())}
+                    placeholder="pl. SZABO-D-24"
+                    hint="A kódot a rendelés véglegesítésekor ellenőrizzük."
+                    error={trainerCodeError}
+                  />
+                </div>
+              )}
+              {checked && d.id === "elore_fizetett" && (
+                <p className="animate-rise -mt-1 pb-4 pl-[2.125rem] text-[13px] leading-relaxed text-[#6b5326]">
+                  Az előre fizetés a teljes rendelés kifizetését jelenti a véglegesítéskor. Az online fizetés a következő
+                  fejlesztési fázisban kerül bekötésre.
+                </p>
+              )}
+            </li>
           );
         })}
-      </div>
-
-      {value === "edzoi_ajanlas" && (
-        <div className="rounded-lg border border-sand-200 bg-paper p-5">
-          <TextField
-            label="Személyi edzői ajánlói kód"
-            value={trainerCode}
-            onChange={(e) => onTrainerCodeChange(e.target.value.toUpperCase())}
-            placeholder="pl. SZABO-D-24"
-            hint="A kódot a rendelés véglegesítésekor ellenőrizzük."
-            error={trainerCodeError}
-          />
-        </div>
-      )}
-
-      {value === "elore_fizetett" && (
-        <Notice tone="warning">
-          Az előre fizetés a teljes rendelés kifizetését jelenti a véglegesítéskor. Az online fizetés a következő
-          fejlesztési fázisban kerül bekötésre.
-        </Notice>
-      )}
+      </ul>
+      <p className="mt-3 text-[13px] text-muted">
+        Egy rendeléshez egy kedvezmény választható, a kedvezmények nem vonhatók össze. A kedvezmény az ételek árára
+        vonatkozik.
+      </p>
     </fieldset>
   );
 }

@@ -39,9 +39,9 @@ export function OrderSummary({
   const packagingInfo = PACKAGING_OPTIONS.find((p) => p.id === packaging);
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-5">
-      <p className="text-[13px] font-medium text-muted">Kosár · {quote.mealCount} étkezés</p>
-      <p className="mt-2 font-display text-lg font-semibold text-ink">{weekLabel}</p>
+    <div className="rounded-[var(--radius-photo)] bg-white p-6 shadow-[0_1px_2px_rgb(16_22_20/0.04),0_12px_32px_-18px_rgb(16_22_20/0.18)]">
+      <p className="eyebrow">Összesítő · {quote.mealCount} adag</p>
+      <p className="mt-1 font-display text-[1.0625rem] font-bold text-ink">{weekLabel}</p>
 
       <dl className="mt-5 border-t border-sand-200 pt-3">
         <Row label={`Ételek (${quote.mealCount} adag)`} value={formatFt(quote.mealsSubtotal)} />
@@ -58,7 +58,7 @@ export function OrderSummary({
       </dl>
 
       {quote.minimumShortfall > 0 && (
-        <div className="mt-3 rounded-md bg-brass-light px-3.5 py-3 text-[13px] text-[#5f4718]" role="status">
+        <div className="mt-3 rounded-[var(--radius-control)] bg-brass-light px-3.5 py-3 text-[13px] text-[#5f4718]" role="status">
           <p>
             Minimális rendelési érték: <strong className="font-semibold">{formatFt(MIN_ORDER_VALUE)}</strong>. Még{" "}
             <strong className="font-semibold tabular">{formatFt(quote.minimumShortfall)}</strong> hiányzik.
@@ -71,7 +71,7 @@ export function OrderSummary({
 
       <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-4">
         <span className="text-sm font-semibold text-ink">Fizetendő (becsült)</span>
-        <span className="whitespace-nowrap font-display text-xl font-semibold leading-none text-forest-800 tabular sm:text-2xl">{formatFt(quote.total)}</span>
+        <span key={quote.total} className="animate-fade whitespace-nowrap font-display text-2xl font-bold leading-none text-forest-800 tabular">{formatFt(quote.total)}</span>
       </div>
       <p className="mt-2 text-[12px] text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
 
