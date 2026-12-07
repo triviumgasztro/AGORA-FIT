@@ -87,11 +87,19 @@ src/
 - **Szállítás:** kiszállítás vagy személyes átvétel, idősáv, gyakoriság (naponta / kétnaponta / hetente kétszer) és
   csomagolás választható.
 
+## Logó
+
+Az eredeti AGORA logó változatlanul a `public/brand/` mappában van:
+
+- `agora-logo.png` – sötétzöld (#1A493F), világos háttérre
+- `agora-logo-light.png` – fehér változat, a sötétzöld háttérre (oldalsáv, belépési panel)
+- `*-trimmed.png` – ugyanezek pixelpontos kivágásai, csak az üres átlátszó margó nélkül (a felület ezeket használja)
+
+A beállítás helye: `src/config/brand.ts`. Ha később SVG vagy új változat érkezik, elég ott az útvonalat és a méretet
+átírni; a `Logo` komponens minden oldalon automatikusan átvált rá.
+
 ## Teendők a megrendelő részéről
 
-- Az eredeti **AGORA logó**: másold a fájlokat a `public/brand/` mappába (pl. `agora-logo.svg` világos háttérre és
-  `agora-logo-light.svg` a zöld háttérre), majd add meg az útvonalakat és a méretarányt a `src/config/brand.ts`
-  fájlban. Más kódmódosítás nem kell – addig a `Logo` komponens tipográfiai helyettesítőt mutat.
 - **Valódi ételfotók** az étterem saját fogásairól → `public/images/meals/`, és a `Meal.image` mező kitöltése.
   Stock- vagy generált képeket szándékosan nem használunk.
 - Az ÁSZF és az Adatkezelési tájékoztató végleges szövege.

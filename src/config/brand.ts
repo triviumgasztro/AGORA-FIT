@@ -1,28 +1,37 @@
 /**
  * Brand assets.
  *
- * The original AGORA restaurant logo has not been provided yet, so `logo.dark`
- * and `logo.light` are null and <Logo /> renders a typographic placeholder.
+ * Original AGORA restaurant logo files (supplied by the restaurant, unchanged):
+ *   public/brand/agora-logo.png        – forest green (#1A493F), for light backgrounds
+ *   public/brand/agora-logo-light.png  – white version, for the dark green background
  *
- * When the logo arrives:
- *   1. Copy the files to /public/brand/, e.g.
- *        public/brand/agora-logo.svg        – for light backgrounds
- *        public/brand/agora-logo-light.svg  – for the dark green background
- *      (if only one file exists, use it for both).
- *   2. Set the paths and the logo's natural size (aspect ratio) below.
- * No other code change is needed.
+ * The *-trimmed.png files are pixel-identical crops of the originals with only
+ * the empty transparent margin removed, so the logo lines up with the layout.
+ * Proportions and colours are untouched.
+ *
+ * To replace the logo later (e.g. with an SVG), update the paths and the
+ * natural size below – no other code change is needed. Set both paths to null
+ * to fall back to the typographic placeholder.
  */
 export const BRAND = {
   name: "AGORA",
   productName: "AGORA FIT",
   logo: {
-    /** Logo for light (off-white) backgrounds, e.g. "/brand/agora-logo.svg". */
-    dark: null as string | null,
-    /** Logo for the dark forest-green background, e.g. "/brand/agora-logo-light.svg". */
-    light: null as string | null,
-    /** Natural size of the file – only the ratio matters. */
-    width: 240,
-    height: 80,
+    /** Logo for light (off-white) backgrounds. */
+    dark: "/brand/agora-logo-trimmed.png" as string | null,
+    /** Logo for the dark forest-green background. */
+    light: "/brand/agora-logo-light-trimmed.png" as string | null,
+    /** Natural pixel size of the files above – used for the aspect ratio. */
+    width: 3278,
+    height: 1000,
+    /**
+     * Where the baseline of the "AGORA" letters sits, as a share of the logo
+     * height (the tagline and the swash of the R hang below it). The "FIT"
+     * mark is aligned to this line.
+     */
+    wordmarkBaseline: 0.72,
+    /** The logo already contains "Étterem és Kávézó". */
+    includesTagline: true,
     alt: "AGORA Étterem és Kávézó",
   },
   colors: {
@@ -30,3 +39,5 @@ export const BRAND = {
     cream: "#F4F2EE",
   },
 } as const;
+
+export const hasOriginalLogo = Boolean(BRAND.logo.dark);

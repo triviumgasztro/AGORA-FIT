@@ -44,7 +44,7 @@ export default function HomePage() {
       <main>
         <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
           <div>
-            <p className="eyebrow text-forest-700">{RESTAURANT.name}</p>
+            <p className="eyebrow text-forest-700">Fitnesz étkezések heti rendeléssel</p>
             <h1 className="mt-5 font-serif text-[3.1rem] font-semibold leading-[0.98] tracking-tight text-ink sm:text-[4.25rem]">
               Az edződ étrendje.
               <br />

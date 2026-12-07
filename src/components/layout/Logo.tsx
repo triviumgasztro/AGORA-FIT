@@ -6,13 +6,14 @@ import { cn } from "@/lib/cn";
 type Tone = "dark" | "light";
 type Size = "sm" | "md" | "lg";
 
-const heights: Record<Size, number> = { sm: 28, md: 34, lg: 44 };
+/** Rendered logo height in px. The original logo includes a tagline, so it needs more height than a plain wordmark. */
+const imageHeights: Record<Size, number> = { sm: 40, md: 48, lg: 60 };
+const placeholderHeights: Record<Size, number> = { sm: 28, md: 34, lg: 44 };
 
 /**
- * AGORA FIT logo.
- * Renders the original AGORA logo from `src/config/brand.ts` once it is set;
- * until then a typographic placeholder wordmark is shown. The "FIT" mark is
- * always added next to the restaurant logo.
+ * AGORA FIT logo: the original AGORA restaurant logo (from `src/config/brand.ts`)
+ * followed by the "FIT" mark. Falls back to a typographic placeholder when no
+ * logo file is configured.
  *
  * `tone="dark"` is for light backgrounds, `tone="light"` for the green background.
  */
@@ -28,49 +29,66 @@ export function Logo({
   className?: string;
 }) {
   const src = tone === "dark" ? BRAND.logo.dark : (BRAND.logo.light ?? BRAND.logo.dark);
-  const height = heights[size];
 
-  const content = (
-    <>
-      {src ? (
+  const fitMark = (style?: React.CSSProperties) => (
+    <span
+      aria-hidden
+      style={style}
+      className={cn(
+        "shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold leading-none tracking-[0.22em]",
+        tone === "dark" ? "bg-forest-800 text-cream" : "bg-cream text-forest-900",
+      )}
+    >
+      FIT
+    </span>
+  );
+
+  let content: React.ReactNode;
+  if (src) {
+    const height = imageHeights[size];
+    const width = Math.round((height * BRAND.logo.width) / BRAND.logo.height);
+    content = (
+      <>
         <Image
           src={src}
           alt={BRAND.logo.alt}
-          width={Math.round((height * BRAND.logo.width) / BRAND.logo.height)}
+          width={width}
           height={height}
           priority
           unoptimized={src.endsWith(".svg")}
-          className="h-auto w-auto"
-          style={{ height }}
+          sizes={`${width}px`}
+          className="block shrink-0"
+          style={{ width, height }}
         />
-      ) : (
+        {/* Sit the FIT mark on the baseline of the AGORA letters. */}
+        {fitMark({ marginBottom: Math.round(height * (1 - BRAND.logo.wordmarkBaseline)) })}
+      </>
+    );
+  } else {
+    const height = placeholderHeights[size];
+    content = (
+      <>
         <span
           className="font-serif font-semibold leading-none tracking-[0.14em]"
           style={{ fontSize: Math.round(height * 0.78) }}
         >
           {BRAND.name}
         </span>
-      )}
-      <span
-        className={cn(
-          "rounded-full px-2 py-0.5 text-[10px] font-bold leading-none tracking-[0.22em]",
-          tone === "dark" ? "bg-forest-800 text-cream" : "bg-cream text-forest-900",
-        )}
-      >
-        FIT
-      </span>
-    </>
-  );
+        {fitMark()}
+      </>
+    );
+  }
 
   const classes = cn(
-    "inline-flex shrink-0 items-center gap-2",
+    "inline-flex shrink-0 gap-2",
+    src ? "items-end" : "items-center",
     tone === "dark" ? "text-forest-800" : "text-cream",
     className,
   );
 
   if (href === null) {
     return (
-      <span className={classes} role="img" aria-label={BRAND.productName}>
+      <span className={classes} role="img" aria-label={`${BRAND.productName} – ${BRAND.logo.alt}`}>
         {content}
       </span>
     );

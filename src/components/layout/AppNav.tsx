@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { BRAND } from "@/config/brand";
 import { Logo } from "./Logo";
 import { NAV_ITEMS } from "./nav-items";
 
@@ -16,10 +17,12 @@ export function Sidebar({ customerName, initials }: { customerName: string; init
   const pathname = usePathname();
   return (
     <aside className="sticky top-0 hidden h-dvh w-68 shrink-0 flex-col bg-forest-800 px-5 py-7 text-cream lg:flex">
-      <Logo tone="light" href="/vezerlopult" className="px-3" />
-      <p className="mt-1.5 px-3 text-[11px] tracking-[0.08em] text-cream/55">Étterem és Kávézó</p>
+      <Logo tone="light" size="md" href="/vezerlopult" className="px-2" />
+      {!(BRAND.logo.light && BRAND.logo.includesTagline) && (
+        <p className="mt-1.5 px-3 text-[11px] tracking-[0.08em] text-cream/55">Étterem és Kávézó</p>
+      )}
 
-      <nav aria-label="Fő navigáció" className="mt-12 flex flex-col gap-1">
+      <nav aria-label="Fő navigáció" className="mt-10 flex flex-col gap-1">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
