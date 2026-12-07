@@ -151,11 +151,37 @@ egyértelmű tiltó szabályokkal kezeli**.
 - Minden alapanyagnál az EU 14 allergénjéből, hogy **összetevőként tartalmazza-e**. A „nem tartalmazza” is
   kitöltendő adat.
 - Minden receptnél és komponensnél a teljes összetevőlista, és ebből automatikusan az allergénlista.
-- **A konyhában jelen lévő allergének** listája (konyhaszintű beállítás). Alapértelmezésben minden étel
-  „nyomokban tartalmazhatja” ezeket.
-- Receptenként és allergénenként egy beállítás, hogy a konyha **vállalja-e súlyos allergiás vendégnek**
-  (pl. elkülönített elkészítés). **Alapértelmezés: nem vállalja.** Csak az admin állíthatja, dokumentált indokkal,
-  és minden változás naplózódik.
+- **Keresztszennyeződési kockázat receptenként és allergénenként**, nem konyhaszintű általános figyelmeztetésként.
+  Nincs automatikus „nyomokban tartalmazhat” minden ételnél. Egy bejegyzés tartalma:
+  - kockázat: *nyomokban tartalmazhat*, vagy *nem azonosítottunk kockázatot*;
+  - forrás:
+    - az alapanyag dokumentációja (a beszállítói specifikáció „nyomokban tartalmazhat” adata);
+    - a tényleges konyhai folyamat (közös eszköz, sütőolaj, munkafelület, sorrend, tárolás);
+  - rövid indoklás, ki és mikor rögzítette.
+
+  „Nyomokban tartalmazhat” csak ott jelenik meg a felületen és a címkén, ahol ilyen bejegyzés van.
+  A „nem azonosítottunk kockázatot” bejegyzés sem jelenti, hogy a keresztszennyeződés kizárt: a közös
+  tájékoztató (4. pont) ilyenkor is érvényes.
+- **A rögzítés hiánya nem kockázatmentesség:** ha egy ételnél egy allergénre nincs bejegyzés, akkor az *nem
+  értékelt*. Súlyos allergiánál ez tiltó ok (3. pont).
+- **Súlyos allergiás vendégnek való rendelhetőség** receptenként és allergénenként, **kizárólag dokumentált,
+  jóváhagyott kockázatértékelés alapján**. Nem egyszerű kapcsoló, hanem egy kitöltött és jóváhagyott értékelési
+  lap:
+  - **Veszélyforrások:**
+    - az összetevők és a beszállítói dokumentáció ellenőrzése (csatolható specifikációkkal);
+    - közös eszközök, felületek, sütőolaj;
+    - az elkészítés sorrendje, tárolás, adagolás és csomagolás.
+  - **Intézkedések:** pl. elkülönített eszköz és munkaterület, elkészítési sorrend, takarítás, külön csomagolás és
+    jelölés. Ezeknek a konyhai munkautasításban is szerepelniük kell.
+  - **Fennmaradó kockázat** és a következtetés: rendelhető-e súlyos allergiásnak.
+  - **Négy szem elve:** az értékelést név szerint egy konyhai felelős (pl. konyhavezető) készíti, és egy másik
+    személy, egy admin hagyja jóvá. Ugyanaz a személy nem végezheti mindkettőt.
+  - **Érvényesség:** felülvizsgálati határidővel (javaslat: 12 hónap); lejáratkor automatikusan megszűnik.
+  - **Automatikus visszavonás:**
+    - ha a recept, egy összetevő vagy beszállító, illetve egy allergén- vagy keresztszennyeződési adat változik;
+    - ilyenkor az étel súlyos allergiásnak újra nem rendelhető, amíg új értékelést nem hagynak jóvá.
+
+  **Alapértelmezés: nem rendelhető.** Minden értékelés, jóváhagyás és visszavonás naplózódik, és visszakereshető.
 - Recept nem hagyható jóvá, amíg bármely összetevőjének allergénadata hiányzik.
 
 **2. Adatok a vendégről (vendég)**
@@ -170,17 +196,17 @@ egyértelmű tiltó szabályokkal kezeli**.
 | Helyzet | Étrendben | Rendelés |
 | --- | --- | --- |
 | Az étel **összetevőként tartalmazza** a vendég allergénjét, intoleranciáját vagy kerülendő alapanyagát (bármilyen súlyosság) | nem kerülhet bele (edző, MI, admin sem teheti) | **tiltva** |
-| Súlyos allergia; az étel összetevőként nem tartalmazza, de a konyhában jelen van az allergén, és a konyha ennél az ételnél **nem vállalja** | nem kerülhet bele | **tiltva**, indoklással |
-| Súlyos allergia; az étel összetevőként nem tartalmazza, és a konyha ennél az ételnél **vállalja** | belekerülhet, figyelmeztetéssel | engedélyezett, a súlyos allergiára vonatkozó **külön megerősítéssel** (4. pont) |
-| Allergia vagy intolerancia (nem súlyos); az étel összetevőként nem tartalmazza | belekerülhet | engedélyezett, a közös kockázati tájékoztató elfogadásával |
+| Súlyos allergia; az étel összetevőként nem tartalmazza, de erre az allergénre **nincs érvényes, jóváhagyott kockázatértékelése** (nem értékelt, nyomokban tartalmazhat, lejárt vagy visszavont) | nem kerülhet bele | **tiltva**, indoklással |
+| Súlyos allergia; az étel összetevőként nem tartalmazza, és erre az allergénre **érvényes, jóváhagyott kockázatértékelés** engedi | belekerülhet, figyelmeztetéssel | engedélyezett, a súlyos allergiára vonatkozó **külön megerősítéssel** (4. pont) |
+| Allergia vagy intolerancia (nem súlyos); az étel összetevőként nem tartalmazza | belekerülhet; ha az ételnél erre az allergénre „nyomokban tartalmazhat” bejegyzés van, figyelmeztetéssel | engedélyezett, a közös kockázati tájékoztató elfogadásával |
 | Nincs megadott allergia | – | engedélyezett, a közös kockázati tájékoztató elfogadásával |
 
-Ha egy súlyos allergiás vendégnek egyetlen vállalt étel sem marad, nem kap étrendet, és nem rendelhet. A felület
+Ha egy súlyos allergiás vendégnek egyetlen engedélyezett étel sem marad, nem kap étrendet, és nem rendelhet. A felület
 ezt érthetően közli, és az AGORA elérhetőségét adja meg.
 
 **4. Kötelező tájékoztatás és elfogadás**
 - **Kockázati tájékoztató** (verziózott szöveg, az AGORA és a jogász adja), lényege: az ételek közös konyhában
-  készülnek, ahol a 14 fő allergén jelen van; a keresztszennyeződés nem zárható ki; az ételek nem garantáltan
+  készülnek, ahol különböző allergéneket is feldolgozunk; a keresztszennyeződés nem zárható ki; az ételek nem garantáltan
   allergénmentesek.
 - **Minden rendelés előtt el kell fogadni**: a rendelés áttekintő lépésében egy kötelező jelölőnégyzet a meglévő
   űrlapelemmel, a tájékoztató szövegére mutató linkkel. Elfogadás nélkül a szerver a rendelést nem rögzíti.
@@ -507,8 +533,8 @@ Jogi szakember jóváhagyása szükséges. A műszaki megvalósítás ezt követ
 | `customers` | mód. | `path` (`edzoi` / `onallo` / üres); az edző nem kötelező |
 | `consents` | új | hozzájárulások típusonként, verzióval, visszavonással (a mostani három időbélyeg helyett) |
 | `customer_allergies`, `customer_dislikes` | új | allergének és intoleranciák **súlyossággal** (intolerancia / allergia / súlyos); kerülendő alapanyagok |
-| `kitchen_allergens` | új | a konyhában jelen lévő allergének (a „nyomokban tartalmazhat” alapja) |
-| `recipe_allergen_handling` | új | receptenként és allergénenként: vállalja-e a konyha súlyos allergiásnak (alapértelmezés: nem), indok, ki és mikor állította |
+| `recipe_cross_contact` | új | receptenként és allergénenként a keresztszennyeződési kockázat (nyomokban tartalmazhat / nem azonosított), forrás (alapanyag-dokumentáció / konyhai folyamat), indoklás, ki és mikor |
+| `severe_allergy_assessments` | új | dokumentált kockázatértékelés receptenként és allergénenként: veszélyforrások, intézkedések, fennmaradó kockázat, csatolt dokumentumok, készítő és (másik) jóváhagyó, érvényesség, visszavonás oka; alapértelmezés: nem rendelhető |
 | `risk_notices`, `risk_acknowledgements` | új | a kockázati tájékoztató verziói; elfogadások (vendég, verzió, időpont, rendelés, általános vagy súlyos allergiára szóló) |
 | `health_profiles` | új, verziózott | születési év és hónap, nem, magasság, aktivitás, cél, ütem, étrendtípus, étkezésszám |
 | `weight_entries` | új | testsúly-előzmény |
@@ -546,7 +572,7 @@ Mindegyiknél a javaslatom; a **félkövér** tételek nélkül a megfelelő ré
 | D11 | Edzőhöz kapcsolás kód nélkül | edzői meghívó link + admin hozzárendelés; a kód opcionális |
 | D12 | Lehet-e egy vendégnek egyszerre edzője és MI-étrendje? | Nem: egy aktív étrendforrás. Az útvonalváltást az admin vagy a vendég kezdeményezi, a korábbi étrend archiválódik |
 | D13 | Kuponok: edzői kupon mértéke; vonatkozhat-e előfizetési díjra? | edzői kupon: az ételekre (mint eddig 10%); előfizetésre csak általános AGORA-kupon |
-| **D14** | Allergénkockázat kezelése és a rendelés megtagadásának szabályai (3.6). A keresztszennyeződés kizárását nem vállaljuk | (a) a kockázati tájékoztató elfogadása **minden rendelésnél** kötelező; (b) összetevő-ütközésnél a rendelés mindig tiltott; (c) súlyos allergiánál csak az admin által ételenként és allergénenként kifejezetten vállalt étel rendelhető, **alapértelmezés: nem vállalt**, külön megerősítéssel; (d) ha nincs vállalható étel, nincs étrend és rendelés; (e) a tájékoztató szövegét és a konyhában jelen lévő allergének listáját az AGORA és a jogász adja |
+| **D14** | Allergénkockázat kezelése és a rendelés megtagadásának szabályai (3.6). A keresztszennyeződés kizárását nem vállaljuk | (a) a kockázati tájékoztató elfogadása **minden rendelésnél** kötelező; (b) összetevő-ütközésnél a rendelés mindig tiltott; (c) súlyos allergiánál csak az az étel rendelhető, amelyre az adott allergénre **dokumentált, négy szem elvével jóváhagyott, érvényes kockázatértékelés** van, **alapértelmezés: nem rendelhető**, külön megerősítéssel; (d) ha nincs ilyen étel, nincs étrend és rendelés; (e) „nyomokban tartalmazhat” csak receptenként és allergénenként rögzített kockázat alapján jelenik meg; (f) a tájékoztató szövegét az AGORA és a jogász adja |
 | D15 | Címkén a vendég neve vagy kódja? | Vendégkód + keresztnév (a futár és a konyha nem lát teljes nevet) |
 | D16 | Címkeformátum | A4, 24 címke / ív; címkenyomtató később |
 | D17 | Egészségügyi adatok megőrzése inaktivitás után | 24 hónap, előtte értesítéssel |
@@ -583,8 +609,8 @@ MI-útvonal (4g–4i)** a dietetikus (D2) és az előfizetési feltételek (D6, 
 
 ## 13. Amit az AGORA-tól kérünk
 - Alapanyaglista: tápérték, **allergének**, kihozatal, beszerzési ár, kész vagy nyers súly.
-- A konyhában jelen lévő allergének listája; azok az ételek, amelyeket súlyos allergiásnak vállalni tudnak,
-  allergénenként; a keresztszennyeződési kockázati tájékoztató szövege (jogásszal).
+- Receptenként és allergénenként a keresztszennyeződési kockázat (beszállítói dokumentáció és konyhai folyamat
+  alapján); a súlyos allergiásnak szánt ételek kockázatértékelése és a felelős személyek; a keresztszennyeződési kockázati tájékoztató szövege (jogásszal).
 - Receptek: alapgrammok, edzőknek és MI-nek engedett tartományok, étrendtípus-címkék, eltarthatóság, tárolás.
 - Az „MI-kínálat” és az edzői kínálatok összetétele.
 - Dietetikus megbízása (D2), az előfizetés feltételei (D6), ÁFA-kulcsok.
