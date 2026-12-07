@@ -3,22 +3,42 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { SectionTitle } from "@/components/app/Screen";
-import { CalorieRing, MacroBars } from "@/components/app/Progress";
+import { MacroBars } from "@/components/app/Progress";
 import { MealImage } from "@/components/meals/MealImage";
-import { MealSheet } from "@/components/meals/MealSheet";
+import { MealDetails, MealSheet } from "@/components/meals/MealSheet";
 import { DAYS, MEAL_SLOTS, currentDiet, dayLabel, slotLabel } from "@/data/meal-plan";
 import { addDays, dayKeyOf, mondayOf, todayIso } from "@/lib/ordering/calendar";
 import { useNow } from "@/lib/ordering/use-now";
+import { budapestMinutes } from "@/lib/greeting";
 import { dayNutrition, mealNutrition } from "@/lib/nutrition";
 import { formatDateRange, formatDateShort, formatNumber } from "@/lib/format";
-import type { DayKey, Meal } from "@/lib/types";
+import type { DayKey, Meal, MealSlot } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
 const slotTime = (meal: Meal) => MEAL_SLOTS.find((s) => s.id === meal.slot)?.time ?? "";
+const toMinutes = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+};
 const planOf = (day: DayKey) => currentDiet.days.find((d) => d.day === day);
 const ordered = (meals: Meal[]) =>
   MEAL_SLOTS.map((s) => meals.find((m) => m.slot === s.id)).filter((m): m is Meal => m !== undefined);
+
+/** "december 7–13." / "dec. 28. – jan. 3." (short: abbreviated months) */
+function weekRange(monday: string, short: boolean) {
+  const sunday = addDays(monday, 6);
+  const month = (iso: string) => {
+    const name = formatDateShort(iso).replace(/\s*\d+\.$/, "");
+    return short ? `${name.slice(0, 3)}.` : name;
+  };
+  const day = (iso: string) => Number(iso.slice(8));
+  return monday.slice(5, 7) === sunday.slice(5, 7)
+    ? `${month(monday)} ${day(monday)}–${day(sunday)}.`
+    : `${month(monday)} ${day(monday)}. – ${month(sunday)} ${day(sunday)}.`;
+}
+
+/** Same breakpoint as Tailwind's `lg`: there the meal opens in the side panel instead of a sheet. */
+const LARGE = "(min-width: 64rem)";
 
 type Mode = "nap" | "attekintes";
 
@@ -31,88 +51,102 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
   const [day, setDay] = useState<DayKey>(initialDay ?? todayKey);
   const [mode, setMode] = useState<Mode>("nap");
   const [open, setOpen] = useState<{ meal: Meal; when: string } | null>(null);
+  const [picked, setPicked] = useState<MealSlot | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
 
   const dateOf = (key: DayKey) => addDays(monday, DAYS.findIndex((d) => d.id === key));
   const label = (key: DayKey) => `${dayLabel(key)}, ${formatDateShort(dateOf(key))}`;
+  const dayIndex = DAYS.findIndex((d) => d.id === day);
 
   function select(key: DayKey) {
     setDay(key);
+    setPicked(null);
     // Keep the address shareable (/etrend/kedd) without a navigation.
     window.history.replaceState(null, "", `/etrend/${key}`);
   }
 
   function swipe(dx: number) {
-    const i = DAYS.findIndex((d) => d.id === day);
-    const next = DAYS[i + (dx < 0 ? 1 : -1)];
+    const next = DAYS[dayIndex + (dx < 0 ? 1 : -1)];
     if (next) select(next.id);
+  }
+
+  function show(meal: Meal, when: string) {
+    if (window.matchMedia(LARGE).matches) setPicked(meal.slot);
+    else setOpen({ meal, when });
   }
 
   const plan = planOf(day);
   const meals = plan ? ordered(plan.meals) : [];
   const totals = plan ? dayNutrition(plan) : null;
+  const minutes = budapestMinutes(now);
+  const nextSlot = day === todayKey ? meals.find((m) => toMinutes(slotTime(m)) > minutes)?.slot : undefined;
+  // The side panel shows the chosen meal; by default the next one today, otherwise the first.
+  const panelMeal = meals.find((m) => m.slot === picked) ?? meals.find((m) => m.slot === nextSlot) ?? meals[0];
 
   return (
     <>
-      {/* Mode: one day / the whole week */}
-      <div role="tablist" aria-label="Nézet" className="mb-6 inline-flex rounded-full bg-sand-100 p-1 text-[13.5px] font-medium">
-        {(
-          [
-            ["nap", "Nap"],
-            ["attekintes", "Heti áttekintés"],
-          ] as const
-        ).map(([id, text]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={mode === id}
-            onClick={() => setMode(id)}
-            className={cn(
-              "press h-8 rounded-full px-4",
-              mode === id ? "bg-white text-ink shadow-[0_1px_2px_rgb(24_34_31/0.08)]" : "text-muted hover:text-ink",
-            )}
-          >
-            {text}
-          </button>
-        ))}
+      <div className="mb-5 flex items-center justify-between gap-4">
+        <div role="tablist" aria-label="Nézet" className="inline-flex rounded-full bg-sand-100 p-1 type-small font-medium">
+          {(
+            [
+              ["nap", "Nap"],
+              ["attekintes", "Heti áttekintés"],
+            ] as const
+          ).map(([id, text]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={mode === id}
+              onClick={() => setMode(id)}
+              className={cn(
+                "press h-8 whitespace-nowrap rounded-full px-3.5 transition-colors duration-200 sm:px-4",
+                mode === id ? "bg-white text-ink shadow-[0_1px_2px_rgb(24_34_31/0.08)]" : "text-muted hover:text-ink",
+              )}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+        <p className="type-small whitespace-nowrap font-medium text-ink-soft tabular">
+          <span className="sr-only">A hét: </span>
+          <span className="sm:hidden">{weekRange(monday, true)}</span>
+          <span className="hidden sm:inline">{weekRange(monday, false)}</span>
+        </p>
       </div>
 
       {mode === "nap" ? (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-14">
-          {/* Day picker: pills on phones, a quiet list on large screens */}
-          <nav aria-label="Napok">
-            <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
+        <>
+          {/* Day picker: a floating white bar; a green capsule glides to the chosen day. */}
+          <nav aria-label="Napok" className="-mx-1.5 rounded-[1.5rem] bg-white p-1.5 shadow-[0_1px_2px_rgb(24_34_31/0.05),0_12px_30px_-22px_rgb(24_34_31/0.35)] sm:mx-0">
+            <ul className="relative grid grid-cols-7">
+              <li
+                aria-hidden
+                className="absolute inset-y-0 left-0 w-[calc(100%/7)] rounded-[1.125rem] bg-forest-800 shadow-[0_10px_20px_-10px_rgb(26_73_63/0.7)] transition-transform duration-[380ms] ease-[var(--ease-spring)]"
+                style={{ transform: `translateX(${dayIndex * 100}%)` }}
+              />
               {DAYS.map((d) => {
                 const active = d.id === day;
                 const date = dateOf(d.id);
                 const isToday = date === today;
                 return (
-                  <li key={d.id} className="snap-start">
+                  <li key={d.id} className="relative">
                     <button
                       type="button"
                       onClick={() => select(d.id)}
                       aria-current={active ? "date" : undefined}
+                      aria-label={`${label(d.id)}${isToday ? " (ma)" : ""}`}
                       className={cn(
-                        "press flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[14px] font-medium lg:h-11 lg:w-full lg:justify-between lg:rounded-[10px] lg:px-3",
-                        active
-                          ? "bg-forest-800 text-cream lg:bg-white lg:text-forest-800 lg:shadow-[0_1px_2px_rgb(24_34_31/0.06)]"
-                          : "border border-sand-200 text-ink-soft hover:border-sand-300 lg:border-transparent",
+                        "press relative flex h-[68px] w-full flex-col items-center justify-center gap-1 rounded-[1.125rem] transition-colors duration-200 lg:h-[72px]",
+                        active ? "text-cream" : "text-ink hover:bg-sand-100/60",
                       )}
                     >
-                      <span>
+                      <span className={cn("eyebrow transition-colors duration-200", active ? "text-cream/70" : "text-muted")}>
                         <span className="lg:hidden">{d.short}</span>
-                        <span className="hidden lg:inline">{d.label}</span>{" "}
-                        <span className={cn("tabular", active ? "opacity-75" : "text-muted")}>
-                          {Number(date.slice(8))}
-                          <span className="hidden lg:inline">.</span>
-                        </span>
+                        <span className="hidden lg:inline">{d.label}</span>
                       </span>
-                      {isToday && (
-                        <span className={cn("text-[11px] font-semibold", active ? "text-cream/80 lg:text-forest-700" : "text-forest-700")}>
-                          ma
-                        </span>
-                      )}
+                      <span className="font-display text-[1.3125rem] font-medium leading-none tabular">{Number(date.slice(8))}</span>
+                      {isToday && <span aria-hidden className="absolute bottom-[7px] size-1 rounded-full bg-brass" />}
                     </button>
                   </li>
                 );
@@ -120,81 +154,128 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
             </ul>
           </nav>
 
-          <section
-            aria-label={label(day)}
-            onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
-            onTouchEnd={(e) => {
-              const start = touch.current;
-              touch.current = null;
-              if (!start) return;
-              const dx = e.changedTouches[0].clientX - start.x;
-              const dy = e.changedTouches[0].clientY - start.y;
-              if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) swipe(dx);
-            }}
-          >
-            <div key={day} className="animate-rise">
-              <SectionTitle
-                title={label(day)}
-                trailing={totals ? <span className="tabular">{formatNumber(totals.kcal)} kcal</span> : undefined}
-              />
-              {meals.length === 0 ? (
-                <p className="py-6 text-[15px] text-muted">Erre a napra nincs előírt étkezés.</p>
-              ) : (
-                <ul>
-                  {meals.map((meal) => (
-                    <li key={meal.id} className="border-b border-sand-200 last:border-0">
-                      <button
-                        type="button"
-                        onClick={() => setOpen({ meal, when: label(day) })}
-                        className="press flex w-full items-center gap-4 py-3 text-left"
-                      >
-                        <MealImage src={meal.image} alt="" slot={meal.slot} sizes="64px" className="size-16 shrink-0 rounded-xl" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[12.5px] text-muted">
-                            {slotTime(meal)} · {slotLabel(meal.slot)}
-                          </span>
-                          <span className="mt-0.5 block text-[15px] font-semibold leading-snug text-ink">{meal.name}</span>
-                        </span>
-                        <span className="shrink-0 text-[13px] text-muted tabular">{formatNumber(mealNutrition(meal).kcal)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {totals && (
-                <div className="mt-8 flex items-center gap-5 border-t border-sand-200 pt-6">
-                  <CalorieRing value={totals.kcal} target={currentDiet.dailyTarget.kcal} />
-                  <MacroBars value={totals} target={currentDiet.dailyTarget} className="flex-1" />
+          <div className="mt-7 grid grid-cols-[minmax(0,1fr)] gap-10 lg:mt-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+            <section
+              aria-label={label(day)}
+              onTouchStart={(e) => (touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+              onTouchEnd={(e) => {
+                const start = touch.current;
+                touch.current = null;
+                if (!start) return;
+                const dx = e.changedTouches[0].clientX - start.x;
+                const dy = e.changedTouches[0].clientY - start.y;
+                if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) swipe(dx);
+              }}
+            >
+              <div key={day}>
+                <div className="flex items-baseline justify-between gap-4">
+                  <h2 className="type-title text-ink">{label(day)}</h2>
+                  {totals && (
+                    <span className="type-small shrink-0 text-muted tabular">
+                      {formatNumber(totals.kcal)} kcal
+                      <span className="hidden sm:inline"> · {formatNumber(totals.protein)} g fehérje</span>
+                    </span>
+                  )}
                 </div>
-              )}
-            </div>
-          </section>
-        </div>
+
+                {meals.length === 0 ? (
+                  <p className="type-body py-6 text-muted">Erre a napra nincs előírt étkezés.</p>
+                ) : (
+                  <ul className="mt-2 lg:-mx-3">
+                    {meals.map((meal, i) => {
+                      const isNext = meal.slot === nextSlot;
+                      const inPanel = meal.slot === panelMeal?.slot;
+                      return (
+                        <li key={meal.id} className="animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+                          <button
+                            type="button"
+                            onClick={() => show(meal, label(day))}
+                            aria-label={`${meal.name} – részletek`}
+                            className={cn(
+                              "press flex w-full items-center gap-4 rounded-[1.5rem] py-2.5 text-left transition-colors duration-200 lg:gap-5 lg:px-3",
+                              inPanel ? "lg:bg-white lg:shadow-[0_1px_2px_rgb(24_34_31/0.05)]" : "lg:hover:bg-white/60",
+                            )}
+                          >
+                            <MealImage
+                              src={meal.image}
+                              alt=""
+                              slot={meal.slot}
+                              sizes="96px"
+                              className="size-[78px] shrink-0 rounded-[1.375rem] lg:size-24 lg:rounded-3xl"
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="type-small flex items-center gap-2 text-muted">
+                                {slotTime(meal)} · {slotLabel(meal.slot)}
+                                {isNext && (
+                                  <span className="rounded-full bg-forest-50 px-2 py-0.5 text-[11px] font-semibold text-forest-800">
+                                    Következő
+                                  </span>
+                                )}
+                              </span>
+                              <span className="type-body mt-0.5 block font-medium leading-snug text-ink lg:text-[1.0625rem]">
+                                {meal.name}
+                              </span>
+                              <span className="type-small mt-0.5 block text-muted tabular">
+                                {formatNumber(mealNutrition(meal).kcal)} kcal
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {totals && (
+                  <div className="mt-9">
+                    <p className="eyebrow mb-4">Napi összesen</p>
+                    <MacroBars value={totals} target={currentDiet.dailyTarget} />
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Large screens: the chosen meal stays open beside the list. */}
+            {panelMeal && (
+              <aside aria-label="Az étkezés részletei" className="hidden lg:block">
+                <div className="sticky top-8 rounded-[1.75rem] bg-paper p-4 pb-6 shadow-[0_1px_2px_rgb(24_34_31/0.04),0_20px_40px_-34px_rgb(24_34_31/0.4)]">
+                  <div key={`${day}-${panelMeal.slot}`} className="animate-fade">
+                    <MealDetails meal={panelMeal} when={label(day)} compact />
+                  </div>
+                </div>
+              </aside>
+            )}
+          </div>
+        </>
       ) : (
         <section aria-label="Heti áttekintés" className="animate-rise">
-          <ul>
+          <ul className="space-y-7">
             {DAYS.map((d) => {
               const p = planOf(d.id);
               const dayMeals = p ? ordered(p.meals) : [];
               const isToday = dateOf(d.id) === today;
               return (
-                <li key={d.id} className="border-b border-sand-200 py-4 last:border-0">
-                  <div className="mb-2.5 flex items-baseline justify-between gap-4">
+                <li key={d.id}>
+                  <div className="mb-3 flex items-baseline justify-between gap-4">
                     <button
                       type="button"
                       onClick={() => {
                         select(d.id);
                         setMode("nap");
                       }}
-                      className="press text-left font-display text-[15px] font-bold text-ink hover:text-forest-800"
+                      className="press type-title flex items-center gap-2 text-left text-ink hover:text-forest-800"
                     >
                       {label(d.id)}
-                      {isToday && <span className="ml-2 text-[12px] font-semibold text-forest-700">ma</span>}
+                      {isToday && (
+                        <span className="eyebrow inline-flex items-center gap-1.5 text-brass">
+                          <span aria-hidden className="size-1 rounded-full bg-brass" />
+                          ma
+                        </span>
+                      )}
                     </button>
-                    {p && <span className="text-[12.5px] text-muted tabular">{formatNumber(dayNutrition(p).kcal)} kcal</span>}
+                    {p && <span className="type-small shrink-0 text-muted tabular">{formatNumber(dayNutrition(p).kcal)} kcal</span>}
                   </div>
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-5 gap-2 lg:gap-3">
                     {dayMeals.map((meal) => (
                       <button
                         key={meal.id}
@@ -203,11 +284,9 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
                         className="press min-w-0 text-left"
                         aria-label={`${slotLabel(meal.slot)}: ${meal.name}`}
                       >
-                        <MealImage src={meal.image} alt="" slot={meal.slot} sizes="120px" className="aspect-square w-full rounded-xl" />
-                        <span className="mt-1.5 hidden text-[12.5px] font-medium leading-snug text-ink-soft sm:line-clamp-2">
-                          {meal.name}
-                        </span>
-                        <span className="mt-1 block text-[11px] text-muted sm:hidden">{slotTime(meal)}</span>
+                        <MealImage src={meal.image} alt="" slot={meal.slot} sizes="160px" className="aspect-square w-full rounded-2xl" />
+                        <span className="type-small mt-1.5 hidden leading-snug text-ink-soft sm:line-clamp-2">{meal.name}</span>
+                        <span className="mt-1 block text-[11px] text-muted tabular sm:hidden">{slotTime(meal)}</span>
                       </button>
                     ))}
                   </div>
@@ -219,9 +298,9 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
       )}
 
       {/* About the diet – quiet, at the end */}
-      <footer className="mt-12 border-t border-sand-200 pt-5 text-[13.5px] leading-relaxed text-muted">
+      <footer className="type-small mt-14 border-t border-sand-200 pt-5 leading-relaxed text-muted">
         <p>
-          <span className="font-semibold text-ink-soft">{currentDiet.title}</span> · {currentDiet.trainerName},{" "}
+          <span className="font-medium text-ink-soft">{currentDiet.title}</span> · {currentDiet.trainerName},{" "}
           {currentDiet.trainerTitle.toLowerCase()} · {formatDateRange(currentDiet.validFrom, currentDiet.validTo)}
         </p>
         <p className="mt-1">
@@ -231,7 +310,7 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
         <Link
           href="/etrend-feltoltes"
           transitionTypes={["nav-forward"]}
-          className="press mt-3 inline-flex items-center gap-1 font-semibold text-forest-800"
+          className="press type-body mt-3 inline-flex items-center gap-1 font-medium text-forest-800"
         >
           Új étrend feltöltése <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
         </Link>
