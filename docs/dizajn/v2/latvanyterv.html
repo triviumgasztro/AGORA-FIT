@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGORA FIT – látványterv 2.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ------------------------------------------------------------------ tokens */
+:root{
+  --green:#1A493F; --green-9:#133830; --green-6:#316e60; --green-1:#e3ece8; --green-0:#eef3f1;
+  --cream:#F4F2EE; --paper:#FBFAF8; --white:#fff;
+  --ink:#18221F; --ink-2:#3a4440; --muted:#6B716D; --faint:#a9aca6;
+  --line:#E3DFD7; --line-2:#ebe7e0;
+  --brass:#a07a3c; --brass-1:#f3ead9;
+  --m-p:#2F6B5A; --m-c:#C49A55; --m-f:#B56F55;
+  --ease:cubic-bezier(.2,0,0,1); --spring:cubic-bezier(.34,1.4,.64,1);
+  --serif:"Fraunces",Georgia,serif; --sans:"Geist",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:#E7E4DD;color:var(--ink);-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+
+/* Type system – five sizes, nothing else. */
+.t-display{font-family:var(--serif);font-size:34px;line-height:1.08;font-weight:500;letter-spacing:-.012em;font-variation-settings:"opsz" 60}
+.t-title{font-family:var(--serif);font-size:22px;line-height:1.18;font-weight:500;letter-spacing:-.008em;font-variation-settings:"opsz" 36}
+.t-body{font-size:16px;line-height:1.45}
+.t-small{font-size:13px;line-height:1.45}
+.t-label{font-size:11px;line-height:1.3;font-weight:500;letter-spacing:.09em;text-transform:uppercase}
+.muted{color:var(--muted)} .ink2{color:var(--ink-2)} .green{color:var(--green)} .brass{color:var(--brass)}
+.w5{font-weight:500} .w6{font-weight:600}
+.num{font-variant-numeric:tabular-nums lining-nums}
+
+/* ------------------------------------------------------------- page chrome */
+.page{padding:56px 40px 96px;max-width:1760px;margin:auto}
+.intro{max-width:780px}
+.intro h1{font-family:var(--serif);font-weight:500;font-size:44px;line-height:1.1;letter-spacing:-.015em;color:var(--green);font-variation-settings:"opsz" 72}
+.intro p{margin-top:12px;color:var(--ink-2);font-size:16px;line-height:1.6}
+.section-h{margin:72px 0 28px;display:flex;align-items:baseline;gap:16px}
+.section-h h2{font-family:var(--serif);font-weight:500;font-size:30px;letter-spacing:-.02em}
+.section-h span{color:var(--muted);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:56px 32px}
+figure{width:390px}
+figcaption{margin-top:18px;font-size:13.5px;color:var(--muted);line-height:1.55}
+figcaption b{display:block;color:var(--ink);font-family:var(--serif);font-weight:500;font-size:18px;margin-bottom:3px}
+
+/* ------------------------------------------------------------------ phone */
+.phone{width:390px;height:844px;background:var(--cream);border-radius:48px;overflow:hidden;position:relative;
+  box-shadow:0 40px 80px -40px rgba(24,34,31,.45),0 0 0 11px #0f1513,0 0 0 12px #2a302d}
+.status{height:47px;display:flex;justify-content:space-between;align-items:center;padding:4px 30px 0;font-size:15px;font-weight:600;position:relative;z-index:5}
+.status i{display:inline-block;width:25px;height:11px;border:1.5px solid currentColor;border-radius:3px;position:relative;opacity:.9}
+.status i::after{content:"";position:absolute;inset:1.5px 5px 1.5px 1.5px;background:currentColor;border-radius:1px}
+.screen{position:absolute;inset:47px 0 0 0;overflow:hidden}
+.px{padding-left:22px;padding-right:22px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:84px;background:rgba(244,242,238,.88);backdrop-filter:blur(18px) saturate(1.4);
+  border-top:1px solid rgba(207,201,190,.5);display:grid;grid-template-columns:repeat(4,1fr);padding:9px 6px 0;z-index:20}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10.5px;color:var(--muted);font-weight:500;letter-spacing:.01em}
+.tab svg{width:23px;height:23px}
+.tab.on{color:var(--green)}
+.tab.on svg{stroke-width:1.9}
+.tab .dot{width:4px;height:4px;border-radius:9px;background:var(--green);opacity:0}
+.tab.on .dot{opacity:1}
+.home-ind{position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:9px;background:#111;z-index:30}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+.avatar{width:38px;height:38px;border-radius:99px;background:var(--green);color:var(--cream);display:grid;place-items:center;font-size:13px;font-weight:600;letter-spacing:.02em}
+.btn{height:52px;padding:0 24px;border-radius:16px;background:var(--green);color:var(--cream);font-weight:500;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  transition:transform .14s var(--ease),background .2s;box-shadow:0 8px 20px -10px rgba(26,73,63,.55)}
+.btn:active{transform:scale(.97)}
+.btn.ghost{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1px var(--line)}
+.round{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:var(--white);box-shadow:0 1px 2px rgba(24,34,31,.06),0 8px 18px -12px rgba(24,34,31,.3);color:var(--green)}
+.chip{height:34px;padding:0 14px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-2)}
+.rule{height:1px;background:var(--line)}
+
+/* --------------------------------------------- photo placeholder (honest) */
+/* Real AGORA dish photos replace these. A plate seen from above, in the dish's tones. */
+.ph{position:relative;overflow:hidden;background:var(--bg,#e6dccb);isolation:isolate}
+.ph::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(90% 70% at 15% 10%,rgba(255,255,255,.55),transparent 55%),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 2px,transparent 2px 5px);z-index:-1}
+.ph .plate{position:absolute;left:50%;top:50%;width:var(--s,74%);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,#fbf9f5 0 58%,#f1ece3 59% 63%,#fbf9f5 64% 100%);
+  box-shadow:0 22px 40px -18px rgba(40,30,15,.45),0 2px 6px rgba(40,30,15,.12)}
+.ph .plate::after{content:"";position:absolute;inset:21%;border-radius:50%;filter:blur(5px) saturate(1.05);
+  background:radial-gradient(40% 45% at 35% 38%,var(--a) 0 60%,transparent 62%),radial-gradient(38% 40% at 66% 60%,var(--b) 0 60%,transparent 62%),
+  radial-gradient(30% 30% at 62% 28%,var(--c) 0 55%,transparent 60%),radial-gradient(circle,var(--d,var(--a)) 0 70%,transparent 72%)}
+.ph .tag{position:absolute;left:12px;bottom:12px;font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:rgba(24,34,31,.55);
+  background:rgba(251,250,248,.72);backdrop-filter:blur(6px);padding:4px 8px;border-radius:99px}
+.f-zab{--bg:#e9dfcd;--a:#d9bd8a;--b:#5b4a86;--c:#8a6238;--d:#e6d3ad}
+.f-joghurt{--bg:#e8e6dc;--a:#f3efe6;--b:#c8463a;--c:#e4c27a;--d:#f6f2ea}
+.f-csirke{--bg:#e2e4d8;--a:#d6a464;--b:#4f7a3a;--c:#efe3c9;--d:#cfa06a}
+.f-turo{--bg:#efe3dc;--a:#f7f3ee;--b:#cf3d4f;--c:#f0d5d2;--d:#f8f5f0}
+.f-lazac{--bg:#e3e1dd;--a:#e98a5f;--b:#e0a14e;--c:#5f8640;--d:#e8a273}
+.f-omlett{--bg:#e8e2d2;--a:#f0d77e;--b:#3f6e36;--c:#b98b55;--d:#efd98f}
+.f-rizs{--bg:#ebe1d0;--a:#e8d9b6;--b:#f1d36a;--c:#8a5a35;--d:#eadcb9}
+.f-marha{--bg:#e6dacd;--a:#8c3b25;--b:#d6b779;--c:#6f8a3a;--d:#a0502f}
+.f-hummusz{--bg:#e9e2d4;--a:#e7cf9f;--b:#e2733d;--c:#6d9a45;--d:#ead6ac}
+.f-pulyka{--bg:#e1e3da;--a:#e8d2a8;--b:#c9533c;--c:#4f7d3f;--d:#efe0bf}
+
+/* --------------------------------------------------------------- motion */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{0%{transform:scale(.86)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes fill{from{transform:scaleX(0)}}
+@keyframes ring{from{stroke-dashoffset:var(--len)}}
+.rise{animation:rise .5s var(--ease) both}
+.d1{animation-delay:.06s}.d2{animation-delay:.12s}.d3{animation-delay:.18s}.d4{animation-delay:.24s}.d5{animation-delay:.3s}.d6{animation-delay:.36s}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ------------------------------------------------------------------- MA */
+.hello{display:flex;justify-content:space-between;align-items:flex-start;padding-top:14px}
+.hero{margin:22px 16px 0;border-radius:30px;height:396px;box-shadow:0 30px 50px -36px rgba(40,30,15,.55)}
+.hero .when{position:absolute;left:16px;top:16px;display:flex;gap:6px}
+.pill-glass{height:30px;padding:0 12px;border-radius:99px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;color:var(--ink);background:rgba(251,250,248,.78);backdrop-filter:blur(10px)}
+.pill-glass.dark{background:rgba(19,56,48,.82);color:var(--cream)}
+.next-meta{padding:18px 26px 0;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.carousel{display:flex;gap:12px;padding:0 22px;overflow:hidden}
+.mini{width:128px;flex-shrink:0}
+.mini .ph{width:128px;height:128px;border-radius:22px}
+.mini .ph .plate{--s:80%}
+.mini.done{opacity:.55}
+.mini .check{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:99px;background:var(--green);color:var(--cream);display:grid;place-items:center}
+.mini.now .ph{box-shadow:0 0 0 2px var(--cream),0 0 0 3.5px var(--green)}
+.bar{height:4px;border-radius:9px;background:var(--line-2);overflow:hidden}
+.bar>b{display:block;height:100%;border-radius:9px;transform-origin:left;animation:fill .9s var(--ease) .3s both}
+.status-row{display:flex;align-items:center;gap:14px;padding:16px 0}
+.ico{width:40px;height:40px;border-radius:99px;background:var(--green-0);color:var(--green);display:grid;place-items:center;flex-shrink:0}
+
+/* ------------------------------------------------------------------ HÉT */
+.days{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:0 14px;padding:6px;border-radius:24px;background:var(--white);box-shadow:0 1px 2px rgba(24,34,31,.05),0 12px 30px -22px rgba(24,34,31,.35)}
+.days .hl{position:absolute;top:6px;left:6px;height:calc(100% - 12px);border-radius:18px;background:var(--green);box-shadow:0 10px 20px -10px rgba(26,73,63,.7);transition:transform .38s var(--spring),width .38s var(--ease)}
+.day{position:relative;z-index:1;height:68px;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:color .25s var(--ease)}
+.day .t-label{font-size:10.5px;color:var(--muted);transition:color .25s}
+.day .n{font-family:var(--serif);font-size:21px;font-weight:500;line-height:1}
+.day.on{color:var(--cream)} .day.on .t-label{color:rgba(244,242,238,.7)}
+.day .today{position:absolute;bottom:7px;width:4px;height:4px;border-radius:9px;background:var(--brass)}
+.meal-row{display:flex;align-items:center;gap:16px;padding:11px 0}
+.meal-row .ph{width:78px;height:78px;border-radius:22px;flex-shrink:0}
+.meal-row .ph .plate{--s:84%}
+.meal-row .name{font-size:16px;font-weight:500;line-height:1.3;margin-top:2px}
+.now-badge{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--cream);background:var(--green);border-radius:99px;padding:3px 8px;margin-left:6px;vertical-align:1px}
+
+/* ---------------------------------------------------------------- SHEET */
+.scrim{position:absolute;inset:0;background:rgba(16,22,20,.42);z-index:25;animation:fade .3s both}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:26;background:var(--cream);border-radius:30px 30px 0 0;box-shadow:0 -20px 50px -20px rgba(16,22,20,.4);animation:rise .45s var(--ease) both}
+.grab{width:38px;height:5px;border-radius:9px;background:#cfc9be;margin:9px auto 0}
+.close{position:absolute;right:18px;top:18px;width:34px;height:34px;border-radius:99px;background:rgba(251,250,248,.85);backdrop-filter:blur(8px);display:grid;place-items:center;color:var(--ink-2);z-index:2}
+.nutri{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:18px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.nutri div{display:flex;flex-direction:column;gap:4px}
+.nutri .v{font-family:var(--serif);font-size:22px;font-weight:500;letter-spacing:-.01em}
+.ing{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line-2);font-size:16px}
+.ing:last-child{border:0}
+
+/* ------------------------------------------------------------- RENDELÉS */
+.steps{display:flex;gap:6px;margin-top:14px}
+.steps i{flex:1;height:3px;border-radius:9px;background:var(--line)}
+.steps i.on{background:var(--green)}
+.cal-head,.cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-head span{text-align:center}
+.cell{display:flex;flex-direction:column;align-items:center;gap:5px}
+.cell .c{width:42px;height:42px;border-radius:99px;display:grid;place-items:center;font-family:var(--serif);font-size:17px;font-weight:500;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);transition:background .2s var(--ease),color .2s,box-shadow .2s}
+.cell.sel .c{background:var(--green);color:var(--cream);box-shadow:0 8px 16px -10px rgba(26,73,63,.8);animation:pop .34s var(--spring)}
+.cell.off .c{background:transparent;box-shadow:none;color:#cfc9be;text-decoration:line-through;text-decoration-thickness:1px}
+.cell.later .c{background:transparent;box-shadow:none;color:#cfc9be}
+.cell .dots{display:flex;gap:2.5px;height:4px}
+.cell .dots i{width:4px;height:4px;border-radius:9px;background:var(--line)}
+.cell .dots i.f{background:var(--green);animation:pop .3s var(--spring) both}
+.cell.off .dots i,.cell.later .dots i{background:transparent}
+.slot-tokens{display:flex;justify-content:space-between}
+.token{display:flex;flex-direction:column;align-items:center;gap:7px;width:62px}
+.token .ph{width:58px;height:58px;border-radius:99px;box-shadow:0 0 0 2px var(--cream),0 0 0 3.5px var(--green);transition:box-shadow .2s,opacity .2s}
+.token .ph .plate{--s:96%}
+.token .ok{position:absolute;right:-1px;bottom:-1px;width:20px;height:20px;border-radius:99px;background:var(--green);color:var(--cream);display:grid;place-items:center;box-shadow:0 0 0 2px var(--cream)}
+.token.offt .ph{box-shadow:0 0 0 2px var(--cream),0 0 0 3px var(--line);opacity:.5}
+.token.offt .ok{display:none}
+.paybar{position:absolute;left:0;right:0;bottom:84px;z-index:19;padding:12px 18px 12px 22px;display:flex;align-items:center;gap:14px;background:rgba(244,242,238,.94);backdrop-filter:blur(18px);border-top:1px solid rgba(207,201,190,.5)}
+.paybar .tot{font-family:var(--serif);font-size:22px;font-weight:500;letter-spacing:-.01em;line-height:1.1}
+.toggle-row{display:flex;align-items:center;gap:14px;padding:10px 0}
+.toggle-row .ph{width:60px;height:60px;border-radius:18px;flex-shrink:0}
+.tick{width:28px;height:28px;border-radius:99px;display:grid;place-items:center;flex-shrink:0;transition:all .2s var(--ease)}
+.tick.on{background:var(--green);color:var(--cream);animation:pop .3s var(--spring)}
+.tick.offk{box-shadow:inset 0 0 0 1.5px #cfc9be;color:transparent}
+.surface{background:var(--white);border-radius:24px;box-shadow:0 1px 2px rgba(24,34,31,.05),0 14px 34px -24px rgba(24,34,31,.4)}
+.opt{display:flex;gap:14px;padding:16px;border-radius:20px;transition:background .25s var(--ease)}
+.opt.on{background:var(--green-0)}
+.radio{width:22px;height:22px;border-radius:99px;box-shadow:inset 0 0 0 1.5px #cfc9be;display:grid;place-items:center;flex-shrink:0;margin-top:1px}
+.opt.on .radio{box-shadow:inset 0 0 0 1.5px var(--green)}
+.opt.on .radio::after{content:"";width:11px;height:11px;border-radius:99px;background:var(--green);animation:pop .3s var(--spring)}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:7px 0;font-size:15px}
+
+/* ---------------------------------------------------------- RENDELÉSEIM */
+.track{display:grid;grid-template-columns:repeat(3,1fr);margin-top:20px;position:relative}
+.track::before{content:"";position:absolute;left:16.6%;right:16.6%;top:13px;height:2px;background:var(--line)}
+.track::after{content:"";position:absolute;left:16.6%;width:var(--p,33%);top:13px;height:2px;background:var(--green);transform-origin:left;animation:fill .9s var(--ease) .3s both}
+.track div{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;z-index:1;text-align:center}
+.track .s{width:28px;height:28px;border-radius:99px;background:var(--white);box-shadow:inset 0 0 0 2px var(--line);display:grid;place-items:center;color:var(--cream)}
+.track .s.done{background:var(--green);box-shadow:none}
+.track .s.cur{background:var(--cream);box-shadow:inset 0 0 0 2px var(--green)}
+.track .s.cur::after{content:"";width:10px;height:10px;border-radius:99px;background:var(--green);animation:pulse 1.8s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(.6);opacity:.6}}
+.status-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:99px;font-size:12px;font-weight:500}
+.sp-proc{background:var(--brass-1);color:#7a5a24}
+.sp-ready{background:#e6eef6;color:#3e5a78}
+.sp-done{background:var(--green-1);color:var(--green)}
+.sp-cancel{background:#ece9e4;color:var(--muted)}
+.status-pill i{width:6px;height:6px;border-radius:99px;background:currentColor}
+.order-row{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line-2)}
+.stars{display:flex;gap:6px}
+.stars svg{width:26px;height:26px;fill:none;stroke:#cfc9be;stroke-width:1.4}
+
+/* -------------------------------------------------------------- DESKTOP */
+.desk{width:1280px;height:820px;background:var(--cream);border-radius:18px;overflow:hidden;display:flex;position:relative;
+  box-shadow:0 40px 80px -40px rgba(24,34,31,.45),0 0 0 1px rgba(24,34,31,.08)}
+.desk-wrap{width:1280px}
+.side{width:236px;flex-shrink:0;padding:30px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column}
+.side img{height:38px;margin:0 8px 34px;align-self:flex-start}
+.nav-i{display:flex;align-items:center;gap:12px;height:42px;padding:0 12px;border-radius:12px;font-size:14.5px;font-weight:500;color:var(--ink-2)}
+.nav-i.on{background:var(--white);color:var(--green);box-shadow:0 1px 2px rgba(24,34,31,.06)}
+.nav-i svg{width:19px;height:19px}
+.side .who{margin-top:auto;display:flex;align-items:center;gap:10px;padding:0 8px;font-size:14px;font-weight:500}
+.side .who .avatar{width:32px;height:32px;font-size:12px}
+.main{flex:1;padding:38px 56px;overflow:hidden}
+
+/* ---------------------------------------------------- specimen + motion */
+.spec{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;background:var(--cream);border-radius:28px;padding:44px 48px}
+.spec-row{display:flex;align-items:baseline;gap:24px;padding:14px 0;border-bottom:1px solid var(--line)}
+.spec-row code{width:150px;flex-shrink:0;font-family:var(--sans);font-size:12px;color:var(--muted)}
+table.motion{width:100%;border-collapse:collapse;font-size:14.5px}
+table.motion td{padding:11px 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.motion td:first-child{width:46%;color:var(--ink)}
+table.motion td:last-child{color:var(--muted);text-align:right;white-space:nowrap}
+.note{background:var(--brass-1);color:#5f4718;border-radius:18px;padding:18px 22px;font-size:14.5px;line-height:1.6;max-width:780px;margin-top:26px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 8a3 3 0 0 1 6 0"/></symbol>
+  <symbol id="rec" viewBox="0 0 24 24"><path d="M6 3.5h12v17l-2-1.3-2 1.3-2-1.3-2 1.3-2-1.3-2 1.3z"/><path d="M9 9h6M9 13h6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="truck" viewBox="0 0 24 24"><path d="M3 6.5h11v10H3zM14 10h4l3 3v3.5h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17.5" cy="17.5" r="1.8"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 4v4M12 16v4M4 12h4M16 12h4"/></symbol>
+</svg>
+
+<div class="page">
+  <header class="intro">
+    <p class="t-label brass" style="margin-bottom:14px">AGORA FIT · látványterv 2.0 · jóváhagyásra</p>
+    <h1>Egy szinttel feljebb: az étel a főszereplő, minden más csendben marad.</h1>
+    <p>A mostani irány, a színek és a navigáció megmaradnak. Ami új: karakteres betűpárosítás (Fraunces + Geist), öt betűméret, nagyobb ételfotók, kevesebb keret és több levegő, és finom, rugalmas mozgás minden kiválasztásnál. A rendelési logika, az árak, a kedvezmények és a határidők nem változnak. A képernyők koppinthatók: a Hét napválasztója és a rendelési naptár működik.</p>
+    <div class="note"><b>A fotókról:</b> a repóban nincs AGORA ételfotó, ezért a fotók helyén egy felülnézeti tányér áll, az étel színeiben, „AGORA fotó” jelöléssel. Ez nem az étel képe, csak a helye. A terv a valódi fotókra épül; a fotózási útmutatót a <code>koncepcio.md</code> tartalmazza.</div>
+  </header>
+
+  <!-- ================================================================ MOBIL -->
+  <div class="section-h"><h2>Mobil</h2><span>390 × 844 · kedd, december 8., 12:10</span></div>
+  <div class="row">
+
+    <!-- 1 MA -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen">
+          <div class="px hello rise">
+            <div>
+              <p class="t-label muted">Kedd, december 8.</p>
+              <h1 class="t-title" style="font-size:26px;margin-top:6px">Szép délutánt, Eszter!</h1>
+              <p class="t-small muted" style="margin-top:3px">Reméljük, jól telik a napod.</p>
+            </div>
+            <span class="avatar">KE</span>
+          </div>
+
+          <div class="ph f-marha hero rise d1">
+            <i class="plate" style="--s:70%"></i>
+            <div class="when"><span class="pill-glass dark"><svg class="i" style="width:14px;height:14px"><use href="#clock"/></svg>50 perc múlva</span></div>
+            <span class="tag">AGORA fotó</span>
+          </div>
+
+          <div class="next-meta rise d2">
+            <div>
+              <p class="t-label muted">Következő · 13:00 · Ebéd</p>
+              <h2 class="t-display" style="font-size:30px;margin-top:8px">Sovány marhapörkölt bulgurral</h2>
+              <p class="t-small ink2 num" style="margin-top:8px"><b class="w6" style="color:var(--ink)">429 kcal</b> · 46 g fehérje</p>
+            </div>
+            <span class="round" style="margin-bottom:2px"><svg class="i"><use href="#arrow"/></svg></span>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab on"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Ma – a következő étkezés</b>Nagy, lekerekített fotó, rajta csak egy üveghatású jelzés („50 perc múlva”). Alatta a név karakteres címként, majd egy sorban a kcal és a fehérje. Koppintásra felcsúszik a részletek lapja.</figcaption>
+    </figure>
+
+    <!-- 2 MA görgetve -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen" style="padding-top:6px">
+          <div class="px" style="display:flex;justify-content:space-between;align-items:baseline"><h3 class="t-title">A nap többi étkezése</h3><span class="t-small muted">5-ből 2</span></div>
+          <div class="carousel" style="margin-top:16px" id="carousel"></div>
+
+          <div class="px" style="margin-top:40px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <p class="t-label muted">Ma eddig</p>
+              <p class="t-small muted num">cél 1 700 kcal</p>
+            </div>
+            <p style="margin-top:8px" class="num"><span class="t-display" style="font-size:40px">640</span> <span class="t-small muted">/ 1 657 kcal ma</span></p>
+            <div class="bar" style="margin-top:14px;height:6px"><b style="width:38.6%;background:var(--green)"></b></div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px">
+              <div><p class="t-small muted">Fehérje</p><p class="t-body w5 num" style="margin:2px 0 8px">148 <span class="muted t-small">/ 140 g</span></p><div class="bar"><b style="width:100%;background:var(--m-p)"></b></div></div>
+              <div><p class="t-small muted">Szénhidrát</p><p class="t-body w5 num" style="margin:2px 0 8px">164 <span class="muted t-small">/ 175 g</span></p><div class="bar"><b style="width:94%;background:var(--m-c)"></b></div></div>
+              <div><p class="t-small muted">Zsír</p><p class="t-body w5 num" style="margin:2px 0 8px">48 <span class="muted t-small">/ 50 g</span></p><div class="bar"><b style="width:96%;background:var(--m-f)"></b></div></div>
+            </div>
+            <p class="t-small muted" style="margin-top:12px">A makrók a mai öt étkezés előírt mennyiségeiből számolva.</p>
+          </div>
+
+          <div class="px" style="margin-top:30px">
+            <div class="rule"></div>
+            <div class="status-row"><span class="ico"><svg class="i"><use href="#truck"/></svg></span><div style="flex:1"><p class="t-body w5">Holnap 6:00–8:00</p><p class="t-small muted">Kiszállítás · Pozsonyi út 24.</p></div></div>
+            <div class="rule"></div>
+            <div class="status-row"><span class="ico" style="background:var(--brass-1);color:var(--brass)"><svg class="i"><use href="#clock"/></svg></span><div style="flex:1"><p class="t-body w5">Csütörtökre még rendelhetsz</p><p class="t-small muted">Határidő: ma 23:59</p></div><svg class="i muted"><use href="#right"/></svg></div>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab on"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Ma – lejjebb görgetve</b>A nap többi étkezése vízszintesen görgethető kis fotókon; az elfogyasztottak halványak és pipát kapnak, a következő zöld keretet. A kalória egy nagy szám és egy vékony vonal, a makrók három csendes sáv. Alul két állapotsor.</figcaption>
+    </figure>
+
+    <!-- 3 HÉT -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen">
+          <div class="px" style="padding-top:14px;display:flex;justify-content:space-between;align-items:flex-end">
+            <div><p class="t-label muted">Szálkásító étrend · 2. fázis</p><h1 class="t-display" style="margin-top:8px">Hét</h1></div>
+            <div style="display:flex;align-items:center;gap:4px" class="t-small ink2"><svg class="i muted" style="width:18px"><use href="#left"/></svg><span class="w5">dec. 7–13.</span><svg class="i muted" style="width:18px"><use href="#right"/></svg></div>
+          </div>
+          <div class="days" style="margin-top:22px" id="days"><i class="hl"></i></div>
+
+          <div class="px" style="margin-top:28px;display:flex;justify-content:space-between;align-items:baseline">
+            <h2 class="t-title" id="day-title">Kedd, december 8.</h2>
+            <span class="t-small muted num">1 657 kcal</span>
+          </div>
+          <div class="px" style="margin-top:8px" id="meals"></div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab on"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Hét – napválasztó</b>Egy fehér sáv a hét napjaival; a kiválasztott napot zöld kapszula emeli ki, amely rugalmasan átúszik a következő napra (koppints rá). Alatta az öt étkezés nagy fotóval és sok levegővel, elválasztó vonalak nélkül.</figcaption>
+    </figure>
+
+    <!-- 4 ÉTKEZÉS LAP -->
+    <figure>
+      <div class="phone">
+        <div class="status" style="color:var(--cream)"><span>12:10</span><i></i></div>
+        <div class="screen" style="top:0;padding-top:47px">
+          <div class="px" style="padding-top:14px;opacity:.9"><p class="t-label muted">Szálkásító étrend · 2. fázis</p><h1 class="t-display" style="margin-top:8px">Hét</h1></div>
+          <div class="scrim"></div>
+          <div class="sheet" style="top:64px">
+            <div class="grab"></div>
+            <div style="padding:14px 16px 0;position:relative">
+              <div class="ph f-marha" style="height:270px;border-radius:24px"><i class="plate" style="--s:66%"></i><span class="tag">AGORA fotó</span></div>
+              <span class="close" style="right:28px;top:28px"><svg class="i" style="width:16px"><use href="#x"/></svg></span>
+            </div>
+            <div class="px" style="padding-top:20px">
+              <p class="t-label muted">Kedd · 13:00 · Ebéd</p>
+              <h2 class="t-display" style="font-size:30px;margin-top:8px">Sovány marhapörkölt bulgurral</h2>
+              <div class="nutri num" style="margin-top:20px">
+                <div><span class="v">429</span><span class="t-small muted">kcal</span></div>
+                <div><span class="v">46 g</span><span class="t-small muted">fehérje</span></div>
+                <div><span class="v">38 g</span><span class="t-small muted">szénhidrát</span></div>
+                <div><span class="v">11 g</span><span class="t-small muted">zsír</span></div>
+              </div>
+              <p class="t-label muted" style="margin-top:22px">Előírt összetevők</p>
+              <div style="margin-top:4px">
+                <div class="ing"><span>Sovány marhahús</span><span class="w5 num">150 g</span></div>
+                <div class="ing"><span>Bulgur (főtt)</span><span class="w5 num">180 g</span></div>
+                <div class="ing"><span>Kovászos uborka</span><span class="w5 num">80 g</span></div>
+              </div>
+              <p class="t-small muted" style="margin-top:12px">Az edződ előírása szerint, csere és módosítás nélkül készítjük.</p>
+            </div>
+          </div>
+        </div>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Étkezés részletei – alulról felcsúszó lap</b>A háttér elsötétül, a lap rugalmasan felcsúszik. Nagy fotó, karakteres név, négy tápérték egy sorban, majd az összetevők grammra. Lefelé húzva vagy az X-szel zárul.</figcaption>
+    </figure>
+
+    <!-- 5 RENDELÉS – NAPOK -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen">
+          <div class="px" style="padding-top:14px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="t-display">Rendelés</h1><span class="t-small muted" style="margin-bottom:4px"><b class="w6" style="color:var(--ink)">1</b> / 3 · Napok</span></div>
+            <div class="steps"><i class="on"></i><i></i><i></i></div>
+          </div>
+          <div class="px" style="margin-top:24px">
+            <div style="display:flex;gap:8px"><span class="chip" style="background:var(--green);color:var(--cream);box-shadow:none">Teljes hét</span><span class="chip">Hétköznapok</span><span class="chip">Törlés</span></div>
+            <div class="cal-head t-label muted" style="margin-top:22px;font-size:10.5px"><span>H</span><span>K</span><span>Sze</span><span>Cs</span><span>P</span><span>Szo</span><span>V</span></div>
+            <div id="ocal"></div>
+            <p class="t-small muted" style="margin-top:16px">Koppints egy napra a kiválasztáshoz – a pontok mutatják, hány étkezést kérsz aznap. Határidő: <span class="ink2 w5">szombat 23:59</span> a hétfői napra.</p>
+          </div>
+          <div class="px" style="margin-top:26px">
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><h3 class="t-title" style="font-size:19px">Étkezések minden napra</h3><span class="t-small muted">5 / 5</span></div>
+            <div class="slot-tokens" style="margin-top:16px" id="tokens"></div>
+          </div>
+        </div>
+        <div class="paybar">
+          <div style="flex:1"><p class="tot num">75 465 Ft</p><p class="t-small muted num">35 adag · 7 nap · <span class="brass">−7 945 Ft</span></p></div>
+          <button class="btn">Tovább <svg class="i" style="width:18px"><use href="#right"/></svg></button>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab on"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Rendelés 1/3 – Napok</b>Kerek napcellák, alattuk öt apró pont jelzi az aznapi étkezéseket. Kiválasztáskor a cella zöldre vált egy rövid, rugalmas „pattanással”, a pontok egymás után töltődnek. Az étkezések fotós korongokként kapcsolhatók. A végösszeg mindig látszik.</figcaption>
+    </figure>
+
+    <!-- 6 RENDELÉS – NAP LAPJA -->
+    <figure>
+      <div class="phone">
+        <div class="status" style="color:var(--cream)"><span>12:10</span><i></i></div>
+        <div class="screen" style="top:0;padding-top:47px">
+          <div class="px" style="padding-top:14px"><h1 class="t-display">Rendelés</h1></div>
+          <div class="scrim"></div>
+          <div class="sheet" style="top:150px">
+            <div class="grab"></div>
+            <div class="px" style="padding-top:18px">
+              <p class="t-label muted">Határidő: vasárnap 23:59</p>
+              <h2 class="t-display" style="font-size:30px;margin-top:8px">Kedd, december 15.</h2>
+              <div style="margin-top:14px" id="dayToggles"></div>
+            </div>
+            <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 22px 34px;border-top:1px solid var(--line);display:flex;align-items:center;gap:16px;background:var(--cream)">
+              <div style="flex:1"><p class="t-small muted">4 / 5 étkezés</p><p class="t-title num" style="font-size:20px">10 160 Ft</p></div>
+              <button class="btn" style="width:130px">Kész</button>
+            </div>
+          </div>
+        </div>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Rendelés – egy nap testreszabása</b>A kijelölt napra koppintva felcsúszik a nap lapja: az öt étkezés fotóval és árral, egy-egy koppintással ki- és bekapcsolható. Az ételek és a mennyiségek nem módosíthatók.</figcaption>
+    </figure>
+
+    <!-- 7 RENDELÉS – ÁTVÉTEL -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen">
+          <div class="px" style="padding-top:14px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="t-display">Rendelés</h1><span class="t-small muted" style="margin-bottom:4px"><b class="w6" style="color:var(--ink)">2</b> / 3 · Átvétel</span></div>
+            <div class="steps"><i class="on"></i><i class="on"></i><i></i></div>
+          </div>
+          <div class="px rise" style="margin-top:28px">
+            <p class="t-label muted">Átvétel</p>
+            <div class="surface" style="margin-top:10px;padding:18px;display:flex;gap:14px;align-items:center">
+              <span class="ico"><svg class="i"><use href="#truck"/></svg></span>
+              <div style="flex:1;min-width:0"><p class="t-body w5">Kiszállítás · 6:00–8:00</p><p class="t-small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Pozsonyi út 24., 3. emelet 12.</p><p class="t-small muted">Komposztálható doboz · kétnaponta</p></div>
+              <span class="t-small green w5">Módosítás</span>
+            </div>
+          </div>
+          <div class="px rise d2" style="margin-top:32px">
+            <p class="t-label muted">Kedvezmény · egy választható</p>
+            <div style="margin:8px -16px 0">
+              <div class="opt"><span class="radio"></span><div style="flex:1"><p class="t-body w5">Nem kérek kedvezményt</p><p class="t-small muted">Teljes áron rendelek.</p></div></div>
+              <div class="opt on"><span class="radio"></span><div style="flex:1"><p class="t-body w5">Előre fizetett heti rendelés</p><p class="t-small muted">−10% azokra a hetekre, amelyekben legalább 5 napra rendelsz.</p></div><span class="t-body w5 brass num">−7 945 Ft</span></div>
+              <div class="opt"><span class="radio"></span><div style="flex:1"><p class="t-body w5">Személyi edzői ajánlás</p><p class="t-small muted">−10% az edződ ajánlói kódjával.</p></div><span class="t-body muted num">−7 945 Ft</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="paybar">
+          <div style="flex:1"><p class="tot num">75 465 Ft</p><p class="t-small muted num">35 adag · 7 nap · <span class="brass">−7 945 Ft</span></p></div>
+          <button class="btn">Tovább <svg class="i" style="width:18px"><use href="#right"/></svg></button>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab on"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Rendelés 2/3 – Átvétel és kedvezmény</b>Egyetlen fehér felület: a mentett átvétel összefoglalója. A kedvezmények keret nélküli sorok; a kiválasztott sor halvány zöld hátteret kap, a rádiógomb rugalmasan telik be.</figcaption>
+    </figure>
+
+    <!-- 8 RENDELÉS – ÁTTEKINTÉS -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen">
+          <div class="px" style="padding-top:14px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="t-display">Rendelés</h1><span class="t-small muted" style="margin-bottom:4px"><b class="w6" style="color:var(--ink)">3</b> / 3 · Áttekintés</span></div>
+            <div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+          </div>
+          <div class="px" style="margin-top:26px">
+            <p class="t-label muted">51. hét · december 14–20.</p>
+            <p class="num" style="margin-top:10px"><span class="t-display" style="font-size:44px">75 465</span> <span class="t-title muted">Ft</span></p>
+            <p class="t-small muted" style="margin-top:4px">35 adag · 7 nap · kiszállítás 6:00–8:00</p>
+          </div>
+          <div class="px" style="margin-top:26px" id="review"></div>
+          <div class="px" style="margin-top:18px">
+            <div class="rule"></div>
+            <div style="padding-top:10px" class="num">
+              <div class="kv"><span class="ink2">Ételek</span><span>79 450 Ft</span></div>
+              <div class="kv"><span class="ink2">Kiszállítás · 4 alkalom</span><span>3 960 Ft</span></div>
+              <div class="kv"><span class="ink2">Előre fizetett heti · −10%</span><span class="brass">−7 945 Ft</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="paybar">
+          <div style="flex:1"><p class="tot num">75 465 Ft</p><p class="t-small muted">Bruttó, becsült végösszeg</p></div>
+          <button class="btn"><svg class="i" style="width:18px"><use href="#shield"/></svg>Ellenőrzés</button>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab on"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Rendelés 3/3 – Áttekintés</b>A végösszeg nagy, karakteres számként áll a lap tetején. A napok egy-egy sorba vannak összecsukva, az étkezések színes pontjaival; alul a tételek. Az ellenőrzés gomb az alsó sávban marad.</figcaption>
+    </figure>
+
+    <!-- 9 RENDELÉSEIM -->
+    <figure>
+      <div class="phone">
+        <div class="status"><span>12:10</span><i></i></div>
+        <div class="screen">
+          <div class="px" style="padding-top:14px;display:flex;justify-content:space-between;align-items:flex-end">
+            <h1 class="t-display">Rendeléseim</h1><span class="avatar">KE</span>
+          </div>
+          <div class="px rise" style="margin-top:24px">
+            <div class="surface" style="padding:20px">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+                <div><p class="t-label muted">Következő kiszállítás</p><p class="t-title" style="margin-top:6px">Szerda, december 9.</p><p class="t-small muted" style="margin-top:2px">5 étkezés · 6:00–8:00</p></div>
+                <span class="status-pill sp-ready"><i></i>Elkészült</span>
+              </div>
+              <div class="track" style="--p:33.4%">
+                <div><span class="s done"><svg class="i" style="width:14px;stroke-width:2.4"><use href="#check"/></svg></span><span class="t-small ink2">Feldolgozás<br>alatt</span></div>
+                <div><span class="s cur"></span><span class="t-small ink2 w5">Elkészült</span></div>
+                <div><span class="s"></span><span class="t-small muted">Kiszállítva</span></div>
+              </div>
+              <div class="rule" style="margin:18px 0 16px"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div><p class="t-body w5">Hogy ízlett a mai csomag?</p><p class="t-small muted">Értékelés – hamarosan</p></div>
+                <div class="stars">
+                  <svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="px rise d2" style="margin-top:30px">
+            <p class="t-label muted">Előzmények</p>
+            <div id="history" style="margin-top:4px"></div>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <span class="tab"><svg class="i"><use href="#home"/></svg>Ma<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#cal"/></svg>Hét<i class="dot"></i></span>
+          <span class="tab"><svg class="i"><use href="#bag"/></svg>Rendelés<i class="dot"></i></span>
+          <span class="tab on"><svg class="i"><use href="#rec"/></svg>Rendeléseim<i class="dot"></i></span>
+        </nav>
+        <i class="home-ind"></i>
+      </div>
+      <figcaption><b>Rendeléseim – státusz és előzmények</b>Felül a következő kiszállítás háromlépéses állapotjelzője: feldolgozás alatt → elkészült → kiszállítva. Alatta az értékelés helye (az adatbázis-szakaszban élesedik). Az előzmények keret nélküli sorok, színes státuszcímkével.</figcaption>
+    </figure>
+  </div>
+
+  <!-- ============================================================= ASZTALI -->
+  <div class="section-h"><h2>Asztali gép</h2><span>1280 × 820 · ugyanaz a rendszer, több hasábban</span></div>
+
+  <div class="desk-wrap">
+    <div class="desk">
+      <aside class="side">
+        <img src="../../../public/brand/agora-logo-trimmed.png" alt="AGORA">
+        <span class="nav-i on"><svg class="i"><use href="#home"/></svg>Ma</span>
+        <span class="nav-i"><svg class="i"><use href="#cal"/></svg>Hét</span>
+        <span class="nav-i"><svg class="i"><use href="#bag"/></svg>Rendelés</span>
+        <span class="nav-i"><svg class="i"><use href="#rec"/></svg>Rendeléseim</span>
+        <div class="who"><span class="avatar">KE</span>Kovács Eszter</div>
+      </aside>
+      <main class="main" style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:52px">
+        <div>
+          <p class="t-label muted rise">Kedd, december 8.</p>
+          <h1 class="t-display rise d1" style="margin-top:8px">Szép délutánt, Eszter!</h1>
+          <p class="t-small muted rise d1" style="margin-top:4px">Reméljük, jól telik a napod.</p>
+          <div class="ph f-marha rise d2" style="height:420px;border-radius:30px;margin-top:28px;box-shadow:0 30px 50px -36px rgba(40,30,15,.55)">
+            <i class="plate" style="--s:52%"></i>
+            <div class="when" style="position:absolute;left:18px;top:18px"><span class="pill-glass dark"><svg class="i" style="width:14px;height:14px"><use href="#clock"/></svg>50 perc múlva</span></div>
+            <span class="tag">AGORA fotó</span>
+          </div>
+          <div class="rise d3" style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px">
+            <div><p class="t-label muted">Következő · 13:00 · Ebéd</p><h2 class="t-display" style="margin-top:8px">Sovány marhapörkölt bulgurral</h2><p class="t-small ink2 num" style="margin-top:8px"><b class="w6" style="color:var(--ink)">429 kcal</b> · 46 g fehérje · 38 g szénhidrát · 11 g zsír</p></div>
+            <button class="btn ghost">Részletek</button>
+          </div>
+        </div>
+        <div style="padding-top:6px">
+          <h3 class="t-title">A nap</h3>
+          <div id="dtimeline" style="margin-top:10px"></div>
+          <div class="rule" style="margin:18px 0 20px"></div>
+          <p class="t-label muted">Ma eddig</p>
+          <p class="num" style="margin-top:6px"><span class="t-display">640</span> <span class="t-small muted">/ 1 657 kcal</span></p>
+          <div class="bar" style="margin-top:12px;height:6px"><b style="width:38.6%;background:var(--green)"></b></div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px" class="num">
+            <div><p class="t-small muted">Fehérje</p><p class="t-small w5">148 / 140 g</p><div class="bar" style="margin-top:6px"><b style="width:100%;background:var(--m-p)"></b></div></div>
+            <div><p class="t-small muted">Szénhidrát</p><p class="t-small w5">164 / 175 g</p><div class="bar" style="margin-top:6px"><b style="width:94%;background:var(--m-c)"></b></div></div>
+            <div><p class="t-small muted">Zsír</p><p class="t-small w5">48 / 50 g</p><div class="bar" style="margin-top:6px"><b style="width:96%;background:var(--m-f)"></b></div></div>
+          </div>
+          <div class="status-row" style="margin-top:14px"><span class="ico"><svg class="i"><use href="#truck"/></svg></span><div><p class="t-small w5" style="font-size:14.5px">Holnap 6:00–8:00</p><p class="t-small muted">Kiszállítás</p></div></div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <p class="t-small muted" style="margin:16px 0 48px">Ma – asztali gépen a fotó és a következő étkezés a bal hasábban, a nap idővonala és az összkép jobb oldalt.</p>
+
+  <div class="desk-wrap">
+    <div class="desk">
+      <aside class="side">
+        <img src="../../../public/brand/agora-logo-trimmed.png" alt="AGORA">
+        <span class="nav-i"><svg class="i"><use href="#home"/></svg>Ma</span>
+        <span class="nav-i on"><svg class="i"><use href="#cal"/></svg>Hét</span>
+        <span class="nav-i"><svg class="i"><use href="#bag"/></svg>Rendelés</span>
+        <span class="nav-i"><svg class="i"><use href="#rec"/></svg>Rendeléseim</span>
+        <div class="who"><span class="avatar">KE</span>Kovács Eszter</div>
+      </aside>
+      <main class="main" style="padding-right:0;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:flex-end;padding-right:56px">
+          <div><p class="t-label muted">Szálkásító étrend · 2. fázis</p><h1 class="t-display" style="margin-top:8px">Hét</h1></div>
+          <div style="display:flex;align-items:center;gap:6px" class="t-small ink2"><span class="round" style="width:36px;height:36px"><svg class="i" style="width:18px"><use href="#left"/></svg></span><span class="w5" style="padding:0 6px">december 7–13.</span><span class="round" style="width:36px;height:36px"><svg class="i" style="width:18px"><use href="#right"/></svg></span></div>
+        </div>
+        <div class="days" style="margin:24px 56px 0 0" id="ddays"><i class="hl"></i></div>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:40px;margin-top:28px;flex:1;min-height:0">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline"><h2 class="t-title">Kedd, december 8.</h2><span class="t-small muted num">1 657 kcal · 148 g fehérje</span></div>
+            <div id="dmeals" style="margin-top:6px"></div>
+          </div>
+          <div style="background:var(--paper);border-radius:28px 0 0 0;padding:16px 40px 0 16px;box-shadow:-20px 0 40px -34px rgba(24,34,31,.4)" class="rise d2">
+            <div class="ph f-marha" style="height:230px;border-radius:22px"><i class="plate" style="--s:52%"></i><span class="tag">AGORA fotó</span></div>
+            <div style="padding:18px 6px 0">
+              <p class="t-label muted">13:00 · Ebéd</p>
+              <h3 class="t-title" style="margin-top:6px">Sovány marhapörkölt bulgurral</h3>
+              <div class="nutri num" style="margin-top:14px;padding:14px 0"><div><span class="v" style="font-size:19px">429</span><span class="t-small muted">kcal</span></div><div><span class="v" style="font-size:19px">46 g</span><span class="t-small muted">fehérje</span></div><div><span class="v" style="font-size:19px">38 g</span><span class="t-small muted">szénhidr.</span></div><div><span class="v" style="font-size:19px">11 g</span><span class="t-small muted">zsír</span></div></div>
+              <div class="ing" style="font-size:15px"><span>Sovány marhahús</span><span class="w5">150 g</span></div>
+              <div class="ing" style="font-size:15px"><span>Bulgur (főtt)</span><span class="w5">180 g</span></div>
+              <div class="ing" style="font-size:15px"><span>Kovászos uborka</span><span class="w5">80 g</span></div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <p class="t-small muted" style="margin:16px 0 48px">Hét – asztali gépen az étkezés részletei jobb oldali panelen nyílnak, a lista mellett.</p>
+
+  <div class="desk-wrap">
+    <div class="desk">
+      <aside class="side">
+        <img src="../../../public/brand/agora-logo-trimmed.png" alt="AGORA">
+        <span class="nav-i"><svg class="i"><use href="#home"/></svg>Ma</span>
+        <span class="nav-i"><svg class="i"><use href="#cal"/></svg>Hét</span>
+        <span class="nav-i on"><svg class="i"><use href="#bag"/></svg>Rendelés</span>
+        <span class="nav-i"><svg class="i"><use href="#rec"/></svg>Rendeléseim</span>
+        <div class="who"><span class="avatar">KE</span>Kovács Eszter</div>
+      </aside>
+      <main class="main" style="display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:56px">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-end"><h1 class="t-display">Rendelés</h1><span class="t-small muted"><b class="w6" style="color:var(--ink)">1</b> / 3 · Napok</span></div>
+          <div class="steps" style="max-width:none"><i class="on"></i><i></i><i></i></div>
+          <div style="display:flex;gap:8px;margin-top:26px"><span class="chip" style="background:var(--green);color:var(--cream);box-shadow:none">Teljes hét</span><span class="chip">Hétköznapok</span><span class="chip">Törlés</span></div>
+          <div style="max-width:520px;margin-top:22px">
+            <div class="cal-head t-label muted" style="font-size:10.5px"><span>H</span><span>K</span><span>Sze</span><span>Cs</span><span>P</span><span>Szo</span><span>V</span></div>
+            <div id="dcal"></div>
+          </div>
+          <div style="margin-top:30px;max-width:520px">
+            <h3 class="t-title" style="font-size:19px">Étkezések minden napra</h3>
+            <div class="slot-tokens" style="margin-top:16px" id="dtokens"></div>
+          </div>
+        </div>
+        <div>
+          <div class="surface" style="padding:26px">
+            <p class="t-label muted">Összesítő</p>
+            <p class="t-title" style="margin-top:6px">51. hét · 7 nap</p>
+            <div class="rule" style="margin:16px 0 8px"></div>
+            <div class="num">
+              <div class="kv"><span class="ink2">Ételek · 35 adag</span><span>79 450 Ft</span></div>
+              <div class="kv"><span class="ink2">Kiszállítás · 4 alkalom</span><span>3 960 Ft</span></div>
+              <div class="kv"><span class="ink2">Előre fizetett · −10%</span><span class="brass">−7 945 Ft</span></div>
+            </div>
+            <div class="rule" style="margin:12px 0 16px"></div>
+            <p class="t-small muted">Fizetendő</p>
+            <p class="t-display num" style="font-size:40px;margin-top:4px">75 465 Ft</p>
+            <button class="btn" style="width:100%;margin-top:22px">Tovább <svg class="i" style="width:18px"><use href="#right"/></svg></button>
+            <p class="t-small muted" style="margin-top:12px">Bruttó árak. A végleges összeget a véglegesítéskor számoljuk.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+  <p class="t-small muted" style="margin:16px 0 0">Rendelés – asztali gépen a naptár bal oldalt, az összesítő a végösszeggel jobb oldalt rögzítve.</p>
+
+  <!-- ========================================================= TIPOGRÁFIA -->
+  <div class="section-h"><h2>Tipográfia és mozgás</h2><span>öt betűméret · két betűcsalád</span></div>
+  <div class="spec">
+    <div>
+      <div class="spec-row"><code>Cím · Fraunces 34</code><span class="t-display">Sovány marhapörkölt</span></div>
+      <div class="spec-row"><code>Alcím · Fraunces 22</code><span class="t-title">Kedd, december 8.</span></div>
+      <div class="spec-row"><code>Szöveg · Geist 16</code><span class="t-body">Grillezett csirkemell barna rizzsel</span></div>
+      <div class="spec-row"><code>Kicsi · Geist 13</code><span class="t-small muted">429 kcal · 46 g fehérje · kiszállítás 6:00–8:00</span></div>
+      <div class="spec-row" style="border:0"><code>Címke · Geist 11</code><span class="t-label muted">Következő · 13:00 · Ebéd</span></div>
+      <p class="t-small muted" style="margin-top:18px;line-height:1.6"><b class="ink2">Fraunces</b> – meleg, karakteres, optikai méretezésű antikva: az ételnevek és a címek „éttermi” hangja. <b class="ink2">Geist</b> – modern, feszes groteszk: könnyen olvasható szöveg és táblázatos számok. Mindkettő ingyenes, Google Fonts, saját hosztolással (<code>next/font</code>).</p>
+    </div>
+    <div>
+      <table class="motion">
+        <tr><td>Oldalváltás a fő menüben</td><td>áttűnés + 8 px emelkedés · 200 ms</td></tr>
+        <tr><td>Képernyő tartalma</td><td>elemek 60 ms-onként emelkednek be · 400 ms</td></tr>
+        <tr><td>Napválasztó kapszula</td><td>rugalmas átúszás · 380 ms</td></tr>
+        <tr><td>Nap kijelölése a naptárban</td><td>„pattanás” + pontok töltődése · 300 ms</td></tr>
+        <tr><td>Étkezés be/ki, rádiógomb</td><td>pipa és kör betelik · 240 ms</td></tr>
+        <tr><td>Alsó lap</td><td>felcsúszás + elsötétülés · 320 / 220 ms</td></tr>
+        <tr><td>Végösszeg változása</td><td>a szám áttűnik · 200 ms</td></tr>
+        <tr><td>Kalória- és makrósávok</td><td>egyszer töltődnek be · 700 ms</td></tr>
+        <tr><td>Gombnyomás</td><td>0,97-es zsugorodás · 120 ms</td></tr>
+        <tr><td>„Mozgás csökkentése” bekapcsolva</td><td>minden mozgás kikapcsol</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+const ico = (id, s = 16, w = 2.2) => `<svg class="i" style="width:${s}px;height:${s}px;stroke-width:${w}"><use href="#${id}"/></svg>`;
+const kedd = [
+  { t: "7:30", s: "Reggeli", n: "Spenótos fehérjeomlett teljes kiőrlésű pirítóssal", k: 393, f: "f-omlett", p: 2290 },
+  { t: "10:30", s: "Tízórai", n: "Rizsszelet mogyoróvajjal és banánnal", k: 247, f: "f-rizs", p: 1190 },
+  { t: "13:00", s: "Ebéd", n: "Sovány marhapörkölt bulgurral", k: 429, f: "f-marha", p: 3490 },
+  { t: "16:00", s: "Uzsonna", n: "Hummusz zöldséghasábokkal", k: 137, f: "f-hummusz", p: 1190 },
+  { t: "19:00", s: "Vacsora", n: "Pulykamell grillezett zöldségekkel és quinoával", k: 451, f: "f-pulyka", p: 3190 },
+];
+const hetfo = [
+  { t: "7:30", s: "Reggeli", n: "Áfonyás zabkása dióval", k: 452, f: "f-zab" },
+  { t: "10:30", s: "Tízórai", n: "Görög joghurt almával", k: 188, f: "f-joghurt" },
+  { t: "13:00", s: "Ebéd", n: "Grillezett csirkemell barna rizzsel és brokkolival", k: 529, f: "f-csirke" },
+  { t: "16:00", s: "Uzsonna", n: "Sovány túró eperrel", k: 151, f: "f-turo" },
+  { t: "19:00", s: "Vacsora", n: "Sült lazac édesburgonyával és zöldbabbal", k: 435, f: "f-lazac" },
+];
+const ph = (f, cls = "", tag = false) => `<div class="ph ${f} ${cls}"><i class="plate"></i>${tag ? '<span class="tag">AGORA fotó</span>' : ""}</div>`;
+
+// Ma – carousel
+document.getElementById("carousel").innerHTML = kedd.map((m, i) => `
+  <div class="mini rise d${i + 1} ${i < 2 ? "done" : ""} ${i === 2 ? "now" : ""}">
+    <div class="ph ${m.f}" style="width:128px;height:128px;border-radius:22px"><i class="plate"></i>${i < 2 ? `<span class="check">${ico("check", 13, 2.6)}</span>` : ""}</div>
+    <p class="t-label muted" style="margin-top:10px">${m.t} · ${m.s}</p>
+    <p class="t-small w5" style="margin-top:3px;font-size:14px;line-height:1.35;color:var(--ink)">${m.n}</p>
+  </div>`).join("");
+
+// Hét – meals + day selector (interactive)
+const mealsHtml = (list, big) => list.map((m, i) => `
+  <div class="meal-row rise d${i + 1}" ${big ? 'style="gap:20px;padding:12px 0"' : ""}>
+    <div class="ph ${m.f}" ${big ? 'style="width:96px;height:96px;border-radius:24px"' : ""}><i class="plate"></i></div>
+    <div style="flex:1;min-width:0">
+      <p class="t-small muted">${m.t} · ${m.s}${i === 2 && list === kedd ? '<span class="now-badge">Következő</span>' : ""}</p>
+      <p class="name" ${big ? 'style="font-size:17px"' : ""}>${m.n}</p>
+      <p class="t-small muted num" style="margin-top:2px">${m.k} kcal</p>
+    </div>
+  </div>`).join("");
+const DAYS = [["H", 7], ["K", 8], ["Sze", 9], ["Cs", 10], ["P", 11], ["Szo", 12], ["V", 13]];
+const NAMES = ["Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat", "Vasárnap"];
+function daySelector(el, onPick, wide) {
+  el.insertAdjacentHTML("beforeend", DAYS.map(([d, n], i) => `<button class="day ${i === 1 ? "on" : ""}" data-i="${i}">
+    <span class="t-label">${wide ? NAMES[i] : d}</span><span class="n num">${n}</span>${i === 1 ? '<i class="today"></i>' : ""}</button>`).join(""));
+  const hl = el.querySelector(".hl");
+  const place = (btn) => { hl.style.width = btn.offsetWidth + "px"; hl.style.transform = `translateX(${btn.offsetLeft - 6}px)`; };
+  requestAnimationFrame(() => place(el.querySelector(".day.on")));
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest(".day"); if (!b) return;
+    el.querySelectorAll(".day").forEach((x) => x.classList.toggle("on", x === b));
+    place(b); onPick && onPick(+b.dataset.i);
+  });
+}
+const mealsEl = document.getElementById("meals");
+mealsEl.innerHTML = mealsHtml(kedd);
+daySelector(document.getElementById("days"), (i) => {
+  document.getElementById("day-title").textContent = `${NAMES[i]}, december ${7 + i}.`;
+  mealsEl.innerHTML = mealsHtml(i % 2 ? kedd : hetfo);
+});
+daySelector(document.getElementById("ddays"), null, true);
+document.getElementById("dmeals").innerHTML = mealsHtml(kedd, true);
+
+// Rendelés – calendar (interactive)
+function calendar(el) {
+  const weeks = [
+    { label: "50. hét · dec. 7–13.", start: 7, state: (d) => (d <= 12 ? "off" : "open") },
+    { label: "51. hét · dec. 14–20.", start: 14, state: () => "sel" },
+    { label: "52. hét · dec. 21–27.", start: 21, state: () => "open" },
+    { label: "53. hét · dec. 28. – jan. 3.", start: 28, state: (d, i) => (i >= 6 ? "later" : "open") },
+  ];
+  el.innerHTML = weeks.map((w) => `
+    <p class="t-small muted" style="margin:16px 0 8px"><span class="w5 ink2">${w.label.split(" · ")[0]}</span> · ${w.label.split(" · ")[1]}</p>
+    <div class="cal-week">${Array.from({ length: 7 }, (_, i) => {
+      const d = w.start + i, n = d > 31 ? d - 31 : d, st = w.state(d, i);
+      const dots = Array.from({ length: 5 }, (_, k) => `<i class="${st === "sel" ? "f" : ""}" style="animation-delay:${k * 40}ms"></i>`).join("");
+      return `<button class="cell ${st}"><span class="c num">${n}</span><span class="dots">${dots}</span></button>`;
+    }).join("")}</div>`).join("");
+  el.addEventListener("click", (e) => {
+    const c = e.target.closest(".cell"); if (!c || c.classList.contains("off") || c.classList.contains("later")) return;
+    const on = !c.classList.contains("sel");
+    c.classList.toggle("sel", on); c.classList.toggle("open", !on);
+    c.querySelectorAll(".dots i").forEach((d) => d.classList.toggle("f", on));
+  });
+}
+calendar(document.getElementById("ocal"));
+calendar(document.getElementById("dcal"));
+
+const tokens = (el) => {
+  el.innerHTML = hetfo.map((m, i) => `<button class="token" data-i="${i}">
+    <span style="position:relative"><span class="ph ${m.f}" style="display:block"><i class="plate"></i></span><span class="ok">${ico("check", 11, 3)}</span></span>
+    <span class="t-small w5" style="color:var(--ink)">${m.s}</span></button>`).join("");
+  el.addEventListener("click", (e) => { const t = e.target.closest(".token"); t && t.classList.toggle("offt"); });
+};
+tokens(document.getElementById("tokens"));
+tokens(document.getElementById("dtokens"));
+
+// Rendelés – the day's sheet
+document.getElementById("dayToggles").innerHTML = kedd.map((m, i) => `
+  <div class="toggle-row" style="${i === 3 ? "opacity:.55" : ""}">
+    <div class="ph ${m.f}"><i class="plate"></i></div>
+    <div style="flex:1;min-width:0"><p class="t-small muted">${m.t} · ${m.s}</p><p class="t-small w5" style="font-size:15px;color:var(--ink);${i === 3 ? "text-decoration:line-through;text-decoration-color:#cfc9be" : ""}">${m.n}</p><p class="t-small ink2 num">${m.p.toLocaleString("hu-HU")} Ft</p></div>
+    <span class="tick ${i === 3 ? "offk" : "on"}">${ico("check", 15, 2.6)}</span>
+  </div>`).join("");
+
+// Rendelés – review rows
+document.getElementById("review").innerHTML = ["Hétfő, dec. 14.", "Kedd, dec. 15.", "Szerda, dec. 16.", "Csütörtök, dec. 17."].map((d, i) => `
+  <div style="display:flex;align-items:center;gap:12px;padding:10px 0;${i ? "border-top:1px solid var(--line-2)" : ""}">
+    <div style="flex:1"><p class="t-body w5" style="font-size:15px">${d}</p><p class="t-small muted">5 étkezés</p></div>
+    <div style="display:flex;gap:4px">${hetfo.map((m) => `<span class="${m.f}" style="width:9px;height:9px;border-radius:99px;background:var(--b)"></span>`).join("")}</div>
+    <span class="t-small w5 num" style="width:72px;text-align:right">11 350 Ft</span>
+  </div>`).join("") + `<p class="t-small green w5" style="padding-top:6px">+ még 3 nap</p>`;
+
+// Rendeléseim – history
+document.getElementById("history").innerHTML = [
+  ["dec. 14–20.", "Heti · 35 adag", "75 465 Ft", "sp-proc", "Feldolgozás alatt"],
+  ["dec. 7–13.", "Heti · 35 adag · 2 / 7 nap kiszállítva", "75 465 Ft", "sp-ready", "Elkészült"],
+  ["december 5.", "Napi · 3 adag", "7 173 Ft", "sp-done", "Kiszállítva"],
+  ["nov. 30. – dec. 6.", "Heti · 25 adag", "58 310 Ft", "sp-done", "Kiszállítva"],
+].map(([p, m, t, c, s]) => `<div class="order-row">
+  <div style="flex:1"><p class="t-body w5">${p}</p><p class="t-small muted" style="margin:1px 0 7px">${m}</p><span class="status-pill ${c}"><i></i>${s}</span></div>
+  <span class="t-body w5 num">${t}</span>${ico("right", 18, 1.6).replace('class="i"', 'class="i muted"')}</div>`).join("");
+
+// Desktop timeline
+document.getElementById("dtimeline").innerHTML = kedd.map((m, i) => `
+  <div style="display:flex;align-items:center;gap:14px;padding:8px 0;${i < 2 ? "opacity:.55" : ""}" class="rise d${i + 1}">
+    <span style="position:relative"><span class="ph ${m.f}" style="display:block;width:54px;height:54px;border-radius:16px;${i === 2 ? "box-shadow:0 0 0 2px var(--cream),0 0 0 3.5px var(--green)" : ""}"><i class="plate" style="--s:84%"></i></span></span>
+    <div style="flex:1;min-width:0"><p class="t-small muted">${m.t} · ${m.s}</p><p class="t-small w5" style="font-size:14.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.n}</p></div>
+    ${i < 2 ? `<span style="color:var(--green)">${ico("check", 16, 2.4)}</span>` : `<span class="t-small muted num">${m.k}</span>`}
+  </div>`).join("");
+</script>
+</body>
+</html>
