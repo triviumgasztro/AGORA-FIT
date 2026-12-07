@@ -1,6 +1,6 @@
 # 4. szakasz – működési terv, 2. változat: két vendégútvonal, MI-étrend, előfizetés, központi konyha
 
-Állapot: **terv, jóváhagyásra vár.** Kód nem készült hozzá. A `main` ág és az éles oldal érintetlen.
+Állapot: **jóváhagyva** (D25 után). Kód nem készült hozzá. A `main` ág és az éles oldal érintetlen.
 
 Változás az 1. változathoz képest:
 - az edzői kód nem kötelező;
@@ -263,8 +263,9 @@ nem kapó vendég.
   kerülendő alapanyagát tartalmazó étel nem rendelhető; súlyos allergiánál csak a dokumentált
   kockázatértékeléssel engedélyezett étel rendelhető. A kockázati tájékoztatót minden rendelés előtt el kell
   fogadni. Az étlap nem állít egészségügyi hatást, és nem ajánl adagot a vendég céljaihoz.
-- **Edzői és MI-tervvel rendelkező vendég:** a saját tervéből rendel, ahogy eddig. Hogy a terv mellett az étlapról
-  is rendelhessen, az D25.
+- **Edzői és MI-tervvel rendelkező vendég (D25):** a saját étrendje az alapértelmezett nézet; az étlapot külön
+  megnyithatja, és abból is rendelhet. A tételek forrása (terv vagy étlap) mindenhol egyértelműen jelölt; az árak,
+  kedvezmények, határidők és a minimum egységesek.
 - **Konyha:** az étlapos rendelések ugyanúgy a közös termelési listába kerülnek (8. fejezet).
 
 ---
@@ -623,7 +624,7 @@ Mindegyiknél a javaslatom; a **félkövér** tételek nélkül a megfelelő ré
 | D21 | Grammok értelmezése | alapanyagonként állítja az admin (kész / nyers), alapértelmezés: kész |
 | D22 | Edzők összeállíthatnak-e ételt komponensekből (nem csak receptből)? | Igen, az admin által „önállóan használható” komponensekből, kínálatonként szabályozva |
 | D23 | Külön konyha szerepkör | igen, egészségügyi adat nélkül |
-| D25 | Rendelhet-e a terves (edzői vagy MI-) vendég az étlapról is, a terve mellett? | Igen, külön jelölve. A terve szerinti ételek maradnak az alapértelmezés |
+| D25 | Rendelhet-e a terves (edzői vagy MI-) vendég az étlapról is? | **Eldöntve: igen.** A saját étrend az alapértelmezett nézet; az étlap külön nyitható; a két forrás tételei egyértelműen megkülönböztetve (`order_items.source`); közös konyha; egységes ár-, kedvezmény-, határidő- és minimumszabályok. A felületi módosítást jóváhagyásra bemutatom |
 | D24 | Edzői jutalék | nem a 4. szakasz része; a rendelés rögzíti az edzőt és a kupont, később kimutatható |
 
 ## 12. Ütemezés
