@@ -23,17 +23,25 @@ export const RESTAURANT = {
   pickupHours: "Hétfő–vasárnap 7:00 – 20:00",
 };
 
-export const DELIVERY_TIME_SLOTS = [
-  { id: "reggel-6-8", label: "6:00 – 8:00", period: "Reggel" },
-  { id: "reggel-8-10", label: "8:00 – 10:00", period: "Délelőtt" },
-  { id: "este-17-19", label: "17:00 – 19:00", period: "Este" },
-  { id: "este-19-21", label: "19:00 – 21:00", period: "Este" },
+export interface TimeSlot {
+  id: string;
+  label: string;
+  period: string;
+  /** SAMPLE – real availability will come from the kitchen's capacity planning. */
+  available: boolean;
+}
+
+export const DELIVERY_TIME_SLOTS: TimeSlot[] = [
+  { id: "reggel-6-8", label: "6:00 – 8:00", period: "Reggel", available: true },
+  { id: "reggel-8-10", label: "8:00 – 10:00", period: "Délelőtt", available: true },
+  { id: "este-17-19", label: "17:00 – 19:00", period: "Este", available: true },
+  { id: "este-19-21", label: "19:00 – 21:00", period: "Este", available: false },
 ];
 
-export const PICKUP_TIME_SLOTS = [
-  { id: "atvetel-7-9", label: "7:00 – 9:00", period: "Reggel" },
-  { id: "atvetel-11-14", label: "11:00 – 14:00", period: "Napközben" },
-  { id: "atvetel-17-20", label: "17:00 – 20:00", period: "Este" },
+export const PICKUP_TIME_SLOTS: TimeSlot[] = [
+  { id: "atvetel-7-9", label: "7:00 – 9:00", period: "Reggel", available: true },
+  { id: "atvetel-11-14", label: "11:00 – 14:00", period: "Napközben", available: true },
+  { id: "atvetel-17-20", label: "17:00 – 20:00", period: "Este", available: true },
 ];
 
 export const DELIVERY_FREQUENCIES: {
@@ -93,7 +101,7 @@ export const DISCOUNTS: {
   {
     id: "elore_fizetett",
     label: "Előre fizetett heti rendelés",
-    description: "A teljes heti rendelést előre kifizeted.",
+    description: "Heti rendelésnél, ha a teljes összeget előre kifizeted.",
     rate: 0.1,
   },
   {
@@ -102,11 +110,4 @@ export const DISCOUNTS: {
     description: "Személyi edződ ajánlására érkeztél, az ajánlói kóddal.",
     rate: 0.1,
   },
-];
-
-/** Upcoming weeks that can be ordered. */
-export const ORDERABLE_WEEKS = [
-  { id: "2026-w51", from: "2026-12-14", to: "2026-12-20", label: "51. hét" },
-  { id: "2026-w52", from: "2026-12-21", to: "2026-12-27", label: "52. hét" },
-  { id: "2026-w53", from: "2026-12-28", to: "2027-01-03", label: "53. hét" },
 ];

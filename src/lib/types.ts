@@ -82,3 +82,6 @@ export interface DeliveryPreferences {
   frequency: DeliveryFrequency;
   packaging: PackagingId;
 }
+
+/** Daily order (a single date) or weekly order (selected days of one week). */
+export type OrderType = "napi" | "heti";

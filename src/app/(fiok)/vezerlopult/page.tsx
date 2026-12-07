@@ -8,7 +8,6 @@ import { ButtonLink } from "@/components/ui/Button";
 import { NutritionProgress } from "@/components/meals/Nutrition";
 import { MealImage } from "@/components/meals/MealImage";
 import {
-  ORDER_DEADLINE_TEXT,
   PREVIEW_TODAY,
   currentOrder,
   customer,
@@ -17,6 +16,7 @@ import {
 import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, DISCOUNTS, PACKAGING_OPTIONS } from "@/data/ordering";
 import { MEAL_SLOTS, currentDiet, dayLabel, getDayPlan } from "@/data/meal-plan";
 import { dayNutrition, mealNutrition } from "@/lib/nutrition";
+import { ORDER_DEADLINE_SHORT } from "@/lib/ordering/rules";
 import { formatDateLong, formatDateRange, formatNumber } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Áttekintés" };
@@ -108,7 +108,7 @@ export default function DashboardPage() {
           <div className="mt-auto flex items-start gap-2.5 rounded-xl bg-brass-light px-3.5 py-3 text-[13px] text-[#6b5120]">
             <CalendarClock className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
             <span>
-              Rendelési határidő a következő hétre: <strong className="font-semibold">{ORDER_DEADLINE_TEXT}</strong>
+              Rendelési határidő: <strong className="font-semibold">{ORDER_DEADLINE_SHORT}</strong>
             </span>
           </div>
         </Card>

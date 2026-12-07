@@ -22,7 +22,7 @@ const steps = [
   {
     icon: Truck,
     title: "Kiszállítjuk vagy átveszed",
-    text: "Heti rendelés, választható idősávval és gyakorisággal, kiszállítással vagy személyes átvétellel.",
+    text: "Napi vagy heti rendelés, választható idősávval és gyakorisággal, kiszállítással vagy személyes átvétellel.",
   },
 ];
 

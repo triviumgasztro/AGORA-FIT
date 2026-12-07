@@ -62,6 +62,3 @@ export const uploadedDiets = [
     status: "lejart" as const,
   },
 ];
-
-/** The next ordering window. */
-export const ORDER_DEADLINE_TEXT = "csütörtök 12:00";

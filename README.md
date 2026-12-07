@@ -65,7 +65,7 @@ npm run build       # éles build
 | `/etrend` | Heti étrend (7 nap × 5 étkezés), napi összesítéssel |
 | `/etrend/[nap]` | Napi étkezések pontos összetevőkkel, mennyiségekkel és tápértékkel |
 | `/etrend-feltoltes` | Étrend feltöltése (drag & drop, fájlellenőrzés, feldolgozási folyamat) |
-| `/rendeles` | Heti rendelés 4 lépésben: hét és étkezések → átvétel → kedvezmény → összesítés |
+| `/rendeles` | Napi vagy heti rendelés 4 lépésben: napok és étkezések → átvétel → kedvezmény → összesítés (2 napos határidő, 2 000 Ft minimum, szerveroldali ellenőrzés) |
 | `/szallitas` | Alapértelmezett szállítási/átvételi beállítások |
 | `/elfelejtett-jelszo` | Jelszó-visszaállítás kérése |
 | `/aszf`, `/adatkezeles` | Jogi dokumentumok helye (a végleges szöveget az étterem adja) |
@@ -94,7 +94,16 @@ src/
 - **Tápérték** a pontos mennyiségekből számolódik (`src/lib/nutrition.ts`) a 100 g-os referenciaértékek alapján.
 - **Kedvezmények:** 10% előre fizetett heti rendelésre, 10% személyi edzői ajánlásra. **Nem vonhatók össze** – a
   rendelés típusa (`discount: DiscountId`) és a felület (rádiógomb-csoport) is csak egyet enged. A kedvezmény az
-  ételek árára vonatkozik (`src/lib/pricing.ts`).
+  ételek árára vonatkozik (`src/lib/pricing.ts`). Az előre fizetett kedvezmény csak heti rendelésnél választható.
+- **Napi és heti rendelés:** napi rendelés egy napra, heti rendelés egy hét kiválasztott napjaira; mindkettőnél
+  reggeli, tízórai, ebéd, uzsonna és vacsora választható (`src/lib/ordering/`).
+- **Rendelési határidő:** minden nap legkésőbb 2 naptári nappal előtte, 23:59-ig (budapesti idő) rendelhető – hétfőre
+  szombatig, keddre vasárnapig. A lejárt napok automatikusan lezárulnak (a böngésző 30 másodpercenként frissíti az
+  időt), a szerver pedig a saját órájával újra ellenőriz (`src/app/(fiok)/rendeles/actions.ts`).
+- **Minimális rendelési érték:** 2 000 Ft az ételek kedvezmény előtti összegére számolva (csomagolás és kiszállítás
+  nélkül). Alatta a felület mutatja, mennyi hiányzik, és nem enged tovább.
+- **Ellenőrzés ≠ leadás:** a „Rendelés ellenőrzése” gomb a szerveren ellenőriz és újraszámol, de rendelést még nem
+  rögzít és fizetést nem indít – ez az adatbázis és a fizetési szolgáltató bekötésével jön.
 - **Szállítás:** kiszállítás vagy személyes átvétel, idősáv, gyakoriság (naponta / kétnaponta / hetente kétszer) és
   csomagolás választható.
 

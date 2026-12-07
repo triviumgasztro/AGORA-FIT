@@ -36,10 +36,13 @@ export function DeliveryPreferencesForm({
   value,
   onChange,
   errors = {},
+  showFrequency = true,
 }: {
   value: DeliveryPreferences;
   onChange: (next: DeliveryPreferences) => void;
-  errors?: Partial<Record<"postalCode" | "city" | "street", string>>;
+  errors?: Partial<Record<"postalCode" | "city" | "street" | "timeSlot", string>>;
+  /** Frequency only matters for multi-day (weekly) orders. */
+  showFrequency?: boolean;
 }) {
   const set = <K extends keyof DeliveryPreferences>(key: K, v: DeliveryPreferences[K]) =>
     onChange({ ...value, [key]: v });
@@ -122,11 +125,13 @@ export function DeliveryPreferencesForm({
 
       <Section
         title={isDelivery ? "Kiszállítási idősáv" : "Átvételi idősáv"}
-        description={isDelivery ? "Ebben az idősávban érkezik a futár." : "Ebben az idősávban várnak az étkezéseid."}
+        description={isDelivery ? "Ebben az idősávban érkezik a futár. A betelt idősávok nem választhatók." : "Ebben az idősávban várnak az étkezéseid."}
       >
         <TimeSlotPicker name="timeSlot" label={isDelivery ? "Kiszállítási idősáv" : "Átvételi idősáv"} slots={slots} value={value.timeSlotId} onChange={(id) => set("timeSlotId", id)} />
+        {errors.timeSlot && <p className="-mt-1 text-[13px] text-danger">{errors.timeSlot}</p>}
       </Section>
 
+      {showFrequency && (
       <Section
         title={isDelivery ? "Szállítási gyakoriság" : "Átvételi gyakoriság"}
         description="Az ételek frissessége miatt egyszerre legfeljebb négy nap adagjait adjuk ki."
@@ -145,6 +150,7 @@ export function DeliveryPreferencesForm({
           ))}
         </div>
       </Section>
+      )}
 
       <Section title="Csomagolás">
         <div className="grid gap-3 md:grid-cols-2">

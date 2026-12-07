@@ -25,6 +25,7 @@ export function DiscountSelector({
   onTrainerCodeChange,
   trainerCodeError,
   mealsSubtotal,
+  prepaidAvailable = true,
 }: {
   value: DiscountId;
   onChange: (id: DiscountId) => void;
@@ -32,6 +33,8 @@ export function DiscountSelector({
   onTrainerCodeChange: (code: string) => void;
   trainerCodeError?: string;
   mealsSubtotal: number;
+  /** The prepaid discount is only offered for weekly orders. */
+  prepaidAvailable?: boolean;
 }) {
   return (
     <fieldset className="flex flex-col gap-4">
@@ -42,19 +45,23 @@ export function DiscountSelector({
       </Notice>
 
       <div className="flex flex-col gap-3">
-        {DISCOUNTS.map((d) => (
-          <ChoiceCard
-            key={d.id}
-            name="discount"
-            value={d.id}
-            checked={value === d.id}
-            onChange={() => onChange(d.id)}
-            icon={icons[d.id]}
-            title={d.rate ? `${d.label} · −${Math.round(d.rate * 100)}%` : d.label}
-            description={d.description}
-            meta={d.rate ? `−${formatFt(mealsSubtotal * d.rate)}` : undefined}
-          />
-        ))}
+        {DISCOUNTS.map((d) => {
+          const disabled = d.id === "elore_fizetett" && !prepaidAvailable;
+          return (
+            <ChoiceCard
+              key={d.id}
+              name="discount"
+              value={d.id}
+              checked={value === d.id}
+              disabled={disabled}
+              onChange={() => onChange(d.id)}
+              icon={icons[d.id]}
+              title={d.rate ? `${d.label} · −${Math.round(d.rate * 100)}%` : d.label}
+              description={disabled ? "Csak heti rendelésnél választható." : d.description}
+              meta={d.rate && !disabled ? `−${formatFt(mealsSubtotal * d.rate)}` : undefined}
+            />
+          );
+        })}
       </div>
 
       {value === "edzoi_ajanlas" && (
