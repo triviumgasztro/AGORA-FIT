@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, TextField } from "@/components/ui/Field";
-import { AuthPreviewResult } from "./AuthResult";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginForm() {
+  const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -21,16 +21,16 @@ export function LoginForm() {
     if (!EMAIL_RE.test(email)) next.email = "Adj meg egy érvényes e-mail-címet.";
     if (password.length === 0) next.password = "Add meg a jelszavad.";
     setErrors(next);
-    setSubmitted(Object.keys(next).length === 0);
+    // Preview: there is no authentication yet, a valid form opens the sample account.
+    if (Object.keys(next).length === 0) router.push("/vezerlopult");
   }
 
   return (
     <div>
-      <p className="eyebrow text-forest-700">Üdv újra</p>
-      <h1 className="mt-2 font-serif text-[2.6rem] font-semibold leading-tight text-ink">Belépés</h1>
-      <p className="mt-2 text-[15px] text-muted">Lépj be, és nézd meg a heti étrended és rendeléseid.</p>
+            <h1 className="font-display text-2xl font-bold leading-tight text-ink">Belépés</h1>
+      <p className="mt-1 text-[14px] text-muted">Az étrended, a rendeléseid és a szállítás egy helyen.</p>
 
-      <form className="mt-9 flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
+      <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
         <TextField label="E-mail-cím" name="email" type="email" autoComplete="email" placeholder="nev@example.hu" error={errors.email} />
         <TextField label="Jelszó" name="password" type="password" autoComplete="current-password" error={errors.password} />
         <div className="flex items-center justify-between gap-4">
@@ -44,11 +44,11 @@ export function LoginForm() {
         </Button>
       </form>
 
-      {submitted && (
-        <AuthPreviewResult message="Az űrlap helyesen van kitöltve, de a bejelentkezés a szerveroldali hitelesítés elkészültével lesz elérhető." />
-      )}
+      <p className="mt-4 rounded-md bg-brass-light px-3 py-2.5 text-[12.5px] leading-relaxed text-[#6b5120]">
+        Előnézet: valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
+      </p>
 
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-6 text-center text-sm text-muted">
         Még nincs fiókod?{" "}
         <Link href="/regisztracio" className="font-semibold text-forest-800 underline-offset-4 hover:underline">
           Regisztrálj

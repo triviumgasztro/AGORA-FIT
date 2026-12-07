@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
@@ -34,9 +33,9 @@ export function ChoiceCard({
   return (
     <label
       className={cn(
-        "group relative flex cursor-pointer gap-3.5 rounded-lg border bg-white p-4 transition-all",
+        "group relative flex cursor-pointer gap-3 rounded-lg border bg-white px-4 py-3 transition-colors",
         checked
-          ? "border-forest-800 shadow-[0_0_0_1px_var(--color-forest-800)]"
+          ? "border-forest-800 bg-forest-50/60 shadow-[inset_0_0_0_1px_var(--color-forest-800)]"
           : "border-sand-200 hover:border-sand-300",
         disabled && "cursor-not-allowed opacity-50",
         className,
@@ -67,15 +66,6 @@ export function ChoiceCard({
           {meta && <span className="shrink-0 text-sm font-semibold text-forest-800 tabular">{meta}</span>}
         </span>
         {description && <span className="mt-1 block text-[13px] leading-relaxed text-muted">{description}</span>}
-      </span>
-      <span
-        aria-hidden
-        className={cn(
-          "absolute -right-2 -top-2 flex size-5 items-center justify-center rounded-full bg-forest-800 text-cream transition-opacity",
-          checked ? "opacity-100" : "opacity-0",
-        )}
-      >
-        <Check className="size-3" strokeWidth={3} />
       </span>
       <span className="pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-700" />
     </label>

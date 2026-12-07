@@ -62,3 +62,98 @@ export const uploadedDiets = [
     status: "lejart" as const,
   },
 ];
+
+export type OrderStatus = "folyamatban" | "teljesitve" | "lemondva";
+export type PaymentStatus = "fizetve" | "fizetesre_var" | "visszateritve";
+
+export interface PastOrder {
+  id: string;
+  placedAt: string;
+  from: string;
+  to: string;
+  type: "napi" | "heti";
+  meals: number;
+  mode: "kiszallitas" | "szemelyes_atvetel";
+  discount: "nincs" | "elore_fizetett" | "edzoi_ajanlas";
+  total: number;
+  status: OrderStatus;
+  payment: PaymentStatus;
+  paymentMethod: string;
+}
+
+/**
+ * SAMPLE DATA – order history with payment status. Real orders and payment
+ * states will come from the database and the payment provider.
+ */
+export const orderHistory: PastOrder[] = [
+  {
+    id: "AF-2026-0412",
+    placedAt: "2026-12-04",
+    from: "2026-12-07",
+    to: "2026-12-13",
+    type: "heti",
+    meals: 35,
+    mode: "kiszallitas",
+    discount: "elore_fizetett",
+    total: 75465,
+    status: "folyamatban",
+    payment: "fizetve",
+    paymentMethod: "Bankkártya",
+  },
+  {
+    id: "AF-2026-0405",
+    placedAt: "2026-12-02",
+    from: "2026-12-05",
+    to: "2026-12-05",
+    type: "napi",
+    meals: 3,
+    mode: "szemelyes_atvetel",
+    discount: "edzoi_ajanlas",
+    total: 7173,
+    status: "teljesitve",
+    payment: "fizetve",
+    paymentMethod: "Átvételkor, bankkártyával",
+  },
+  {
+    id: "AF-2026-0391",
+    placedAt: "2026-11-27",
+    from: "2026-11-30",
+    to: "2026-12-06",
+    type: "heti",
+    meals: 25,
+    mode: "kiszallitas",
+    discount: "nincs",
+    total: 58310,
+    status: "teljesitve",
+    payment: "fizetve",
+    paymentMethod: "Banki átutalás",
+  },
+  {
+    id: "AF-2026-0377",
+    placedAt: "2026-11-20",
+    from: "2026-11-23",
+    to: "2026-11-29",
+    type: "heti",
+    meals: 35,
+    mode: "kiszallitas",
+    discount: "elore_fizetett",
+    total: 75465,
+    status: "teljesitve",
+    payment: "fizetve",
+    paymentMethod: "Bankkártya",
+  },
+  {
+    id: "AF-2026-0362",
+    placedAt: "2026-11-14",
+    from: "2026-11-18",
+    to: "2026-11-18",
+    type: "napi",
+    meals: 5,
+    mode: "kiszallitas",
+    discount: "nincs",
+    total: 12340,
+    status: "lemondva",
+    payment: "visszateritve",
+    paymentMethod: "Bankkártya",
+  },
+];

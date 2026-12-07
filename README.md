@@ -10,7 +10,7 @@ Fitnesz étkezésrendelő platform az **AGORA Étterem és Kávézó** számára
 
 - Next.js 16 (App Router) · React 19 · TypeScript
 - Tailwind CSS 4 (design tokenek: `src/app/globals.css`)
-- Betűk: Cormorant Garamond (címek), Manrope (szöveg) – `next/font`, saját hosztolás
+- Betűk: Manrope (címek), Inter (szöveg) – `next/font`, saját hosztolás
 - Ikonok: lucide-react
 
 ## Előnézet (preview)
@@ -59,13 +59,15 @@ npm run build       # éles build
 
 | Útvonal | Tartalom |
 | --- | --- |
-| `/` | Nyitóoldal |
-| `/belepes`, `/regisztracio` | Belépés, regisztráció (kliensoldali validációval) |
-| `/vezerlopult` | Ügyfél-áttekintés: következő szállítás, mai tápérték, heti rendelés, mai étkezések |
-| `/etrend` | Heti étrend (7 nap × 5 étkezés), napi összesítéssel |
-| `/etrend/[nap]` | Napi étkezések pontos összetevőkkel, mennyiségekkel és tápértékkel |
+| `/` | Az alkalmazás belépési pontja – a belépésre irányít |
+| `/belepes`, `/regisztracio` | Belépés, regisztráció (kliensoldali validációval). Előnézetben a belépés a mintafiókot nyitja meg |
+| `/vezerlopult` | Személyes dashboard: heti naptár, mai öt étkezés grammokkal és makrókkal, következő szállítás, tápérték, aktuális rendelés, legutóbbi rendelések |
+| `/etrend` | Étrend heti nézete (7 nap × 5 étkezés), napi összesítéssel |
+| `/etrend/[nap]` | Étrend napi nézete heti naptárral: pontos összetevők, mennyiségek, kalória és makrók |
 | `/etrend-feltoltes` | Étrend feltöltése (drag & drop, fájlellenőrzés, feldolgozási folyamat) |
-| `/rendeles` | Napi vagy heti rendelés 4 lépésben: napok és étkezések → átvétel → kedvezmény → összesítés (2 napos határidő, 2 000 Ft minimum, szerveroldali ellenőrzés) |
+| `/rendeles` | Új rendelés 4 lépésben: étkezések és kosár → átvétel → kedvezmény → pénztár (napi/heti, 2 napos határidő, 2 000 Ft minimum, szerveroldali ellenőrzés) |
+| `/rendeleseim` | Korábbi rendelések rendelési és fizetési állapottal (mintaadat) |
+| `/profil` | Személyes adatok, beállítások, jogi dokumentumok, kijelentkezés |
 | `/szallitas` | Alapértelmezett szállítási/átvételi beállítások |
 | `/elfelejtett-jelszo` | Jelszó-visszaállítás kérése |
 | `/aszf`, `/adatkezeles` | Jogi dokumentumok helye (a végleges szöveget az étterem adja) |
@@ -96,7 +98,8 @@ src/
   rendelés típusa (`discount: DiscountId`) és a felület (rádiógomb-csoport) is csak egyet enged. A kedvezmény az
   ételek árára vonatkozik (`src/lib/pricing.ts`). Az előre fizetett kedvezmény csak heti rendelésnél választható.
 - **Napi és heti rendelés:** napi rendelés egy napra, heti rendelés egy hét kiválasztott napjaira; mindkettőnél
-  reggeli, tízórai, ebéd, uzsonna és vacsora választható (`src/lib/ordering/`).
+  reggeli, tízórai, ebéd, uzsonna és vacsora választható (`src/lib/ordering/`). A kosárban egyes étkezések
+  kivehetők (`excluded`), de az ételek és a mennyiségek nem módosíthatók.
 - **Rendelési határidő:** minden nap legkésőbb 2 naptári nappal előtte, 23:59-ig (budapesti idő) rendelhető – hétfőre
   szombatig, keddre vasárnapig. A lejárt napok automatikusan lezárulnak (a böngésző 30 másodpercenként frissíti az
   időt), a szerver pedig a saját órájával újra ellenőriz (`src/app/(fiok)/rendeles/actions.ts`).
@@ -106,6 +109,11 @@ src/
   rögzít és fizetést nem indít – ez az adatbázis és a fizetési szolgáltató bekötésével jön.
 - **Szállítás:** kiszállítás vagy személyes átvétel, idősáv, gyakoriság (naponta / kétnaponta / hetente kétszer) és
   csomagolás választható.
+
+## Ételfotók
+
+A fotókat a `public/images/meals/` mappába kell tenni, és a `src/data/meal-photos.ts` fájlban az étkezés
+azonosítójához (pl. `"hetfo-ebed"`) rendelni. Fotó nélkül az étkezések kép nélkül, listaként jelennek meg.
 
 ## Logó
 

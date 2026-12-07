@@ -12,15 +12,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-5 border-b border-sand-200 pb-7 md:flex-row md:items-end md:justify-between">
+    <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="max-w-2xl">
-        {eyebrow && <p className="eyebrow text-forest-700">{eyebrow}</p>}
-        <h1 className="mt-2 font-serif text-4xl font-semibold leading-[1.05] tracking-tight text-ink md:text-[2.75rem]">
+        {eyebrow && <p className="text-[13px] font-medium text-muted">{eyebrow}</p>}
+        <h1 className="mt-1 font-display text-[1.5rem] font-bold leading-tight text-ink md:text-[1.75rem]">
           {title}
         </h1>
-        {description && <div className="mt-3 text-[15px] leading-relaxed text-muted">{description}</div>}
+        {description && <div className="mt-1.5 text-[14px] leading-relaxed text-muted">{description}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-3">{actions}</div>}
+      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
     </header>
   );
 }

@@ -35,9 +35,9 @@ export function OrderSummary({
   const packagingInfo = PACKAGING_OPTIONS.find((p) => p.id === packaging);
 
   return (
-    <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-6">
-      <p className="eyebrow text-muted">Rendelés összesítése</p>
-      <p className="mt-2 font-serif text-2xl font-semibold text-ink">{weekLabel}</p>
+    <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-5">
+      <p className="text-[13px] font-medium text-muted">Kosár · {quote.mealCount} étkezés</p>
+      <p className="mt-2 font-display text-lg font-semibold text-ink">{weekLabel}</p>
 
       <dl className="mt-5 border-t border-sand-200 pt-3">
         <Row label={`Ételek (${quote.mealCount} adag)`} value={formatFt(quote.mealsSubtotal)} />
@@ -71,7 +71,7 @@ export function OrderSummary({
 
       <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-4">
         <span className="text-sm font-semibold text-ink">Fizetendő (becsült)</span>
-        <span className="whitespace-nowrap font-serif text-[1.75rem] font-semibold leading-none text-forest-800 tabular sm:text-[2rem]">{formatFt(quote.total)}</span>
+        <span className="whitespace-nowrap font-display text-xl font-semibold leading-none text-forest-800 tabular sm:text-2xl">{formatFt(quote.total)}</span>
       </div>
       <p className="mt-2 text-[12px] text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
 

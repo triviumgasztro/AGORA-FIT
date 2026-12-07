@@ -69,7 +69,7 @@ export function Logo({
     content = (
       <>
         <span
-          className="font-serif font-semibold leading-none tracking-[0.14em]"
+          className="font-display font-semibold leading-none tracking-[0.14em]"
           style={{ fontSize: Math.round(height * 0.78) }}
         >
           {BRAND.name}

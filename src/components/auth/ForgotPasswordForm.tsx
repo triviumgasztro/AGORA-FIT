@@ -26,12 +26,12 @@ export function ForgotPasswordForm() {
       <Link href="/belepes" className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-forest-800">
         <ChevronLeft className="size-4" aria-hidden /> Vissza a belépéshez
       </Link>
-      <h1 className="mt-6 font-serif text-[2.6rem] font-semibold leading-tight text-ink">Elfelejtett jelszó</h1>
-      <p className="mt-2 text-[15px] text-muted">
+      <h1 className="mt-4 font-display text-2xl font-bold leading-tight text-ink">Elfelejtett jelszó</h1>
+      <p className="mt-1 text-[14px] text-muted">
         Add meg a regisztrációkor használt e-mail-címed, és küldünk egy hivatkozást az új jelszó beállításához.
       </p>
 
-      <form className="mt-9 flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
+      <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
         <TextField label="E-mail-cím" name="email" type="email" autoComplete="email" placeholder="nev@example.hu" error={error} />
         <Button type="submit" size="lg" className="w-full">
           Hivatkozás küldése

@@ -13,7 +13,7 @@ export function MealCard({ meal }: { meal: Meal }) {
   const nutrition = mealNutrition(meal);
 
   return (
-    <article
+    <article id={meal.id}
       className={cn(
         "grid overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-paper",
         meal.image && "md:grid-cols-[260px_1fr]",
@@ -30,7 +30,7 @@ export function MealCard({ meal }: { meal: Meal }) {
             <span aria-hidden className="h-px w-4 bg-forest-700/40" />
             <span className="font-medium text-muted">kb. {slot.time}</span>
           </p>
-          <h3 className="mt-1.5 font-serif text-[1.6rem] font-semibold leading-tight text-ink">{meal.name}</h3>
+          <h3 className="mt-1.5 font-display text-lg font-semibold leading-tight text-ink">{meal.name}</h3>
         </header>
 
         <div>

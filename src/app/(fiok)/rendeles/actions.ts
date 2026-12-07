@@ -15,6 +15,7 @@ export interface OrderCheckRequest {
   discount: DiscountId;
   trainerCode: string;
   timeSlotId: string;
+  excluded?: string[];
 }
 
 export interface OrderCheckResult {
@@ -50,7 +51,9 @@ export async function checkOrder(request: OrderCheckRequest): Promise<OrderCheck
     ["komposztalhato", "visszavalthato"].includes(r.packaging as string) &&
     DISCOUNTS.some((d) => d.id === r.discount) &&
     typeof r.trainerCode === "string" &&
-    typeof r.timeSlotId === "string";
+    typeof r.timeSlotId === "string" &&
+    (r.excluded === undefined ||
+      (Array.isArray(r.excluded) && r.excluded.length <= 35 && r.excluded.every((k) => typeof k === "string" && /^\d{4}-\d{2}-\d{2}\|[a-z]+$/.test(k))));
   if (!shapeOk) return { ok: false, errors: ["Hibás rendelési adatok."], total: null, checkedAt };
 
   const input = { ...request, slots: [...new Set(request.slots)], dates: [...new Set(request.dates)] };

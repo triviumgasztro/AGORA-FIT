@@ -35,6 +35,7 @@ export function validateOrder(
   if (input.slots.length === 0) errors.slots = "Válassz ki legalább egy étkezést.";
 
   const quote = quoteOrder(input);
+  if (!errors.slots && !errors.dates && quote.lines.length === 0) errors.slots = "A kosár üres: válassz ki legalább egy étkezést.";
   if (!errors.dates && !errors.slots && quote.minimumShortfall > 0) {
     errors.minimum = `A minimális rendelési érték ${formatFt(MIN_ORDER_VALUE)}. Még ${formatFt(quote.minimumShortfall)} értékben válassz étkezést.`;
   }

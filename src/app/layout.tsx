@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Manrope } from "next/font/google";
+import { Inter, Manrope } from "next/font/google";
 import "./globals.css";
 
 const manrope = Manrope({
@@ -8,10 +8,9 @@ const manrope = Manrope({
   display: "swap",
 });
 
-const cormorant = Cormorant_Garamond({
-  variable: "--font-cormorant",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin", "latin-ext"],
-  weight: ["500", "600", "700"],
   display: "swap",
 });
 
@@ -21,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s · AGORA FIT",
   },
   description:
-    "Személyi edződ étrendjét pontosan követve főzünk: reggeli, tízórai, ebéd, uzsonna és vacsora, heti rendeléssel. Az AGORA Étterem és Kávézó szolgáltatása.",
+    "Személyi edződ étrendjét pontosan követve főzünk: reggeli, tízórai, ebéd, uzsonna és vacsora, napi vagy heti rendeléssel. Az AGORA Étterem és Kávézó szolgáltatása.",
 };
 
 export const viewport: Viewport = {
@@ -30,7 +29,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="hu" className={`${manrope.variable} ${cormorant.variable} antialiased`}>
+    <html lang="hu" className={`${manrope.variable} ${inter.variable} antialiased`}>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

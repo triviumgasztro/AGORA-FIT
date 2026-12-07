@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Notice } from "@/components/ui/Notice";
-import { DayTabs } from "@/components/meals/DayTabs";
+import { WeekCalendar } from "@/components/meals/WeekCalendar";
+import { ViewSwitch } from "@/components/meals/ViewSwitch";
+import { ButtonLink } from "@/components/ui/Button";
 import { MealCard } from "@/components/meals/MealCard";
 import { NutritionProgress } from "@/components/meals/Nutrition";
 import { DAYS, MEAL_SLOTS, currentDiet, dayLabel, getDayPlan, isDayKey } from "@/data/meal-plan";
 import { PREVIEW_TODAY } from "@/data/customer";
 import { dayNutrition, mealNutrition } from "@/lib/nutrition";
-import { formatNumber } from "@/lib/format";
+import { formatDateShort, formatNumber } from "@/lib/format";
+import { addDays, mondayOf } from "@/lib/ordering/calendar";
 
 type Props = { params: Promise<{ nap: string }> };
 
@@ -30,40 +32,44 @@ export default async function DailyMealsPage({ params }: Props) {
 
   const plan = getDayPlan(nap);
   const totals = dayNutrition(plan);
+  const date = addDays(mondayOf(PREVIEW_TODAY.iso), DAYS.findIndex((d) => d.id === nap));
   const meals = MEAL_SLOTS.map((s) => plan.meals.find((m) => m.slot === s.id)).filter((m) => m !== undefined);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <Link href="/etrend" className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-forest-800">
-          <ChevronLeft className="size-4" aria-hidden /> Heti étrend
-        </Link>
-      </div>
+    <div className="flex flex-col gap-5">
       <PageHeader
-        eyebrow={nap === PREVIEW_TODAY.day ? "Ma" : "Napi étkezések"}
-        title={dayLabel(nap)}
-        description={`${currentDiet.title} · ${meals.length} étkezés · ${formatNumber(totals.kcal)} kcal`}
+        eyebrow={`${currentDiet.title}${nap === PREVIEW_TODAY.day ? " · ma" : ""}`}
+        title={`${dayLabel(nap)}, ${formatDateShort(date)}`}
+        description={`${meals.length} étkezés · ${formatNumber(totals.kcal)} kcal · F ${formatNumber(totals.protein)} · Sz ${formatNumber(totals.carbs)} · Zs ${formatNumber(totals.fat)} g`}
+        actions={
+          <>
+            <ViewSwitch view="nap" day={nap} />
+            <ButtonLink href="/rendeles" size="sm" className="h-[38px]">
+              <ShoppingBag className="size-4" aria-hidden /> Rendelés
+            </ButtonLink>
+          </>
+        }
       />
-      <DayTabs active={nap} />
+      <WeekCalendar active={nap} />
 
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex flex-col gap-4">
           {meals.map((meal) => (
             <MealCard key={meal.id} meal={meal} />
           ))}
         </div>
 
-        <aside className="flex flex-col gap-5 lg:sticky lg:top-8">
-          <Card className="p-6">
-            <p className="eyebrow text-muted">Napi összesítés</p>
-            <p className="mt-2 font-serif text-4xl font-semibold text-ink tabular">
-              {formatNumber(totals.kcal)} <span className="text-xl text-muted">kcal</span>
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-8">
+          <Card className="p-5">
+            <p className="text-[13px] font-medium text-muted">Napi összesítés</p>
+            <p className="mt-1 font-display text-xl font-bold text-ink tabular">
+              {formatNumber(totals.kcal)} <span className="text-[15px] font-medium text-muted">kcal</span>
             </p>
-            <NutritionProgress value={totals} target={currentDiet.dailyTarget} className="mt-6" />
+            <NutritionProgress value={totals} target={currentDiet.dailyTarget} className="mt-4" />
           </Card>
 
-          <Card className="p-6">
-            <p className="eyebrow text-muted">Étkezésenként</p>
+          <Card className="p-5">
+            <p className="text-[13px] font-medium text-muted">Étkezésenként</p>
             <table className="mt-3 w-full text-sm">
               <caption className="sr-only">Energia és fehérje étkezésenként</caption>
               <thead>

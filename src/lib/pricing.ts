@@ -32,6 +32,15 @@ export interface OrderInput {
    * discounts impossible (business rule: discounts cannot be combined).
    */
   discount: DiscountId;
+  /**
+   * Single meals taken out of the basket, as "YYYY-MM-DD|slot" keys. The
+   * customer picks which prescribed meals to order; never what is in them.
+   */
+  excluded?: string[];
+}
+
+export function lineKey(date: string, slot: MealSlot): string {
+  return `${date}|${slot}`;
 }
 
 /** One basket line: one portion of the prescribed meal for a date and slot. */
@@ -81,13 +90,14 @@ export function isDiscountAllowed(discount: DiscountId, orderType: OrderType): b
 }
 
 /** Builds the basket from the customer's diet: one portion per selected date and slot. */
-export function buildOrderLines(dates: string[], slots: MealSlot[]): OrderLine[] {
+export function buildOrderLines(dates: string[], slots: MealSlot[], excluded: string[] = []): OrderLine[] {
+  const skip = new Set(excluded);
   const sortedDates = [...dates].sort();
   const sortedSlots = (Object.keys(MEAL_PRICES) as MealSlot[]).filter((s) => slots.includes(s));
   return sortedDates.flatMap((date) => {
     const day = dayKeyOf(date);
     const plan = currentDiet.days.find((d) => d.day === day);
-    return sortedSlots.map((slot) => ({
+    return sortedSlots.filter((slot) => !skip.has(lineKey(date, slot))).map((slot) => ({
       date,
       day,
       slot,
@@ -106,7 +116,7 @@ export function buildOrderLines(dates: string[], slots: MealSlot[]): OrderLine[]
  * The minimum basket value is measured on the meals subtotal before discount.
  */
 export function quoteOrder(input: OrderInput): OrderQuote {
-  const lines = buildOrderLines(input.dates, input.slots);
+  const lines = buildOrderLines(input.dates, input.slots, input.excluded);
   const mealCount = lines.reduce((sum, l) => sum + l.quantity, 0);
   const mealsSubtotal = lines.reduce((sum, l) => sum + l.lineTotal, 0);
 
@@ -114,7 +124,8 @@ export function quoteOrder(input: OrderInput): OrderQuote {
   const packagingTotal = (packaging?.pricePerMeal ?? 0) * mealCount;
 
   const frequency = input.orderType === "napi" ? "naponta" : input.frequency;
-  const dropCount = countDrops(input.dates.length, frequency);
+  // Deliveries only for days that still have at least one meal in the basket.
+  const dropCount = countDrops(new Set(lines.map((l) => l.date)).size, frequency);
   const deliveryTotal = input.mode === "kiszallitas" ? dropCount * DELIVERY_FEE_PER_DROP : 0;
 
   const appliedDiscount = isDiscountAllowed(input.discount, input.orderType) ? input.discount : "nincs";

@@ -25,7 +25,7 @@ export function CardHeader({
     <div className={cn("flex items-start justify-between gap-4", className)}>
       <div>
         {eyebrow && <p className="eyebrow text-muted">{eyebrow}</p>}
-        <h2 className="mt-1 font-serif text-2xl font-semibold leading-tight text-ink">{title}</h2>
+        <h2 className="mt-1 font-display text-lg font-semibold leading-tight text-ink">{title}</h2>
       </div>
       {action}
     </div>

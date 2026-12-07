@@ -10,7 +10,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       <div className="flex min-w-0 flex-1 flex-col">
         <PreviewBanner />
         <MobileTopBar initials={initials} />
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-5 pb-28 pt-8 sm:px-8 lg:px-12 lg:pb-16 lg:pt-12">
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
           {children}
         </main>
       </div>

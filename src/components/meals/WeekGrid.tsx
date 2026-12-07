@@ -99,7 +99,7 @@ export function WeekGrid({ days, today }: { days: DayPlan[]; today?: DayKey }) {
                 )}
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="font-serif text-2xl font-semibold text-ink">
+                  <h3 className="font-display text-lg font-semibold text-ink">
                     {dayLabel(d.day)}
                     {d.day === today && <span className="eyebrow ml-2 align-middle text-forest-700">Ma</span>}
                   </h3>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { ArrowLeft, ArrowRight, CalendarClock, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarClock, ChevronDown, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ChoiceCard } from "@/components/ui/ChoiceCard";
 import { Notice } from "@/components/ui/Notice";
@@ -19,7 +19,7 @@ import {
 } from "@/data/ordering";
 import { savedDeliveryPreferences } from "@/data/customer";
 import type { DeliveryPreferences, DiscountId, MealSlot, OrderType } from "@/lib/types";
-import { quoteOrder, type OrderLine } from "@/lib/pricing";
+import { buildOrderLines, lineKey, quoteOrder, type OrderLine } from "@/lib/pricing";
 import { formatQuantity } from "@/lib/nutrition";
 import { formatDateRange, formatDateShort, formatFt } from "@/lib/format";
 import { dayKeyOf } from "@/lib/ordering/calendar";
@@ -41,7 +41,7 @@ import { DeliveryPreferencesForm, validateDeliveryPreferences } from "./Delivery
 import { DiscountSelector } from "./DiscountSelector";
 import { OrderSummary } from "./OrderSummary";
 
-const STEPS = ["Napok és étkezések", "Átvétel", "Kedvezmény", "Összesítés"];
+const STEPS = ["Étkezések", "Átvétel", "Kedvezmény", "Pénztár"];
 
 const chipDate = new Intl.DateTimeFormat("hu-HU", { month: "short", day: "numeric", timeZone: "Europe/Budapest" });
 const timeFormat = new Intl.DateTimeFormat("hu-HU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" });
@@ -59,12 +59,12 @@ function deadlineText(mealIso: string) {
 
 function StepTitle({ index, title, description }: { index: number; title: string; description: string }) {
   return (
-    <div className="mb-8">
-      <p className="eyebrow text-forest-700">
+    <div className="mb-6">
+      <p className="text-[12.5px] font-medium text-muted">
         {index + 1}. lépés / {STEPS.length}
       </p>
-      <h2 className="mt-1.5 font-serif text-[2rem] font-semibold leading-tight text-ink">{title}</h2>
-      <p className="mt-1.5 text-[15px] text-muted">{description}</p>
+      <h2 className="mt-0.5 font-display text-lg font-bold leading-tight text-ink">{title}</h2>
+      <p className="mt-1 text-[14px] text-muted">{description}</p>
     </div>
   );
 }
@@ -103,6 +103,67 @@ function DayChip({
         </span>
       )}
     </label>
+  );
+}
+
+/** The basket: every prescribed meal of the chosen days, each can be taken out or put back. */
+function BasketEditor({
+  dates,
+  slots,
+  excluded,
+  onToggle,
+}: {
+  dates: string[];
+  slots: MealSlot[];
+  excluded: string[];
+  onToggle: (key: string) => void;
+}) {
+  const all = buildOrderLines(dates, slots);
+  if (all.length === 0) return null;
+  return (
+    <div className="flex flex-col divide-y divide-sand-200 rounded-lg border border-sand-200 bg-white">
+      {dates.map((date) => {
+        const dayLines = all.filter((l) => l.date === date);
+        const kept = dayLines.filter((l) => !excluded.includes(lineKey(date, l.slot)));
+        return (
+          <details key={date} className="group" open={dates.length === 1}>
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+              <span className="text-[14px] font-semibold text-ink">
+                {dayLabel(dayKeyOf(date))}, {formatDateShort(date)}
+              </span>
+              <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-muted tabular">
+                {kept.length}/{dayLines.length}
+                <span className="hidden sm:inline">étkezés</span> · {formatFt(kept.reduce((sum, l) => sum + l.lineTotal, 0))}
+                <ChevronDown className="size-4 transition-transform group-open:rotate-180" aria-hidden />
+              </span>
+            </summary>
+            <ul className="border-t border-sand-200 bg-paper/60">
+              {dayLines.map((line) => {
+                const key = lineKey(date, line.slot);
+                const on = !excluded.includes(key);
+                return (
+                  <li key={key}>
+                    <label className="flex cursor-pointer items-center gap-3 px-4 py-2.5 hover:bg-sand-100/60">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => onToggle(key)}
+                        className="size-4 shrink-0 accent-forest-800"
+                      />
+                      <span className="w-16 shrink-0 text-[12.5px] font-semibold text-forest-800">{slotLabel(line.slot)}</span>
+                      <span className={cn("min-w-0 flex-1 truncate text-[13.5px]", on ? "text-ink" : "text-muted line-through")}>
+                        {line.meal?.name ?? "Nincs előírt étkezés"}
+                      </span>
+                      <span className="shrink-0 text-[13px] font-semibold text-ink tabular">{formatFt(line.unitPrice)}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        );
+      })}
+    </div>
   );
 }
 
@@ -174,6 +235,8 @@ export function OrderFlow() {
   const [delivery, setDelivery] = useState<DeliveryPreferences>(savedDeliveryPreferences);
   const [discount, setDiscount] = useState<DiscountId>("elore_fizetett");
   const [trainerCode, setTrainerCode] = useState("");
+  /** Single meals taken out of the basket ("date|slot"). */
+  const [excluded, setExcluded] = useState<string[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [check, setCheck] = useState<OrderCheckResult | null>(null);
   const [checking, startCheck] = useTransition();
@@ -201,6 +264,7 @@ export function OrderFlow() {
     frequency: delivery.frequency,
     packaging: delivery.packaging,
     discount,
+    excluded: excluded.filter((k) => dates.includes(k.split("|")[0])),
   };
   const quote = quoteOrder(orderInput);
 
@@ -265,21 +329,21 @@ export function OrderFlow() {
   const finalErrors = Object.values(errors);
 
   return (
-    <div ref={topRef} className="scroll-mt-24 flex flex-col gap-8">
+    <div ref={topRef} className="scroll-mt-24 flex flex-col gap-5">
       <Stepper steps={STEPS} current={step} onSelect={goTo} />
 
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-5 sm:p-8">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-4 sm:p-6">
           {step === 0 && (
             <>
               <StepTitle
                 index={0}
-                title="Napok és étkezések"
+                title="Étkezések kiválasztása"
                 description="Rendelhetsz egy napra vagy egy teljes hétre. Az ételek és a mennyiségek az edződ étrendjéből jönnek."
               />
-              <div className="flex flex-col gap-10">
+              <div className="flex flex-col gap-8">
                 <fieldset>
-                  <legend className="text-[17px] font-semibold text-ink">Milyen rendelést adsz le?</legend>
+                  <legend className="text-[16px] font-semibold text-ink">Milyen rendelést adsz le?</legend>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <ChoiceCard
                       name="orderType"
@@ -308,8 +372,8 @@ export function OrderFlow() {
                   <>
                     {weeks.length > 0 && (
                       <fieldset>
-                        <legend className="text-[17px] font-semibold text-ink">Melyik hétre rendelsz?</legend>
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        <legend className="text-[16px] font-semibold text-ink">Melyik hétre rendelsz?</legend>
+                        <div className="mt-3 grid grid-cols-2 gap-2.5 xl:grid-cols-4">
                           {weeks.map((w) => (
                             <ChoiceCard
                               key={w.id}
@@ -321,8 +385,7 @@ export function OrderFlow() {
                                 setPickedDates(null);
                               }}
                               title={`${w.weekNumber}. hét`}
-                              description={formatDateRange(w.from, w.to)}
-                              meta={w.openCount < 7 ? `${w.openCount} nap` : undefined}
+                              description={`${formatDateRange(w.from, w.to)}${w.openCount < 7 ? ` · ${w.openCount} nap rendelhető` : ""}`}
                             />
                           ))}
                         </div>
@@ -332,7 +395,7 @@ export function OrderFlow() {
                     {week && (
                       <fieldset>
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <legend className="text-[17px] font-semibold text-ink">Napok</legend>
+                          <legend className="text-[16px] font-semibold text-ink">Napok</legend>
                           <div className="flex gap-2">
                             <Button
                               size="sm"
@@ -363,7 +426,7 @@ export function OrderFlow() {
                   </>
                 ) : (
                   <fieldset>
-                    <legend className="text-[17px] font-semibold text-ink">Melyik napra rendelsz?</legend>
+                    <legend className="text-[16px] font-semibold text-ink">Melyik napra rendelsz?</legend>
                     <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
                       {days.map((d) => (
                         <DayChip
@@ -404,11 +467,11 @@ export function OrderFlow() {
                 )}
 
                 <fieldset>
-                  <legend className="text-[17px] font-semibold text-ink">Étkezések</legend>
+                  <legend className="text-[16px] font-semibold text-ink">Étkezések</legend>
                   <p className="mt-1 text-[13.5px] text-muted">
                     Adagonkénti ár, minden kiválasztott napra. A minimális rendelési érték {formatFt(MIN_ORDER_VALUE)}.
                   </p>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
                     {MEAL_SLOTS.map((s) => (
                       <ChoiceCard
                         key={s.id}
@@ -418,18 +481,45 @@ export function OrderFlow() {
                         checked={slots.includes(s.id)}
                         onChange={() => setSlots(toggle(slots, s.id))}
                         title={s.label}
-                        description={`kb. ${s.time}`}
-                        meta={formatFt(MEAL_PRICES[s.id])}
+                        description={`${formatFt(MEAL_PRICES[s.id])} · kb. ${s.time}`}
                       />
                     ))}
                   </div>
-                  {errors.slots && <p className="mt-2 text-[13px] text-danger">{errors.slots}</p>}
-                  {errors.minimum && <p className="mt-2 text-[13px] text-danger">{errors.minimum}</p>}
                 </fieldset>
 
-                <Notice tone="rule" title={`Étrend: ${currentDiet.title}`}>
-                  Az étkezéseket az edződ előírása szerint, csere és mennyiségi módosítás nélkül készítjük el. Itt
-                  csak azt választod ki, mely napokra és étkezésekre kérsz ételt.
+                {dates.length > 0 && slots.length > 0 && (
+                  <section aria-labelledby="basket-title">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 id="basket-title" className="text-[16px] font-semibold text-ink">
+                        Kosár · {quote.mealCount} étkezés
+                      </h3>
+                      {orderInput.excluded.length > 0 && (
+                        <button type="button" onClick={() => setExcluded([])} className="text-[13px] font-semibold text-forest-800 hover:underline">
+                          Minden étkezés visszarakása
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-[13.5px] text-muted">
+                      Nyiss le egy napot, és vedd ki azokat az étkezéseket, amelyeket nem kérsz. Az ételeken és a
+                      mennyiségeken nem lehet változtatni.
+                    </p>
+                    <div className="mt-3">
+                      <BasketEditor
+                        dates={dates}
+                        slots={slots}
+                        excluded={orderInput.excluded}
+                        onToggle={(key) => setExcluded((prev) => toggle(prev, key))}
+                      />
+                    </div>
+                  </section>
+                )}
+                {(errors.slots || errors.minimum) && (
+                  <p className="-mt-6 text-[13px] text-danger">{errors.slots ?? errors.minimum}</p>
+                )}
+
+                <Notice tone="rule">
+                  {currentDiet.title}: minden étkezést az edződ előírása szerint, csere és mennyiségi módosítás nélkül
+                  készítünk el.
                 </Notice>
               </div>
             </>
@@ -467,7 +557,7 @@ export function OrderFlow() {
 
           {step === 3 && (
             <>
-              <StepTitle index={3} title="Összesítés" description="Ellenőrizd az étkezéseket, a mennyiségeket és az árakat." />
+              <StepTitle index={3} title="Pénztár" description="Ellenőrizd az étkezéseket, a mennyiségeket és az árakat." />
               <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
                 {[
                   ["Rendelés", periodLabel],
@@ -497,7 +587,7 @@ export function OrderFlow() {
               </dl>
 
               <div className="mt-10">
-                <h3 className="text-[17px] font-semibold text-ink">Étkezések az étrended szerint</h3>
+                <h3 className="text-[16px] font-semibold text-ink">Étkezések az étrended szerint</h3>
                 <p className="mt-1 text-[13.5px] text-muted">
                   {quote.mealCount} adag. Minden étkezés pontosan az előírt összetevőkből és mennyiségekben készül.
                 </p>
@@ -532,7 +622,7 @@ export function OrderFlow() {
                 ))}
                 <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-3">
                   <dt className="font-semibold text-ink">Végösszeg</dt>
-                  <dd className="whitespace-nowrap font-serif text-2xl font-semibold text-forest-800 tabular">{formatFt(quote.total)}</dd>
+                  <dd className="whitespace-nowrap font-display text-lg font-semibold text-forest-800 tabular">{formatFt(quote.total)}</dd>
                 </div>
               </dl>
 
@@ -550,7 +640,7 @@ export function OrderFlow() {
 
           <div className="mt-10 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-5 lg:hidden">
             <span className="text-sm text-muted">Becsült összeg ({quote.mealCount} adag)</span>
-            <span className="whitespace-nowrap font-serif text-2xl font-semibold text-forest-800 tabular">{formatFt(quote.total)}</span>
+            <span className="whitespace-nowrap font-display text-lg font-semibold text-forest-800 tabular">{formatFt(quote.total)}</span>
           </div>
           <div className="mt-5 flex flex-col-reverse gap-3 border-t border-sand-200 pt-6 sm:flex-row sm:justify-between lg:mt-10">
             {step > 0 ? (

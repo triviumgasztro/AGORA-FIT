@@ -34,20 +34,19 @@ export function RegisterForm() {
 
   return (
     <div>
-      <p className="eyebrow text-forest-700">Új fiók</p>
-      <h1 className="mt-2 font-serif text-[2.6rem] font-semibold leading-tight text-ink">Regisztráció</h1>
-      <p className="mt-2 text-[15px] text-muted">
-        Hozd létre a fiókod, töltsd fel az edződ étrendjét, és rendeld meg az első heted.
+      <h1 className="font-display text-2xl font-bold leading-tight text-ink">Regisztráció</h1>
+      <p className="mt-1 text-[14px] text-muted">
+        Hozd létre a fiókod, töltsd fel az edződ étrendjét, és rendeld meg az első étkezéseidet.
       </p>
 
-      <form className="mt-9 flex flex-col gap-5" onSubmit={handleSubmit} noValidate>
-        <div className="grid gap-5 sm:grid-cols-2">
+      <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+        <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Vezetéknév" name="lastName" autoComplete="family-name" placeholder="Kovács" error={errors.lastName} />
           <TextField label="Keresztnév" name="firstName" autoComplete="given-name" placeholder="Eszter" error={errors.firstName} />
         </div>
         <TextField label="E-mail-cím" name="email" type="email" autoComplete="email" placeholder="nev@example.hu" error={errors.email} />
         <TextField label="Telefonszám" name="phone" type="tel" autoComplete="tel" placeholder="+36 30 123 4567" hint="A futár ezen a számon ér el." error={errors.phone} />
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Jelszó" name="password" type="password" autoComplete="new-password" hint="Legalább 8 karakter." error={errors.password} />
           <TextField label="Jelszó újra" name="passwordConfirm" type="password" autoComplete="new-password" error={errors.passwordConfirm} />
         </div>
