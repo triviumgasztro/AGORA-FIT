@@ -43,6 +43,8 @@ Belépés nem szükséges: az ügyfélfiók oldalai mintaadatokkal közvetlenül
   (pl. „Cannot read properties of undefined (reading 'fsPath')” vagy „No Next.js version detected”).
 - Beállítások: Framework Preset **Next.js**, Root Directory **`./`**, build/install parancs alapértelmezett,
   környezeti változó nem kell.
+- A `vercel.json` (`"framework": "nextjs"`) rögzíti a keretrendszert, így egy hibás projektbeállítás (pl. NestJS
+  preset → „No entrypoint found … src/main”) sem tudja backend-alkalmazásként buildelni a projektet.
 - A Node.js verziót a `package.json` `engines` mezője rögzíti (**24.x**), ez felülírja a Vercel projektbeállítást.
 
 ### Ellenőrzések
