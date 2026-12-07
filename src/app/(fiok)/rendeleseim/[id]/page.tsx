@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { ButtonLink } from "@/components/ui/Button";
-import { ORDER_STATUS, PAYMENT_STATUS, OrderStatusLabel, orderPeriod } from "@/components/orders/OrderStatus";
+import { DISPLAY_STATUS, PAYMENT_STATUS, OrderStatusLabel, displayStatus, orderPeriod } from "@/components/orders/OrderStatus";
 import { orderHistory } from "@/data/customer";
 import { DISCOUNTS, RESTAURANT } from "@/data/ordering";
 import { formatDateShort, formatFt } from "@/lib/format";
@@ -31,7 +31,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       order.mode === "kiszallitas" ? "A rendeléskor megadott címre" : `${RESTAURANT.name}, ${RESTAURANT.address}`,
     ],
     ["Kedvezmény", discount && discount.rate > 0 ? `${discount.label} (−${Math.round(discount.rate * 100)}%)` : "Nincs"],
-    ["Állapot", ORDER_STATUS[order.status]],
+    ["Állapot", DISPLAY_STATUS[displayStatus(order.status)]],
     ["Fizetés", `${PAYMENT_STATUS[order.payment]} · ${order.paymentMethod}`],
   ];
 
@@ -43,9 +43,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
       <dl>
         {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-6 border-b border-sand-200 py-3.5 last:border-0">
-            <dt className="shrink-0 text-[14px] text-muted">{label}</dt>
-            <dd className="text-right text-[15px] text-ink tabular">{value}</dd>
+          <div key={label} className="flex items-baseline justify-between gap-6 border-b border-sand-200/70 py-3.5 last:border-0">
+            <dt className="type-small shrink-0 text-muted">{label}</dt>
+            <dd className="type-body text-right text-ink tabular">{value}</dd>
           </div>
         ))}
       </dl>
@@ -56,7 +56,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </ButtonLink>
       )}
 
-      <p className="mt-8 text-[12.5px] text-muted">
+      <p className="type-small mt-8 text-muted">
         Mintaadat. A rendelés tételei, a kiszállítások és az értékelés az adatbázis bekötése után jelennek meg itt.
       </p>
     </Screen>
