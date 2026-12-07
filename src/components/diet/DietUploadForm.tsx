@@ -102,7 +102,7 @@ export function DietUploadForm() {
             <UploadCloud className="size-6" strokeWidth={1.5} aria-hidden />
           </span>
           <p className="mt-5 text-[17px] font-semibold text-ink">Húzd ide az étrended fájljait</p>
-          <p className="mt-1.5 max-w-sm text-sm text-muted">
+          <p className="mt-1.5 max-w-sm type-small text-muted">
             PDF, Word (DOCX) vagy fotó (JPG, PNG, HEIC) · fájlonként legfeljebb 15 MB, összesen {MAX_FILES} fájl
           </p>
           <Button variant="secondary" size="sm" className="mt-5" onClick={() => inputRef.current?.click()}>
@@ -121,7 +121,7 @@ export function DietUploadForm() {
             }}
           />
         </div>
-        {errors.files && <p className="mt-2 text-[13px] text-danger">{errors.files}</p>}
+        {errors.files && <p className="mt-2 type-small text-danger">{errors.files}</p>}
 
         {files.length > 0 && (
           <ul className="mt-4 flex flex-col gap-2">
@@ -139,8 +139,8 @@ export function DietUploadForm() {
                     {isImage ? <ImageIcon className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">{file.name}</p>
-                    <p className={cn("text-[12.5px]", error ? "text-danger" : "text-muted")}>
+                    <p className="truncate type-body font-semibold text-ink">{file.name}</p>
+                    <p className={cn("type-small", error ? "text-danger" : "text-muted")}>
                       {error ?? `${formatSize(file.size)} · feltöltésre kész`}
                     </p>
                   </div>
@@ -178,11 +178,11 @@ export function DietUploadForm() {
           name="confirm"
           label="Megerősítem, hogy az étrendet a személyi edzőm állította össze, és az AGORA FIT ennek megfelelően, módosítás nélkül készítse el az étkezéseimet."
         />
-        {errors.confirm && <p className="ml-7.5 mt-1 text-[13px] text-danger">{errors.confirm}</p>}
+        {errors.confirm && <p className="ml-7.5 mt-1 type-small text-danger">{errors.confirm}</p>}
       </div>
 
       <div className="flex flex-col gap-4 border-t border-sand-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[13px] text-muted">Az étrend egészségügyi adatnak minősül – bizalmasan kezeljük.</p>
+        <p className="type-small text-muted">Az étrend egészségügyi adatnak minősül – bizalmasan kezeljük.</p>
         <Button type="submit" size="lg">
           Étrend beküldése
         </Button>

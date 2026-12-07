@@ -23,11 +23,11 @@ export function ForgotPasswordForm() {
 
   return (
     <div>
-      <Link href="/belepes" className="inline-flex items-center gap-1 text-[13px] font-semibold text-muted hover:text-forest-800">
+      <Link href="/belepes" className="inline-flex items-center gap-1 type-small font-semibold text-muted hover:text-forest-800">
         <ChevronLeft className="size-4" aria-hidden /> Vissza a belépéshez
       </Link>
       <h1 className="type-display mt-4 text-ink">Elfelejtett jelszó</h1>
-      <p className="mt-1 text-[14px] text-muted">
+      <p className="mt-1 type-small text-muted">
         Add meg a regisztrációkor használt e-mail-címed, és küldünk egy hivatkozást az új jelszó beállításához.
       </p>
 

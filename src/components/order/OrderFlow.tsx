@@ -439,7 +439,7 @@ export function OrderFlow() {
                 )}
 
                 {closedChosen.length > 0 && (
-                  <p role="status" className="rounded-[var(--radius-control)] bg-brass-light px-4 py-3 text-[13px] text-[#5f4718]">
+                  <p role="status" className="rounded-[var(--radius-control)] bg-brass-light px-4 py-3 type-small text-[#5f4718]">
                     <span className="font-semibold">Lejárt a határidő.</span> Erre a napra már nem lehet rendelni, ezért
                     kikerült a rendelésből: {closedChosen.map(dateWithDay).join(", ")}.
                   </p>
@@ -850,7 +850,7 @@ function ReviewDays({ lines, onMeal }: { lines: OrderLine[]; onMeal: (meal: Meal
                       <MealImage src={line.meal?.image} alt="" slot={line.slot} sizes="40px" className="size-10 shrink-0 rounded-xl" />
                       <span className="min-w-0 flex-1">
                         <span className="type-small block text-muted">{MEAL_SLOTS.find((s) => s.id === line.slot)?.label}</span>
-                        <span className="block text-[15px] leading-snug text-ink">{line.meal?.name ?? "Nincs előírt étkezés"}</span>
+                        <span className="block type-body leading-snug text-ink">{line.meal?.name ?? "Nincs előírt étkezés"}</span>
                       </span>
                       <span className="type-small shrink-0 text-ink-soft tabular">
                         {line.quantity > 1 ? `${line.quantity} × ` : ""}

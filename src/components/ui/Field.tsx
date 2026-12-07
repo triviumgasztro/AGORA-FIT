@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-[var(--radius-control)] border border-sand-200 bg-white px-4 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15 aria-[invalid=true]:border-danger";
+  "w-full rounded-[var(--radius-control)] border border-sand-200 bg-white px-4 type-small text-ink placeholder:text-muted/70 transition-colors focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15 aria-[invalid=true]:border-danger";
 
 interface FieldShellProps {
   label: string;
@@ -21,16 +21,16 @@ function FieldShell({
 }: FieldShellProps & { id: string; children: ReactNode }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-[13px] font-medium text-ink-soft">
+      <label htmlFor={id} className="type-small font-medium text-ink-soft">
         {label}
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-[13px] text-danger">
+        <p id={`${id}-error`} className="type-small text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p id={`${id}-hint`} className="text-[13px] text-muted">
+        <p id={`${id}-hint`} className="type-small text-muted">
           {hint}
         </p>
       ) : null}
@@ -91,7 +91,7 @@ export function Checkbox({
   ...props
 }: { label: ReactNode; description?: ReactNode } & ComponentProps<"input">) {
   return (
-    <label className={cn("flex cursor-pointer items-start gap-3 text-sm text-ink-soft", className)}>
+    <label className={cn("flex cursor-pointer items-start gap-3 type-body text-ink-soft", className)}>
       <input
         type="checkbox"
         className="mt-0.5 size-4.5 shrink-0 cursor-pointer rounded border-sand-300 accent-forest-800"
@@ -99,7 +99,7 @@ export function Checkbox({
       />
       <span>
         {label}
-        {description && <span className="mt-0.5 block text-[13px] text-muted">{description}</span>}
+        {description && <span className="mt-0.5 block type-small text-muted">{description}</span>}
       </span>
     </label>
   );

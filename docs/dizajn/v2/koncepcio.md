@@ -3,7 +3,7 @@
 Látványterv: [`latvanyterv.html`](latvanyterv.html) – böngészőben megnyitható, a Hét napválasztója, a rendelési
 naptár és az étkezés-korongok koppinthatók. Képek: [`mobil.png`](mobil.png), [`asztali.png`](asztali.png).
 
-Ez terv. Az alkalmazás kódja a jóváhagyásig nem változik.
+**Állapot:** jóváhagyva és megvalósítva (Ma, Hét, Rendelés, Rendeléseim, betűk és mozgás).
 
 ## Mi marad
 

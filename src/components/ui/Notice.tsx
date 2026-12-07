@@ -32,7 +32,7 @@ export function Notice({
 }) {
   const s = styles[tone];
   return (
-    <div className={cn("flex gap-3 rounded-[var(--radius-control)] px-4 py-3.5 text-sm leading-relaxed", s.box, className)}>
+    <div className={cn("flex gap-3 rounded-[var(--radius-control)] px-4 py-3.5 type-body leading-relaxed", s.box, className)}>
       <span className="mt-0.5 shrink-0">{s.icon}</span>
       <div>
         {title && <p className="font-semibold">{title}</p>}

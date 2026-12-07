@@ -22,7 +22,7 @@ function Section({ title, description, children }: { title: string; description?
       <legend className="contents">
         <span className="block text-[17px] font-semibold text-ink">{title}</span>
       </legend>
-      {description && <p className="-mt-3 text-[13.5px] text-muted">{description}</p>}
+      {description && <p className="-mt-3 type-small text-muted">{description}</p>}
       {children}
     </fieldset>
   );
@@ -117,8 +117,8 @@ export function DeliveryPreferencesForm({
         <Section title="Átvételi hely">
           <div className="rounded-lg border border-sand-200 bg-white p-5">
             <p className="font-semibold text-ink">{RESTAURANT.name}</p>
-            <p className="mt-1 text-sm text-muted">{RESTAURANT.address}</p>
-            <p className="mt-1 text-sm text-muted">Nyitvatartás: {RESTAURANT.pickupHours}</p>
+            <p className="mt-1 type-small text-muted">{RESTAURANT.address}</p>
+            <p className="mt-1 type-small text-muted">Nyitvatartás: {RESTAURANT.pickupHours}</p>
           </div>
         </Section>
       )}
@@ -128,7 +128,7 @@ export function DeliveryPreferencesForm({
         description={isDelivery ? "Ebben az idősávban érkezik a futár. A betelt idősávok nem választhatók." : "Ebben az idősávban várnak az étkezéseid."}
       >
         <TimeSlotPicker name="timeSlot" label={isDelivery ? "Kiszállítási idősáv" : "Átvételi idősáv"} slots={slots} value={value.timeSlotId} onChange={(id) => set("timeSlotId", id)} />
-        {errors.timeSlot && <p className="-mt-1 text-[13px] text-danger">{errors.timeSlot}</p>}
+        {errors.timeSlot && <p className="-mt-1 type-small text-danger">{errors.timeSlot}</p>}
       </Section>
 
       {showFrequency && (

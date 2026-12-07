@@ -62,10 +62,10 @@ export function ChoiceCard({
       )}
       <span className="min-w-0 flex-1">
         <span className="flex flex-col gap-0.5 min-[400px]:flex-row min-[400px]:items-start min-[400px]:justify-between min-[400px]:gap-3">
-          <span className="text-[15px] font-semibold text-ink">{title}</span>
-          {meta && <span className="shrink-0 text-sm font-semibold text-forest-800 tabular">{meta}</span>}
+          <span className="type-body font-semibold text-ink">{title}</span>
+          {meta && <span className="shrink-0 type-body font-semibold text-forest-800 tabular">{meta}</span>}
         </span>
-        {description && <span className="mt-1 block text-[13px] leading-relaxed text-muted">{description}</span>}
+        {description && <span className="mt-1 block type-small leading-relaxed text-muted">{description}</span>}
       </span>
       <span className="pointer-events-none absolute inset-0 rounded-[var(--radius-control)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-700" />
     </label>

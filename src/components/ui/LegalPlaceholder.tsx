@@ -13,7 +13,7 @@ export function LegalPlaceholder({ title, topics }: { title: string; topics: str
         A végleges szöveget az AGORA Étterem és Kávézó biztosítja. A szolgáltatás indulása előtt itt lesz elérhető.
       </Notice>
       <h2 className="mt-10 text-lg font-semibold text-ink">Tervezett tartalom</h2>
-      <ul className="mt-4 flex flex-col gap-2.5 text-[15px] text-ink-soft">
+      <ul className="mt-4 flex flex-col gap-2.5 type-body text-ink-soft">
         {topics.map((t) => (
           <li key={t} className="flex gap-3">
             <span aria-hidden className="mt-2.5 h-px w-3 shrink-0 bg-forest-700" />

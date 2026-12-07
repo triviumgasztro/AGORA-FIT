@@ -35,7 +35,7 @@ export function RegisterForm() {
   return (
     <div>
       <h1 className="type-display text-ink">Regisztráció</h1>
-      <p className="mt-1 text-[14px] text-muted">
+      <p className="mt-1 type-small text-muted">
         Hozd létre a fiókod, töltsd fel az edződ étrendjét, és rendeld meg az első étkezéseidet.
       </p>
 
@@ -68,14 +68,14 @@ export function RegisterForm() {
                 </>
               }
             />
-            {errors.terms && <p className="ml-7.5 mt-1 text-[13px] text-danger">{errors.terms}</p>}
+            {errors.terms && <p className="ml-7.5 mt-1 type-small text-danger">{errors.terms}</p>}
           </div>
           <div>
             <Checkbox
               name="healthData"
               label="Kifejezetten hozzájárulok, hogy a feltöltött étrendemet és az abban szereplő egészségügyi adatokat az AGORA FIT az étkezéseim elkészítéséhez kezelje."
             />
-            {errors.healthData && <p className="ml-7.5 mt-1 text-[13px] text-danger">{errors.healthData}</p>}
+            {errors.healthData && <p className="ml-7.5 mt-1 type-small text-danger">{errors.healthData}</p>}
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export function RegisterForm() {
         <AuthPreviewResult message="Minden adat helyesen van kitöltve, de a fiók létrehozása a szerveroldali regisztráció elkészültével lesz elérhető." />
       )}
 
-      <p className="mt-8 text-center text-sm text-muted">
+      <p className="mt-8 text-center type-small text-muted">
         Már van fiókod?{" "}
         <Link href="/belepes" className="font-semibold text-forest-800 underline-offset-4 hover:underline">
           Lépj be

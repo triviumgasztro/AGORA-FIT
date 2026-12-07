@@ -44,8 +44,8 @@ export function SettingsRow({
           <Icon className="size-[18px]" strokeWidth={1.6} aria-hidden />
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block text-[15px] font-medium", tone === "danger" ? "text-danger" : "text-ink")}>{title}</span>
-          {detail && <span className="block truncate text-[13px] text-muted">{detail}</span>}
+          <span className={cn("block type-small font-medium", tone === "danger" ? "text-danger" : "text-ink")}>{title}</span>
+          {detail && <span className="block truncate type-small text-muted">{detail}</span>}
         </span>
         {tone !== "danger" && <ChevronRight className="size-4 shrink-0 text-sand-300" aria-hidden />}
       </Link>

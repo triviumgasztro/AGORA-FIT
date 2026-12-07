@@ -28,14 +28,14 @@ export function LoginForm() {
   return (
     <div>
       <h1 className="type-display text-ink">Belépés</h1>
-      <p className="mt-1 text-[14px] text-muted">Az étrended, a rendeléseid és a szállítás egy helyen.</p>
+      <p className="mt-1 type-small text-muted">Az étrended, a rendeléseid és a szállítás egy helyen.</p>
 
       <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
         <TextField label="E-mail-cím" name="email" type="email" autoComplete="email" placeholder="nev@example.hu" error={errors.email} />
         <TextField label="Jelszó" name="password" type="password" autoComplete="current-password" error={errors.password} />
         <div className="flex items-center justify-between gap-4">
           <Checkbox name="remember" label="Maradjak bejelentkezve" />
-          <Link href="/elfelejtett-jelszo" className="shrink-0 text-[13px] font-semibold text-forest-800 underline-offset-4 hover:underline">
+          <Link href="/elfelejtett-jelszo" className="shrink-0 type-small font-semibold text-forest-800 underline-offset-4 hover:underline">
             Elfelejtett jelszó
           </Link>
         </div>
@@ -44,12 +44,12 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <p className="mt-4 text-center text-[12.5px] leading-relaxed text-muted">
+      <p className="mt-4 text-center type-small leading-relaxed text-muted">
         <span className="font-medium text-brass">Előnézet:</span>{" "}
         valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
       </p>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-6 text-center type-small text-muted">
         Még nincs fiókod?{" "}
         <Link href="/regisztracio" className="font-semibold text-forest-800 underline-offset-4 hover:underline">
           Regisztrálj

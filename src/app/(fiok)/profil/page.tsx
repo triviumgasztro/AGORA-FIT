@@ -26,8 +26,8 @@ export default function ProfilePage() {
         </span>
         <div className="min-w-0">
           <p className="type-title text-ink">{customerFullName}</p>
-          <p className="truncate text-[14px] text-muted">{customer.email}</p>
-          <p className="text-[13px] text-muted">Ügyfél {formatDateLong(customer.memberSince)} óta</p>
+          <p className="truncate type-small text-muted">{customer.email}</p>
+          <p className="type-small text-muted">Ügyfél {formatDateLong(customer.memberSince)} óta</p>
         </div>
       </div>
 

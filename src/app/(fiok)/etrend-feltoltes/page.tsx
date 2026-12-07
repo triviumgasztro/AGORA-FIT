@@ -50,7 +50,7 @@ export default function DietUploadPage() {
         </div>
 
         <aside className="flex flex-col gap-10">
-          <p className="text-[14px] leading-relaxed text-ink-soft">
+          <p className="type-body leading-relaxed text-ink-soft">
             <span className="font-semibold text-forest-800">Nem cserélünk, nem módosítunk.</span> Az előírt ételeket és
             mennyiségeket soha nem helyettesítjük és nem írjuk át. Ha valami nem egyértelmű, veled vagy az edződdel
             egyeztetünk.
@@ -68,11 +68,11 @@ export default function DietUploadPage() {
                     {i + 1}
                   </span>
                   <div>
-                    <p className="text-[14.5px] font-medium text-ink">
+                    <p className="type-body font-medium text-ink">
                       {step.title}
-                      {step.badge && <span className="ml-2 text-[12.5px] font-medium text-brass">{step.badge}</span>}
+                      {step.badge && <span className="ml-2 type-small font-medium text-brass">{step.badge}</span>}
                     </p>
-                    <p className="mt-1 text-[13px] leading-relaxed text-muted">{step.text}</p>
+                    <p className="mt-1 type-small leading-relaxed text-muted">{step.text}</p>
                   </div>
                 </li>
               ))}
@@ -87,13 +87,13 @@ export default function DietUploadPage() {
                   <FileText className="mt-0.5 size-[18px] shrink-0 text-forest-800" strokeWidth={1.5} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[14.5px] font-medium text-ink">{diet.title}</p>
-                      <span className={`shrink-0 text-[12.5px] font-medium ${statusLabel[diet.status].className}`}>
+                      <p className="type-body font-medium text-ink">{diet.title}</p>
+                      <span className={`shrink-0 type-small font-medium ${statusLabel[diet.status].className}`}>
                         {statusLabel[diet.status].label}
                       </span>
                     </div>
-                    <p className="truncate text-[12.5px] text-muted">{diet.fileName}</p>
-                    <p className="text-[12.5px] text-muted">
+                    <p className="truncate type-small text-muted">{diet.fileName}</p>
+                    <p className="type-small text-muted">
                       {diet.trainer} · {formatDateLong(diet.uploadedAt)}
                     </p>
                   </div>
