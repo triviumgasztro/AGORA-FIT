@@ -104,7 +104,7 @@ export function OrderFlow() {
     <div ref={topRef} className="scroll-mt-24 flex flex-col gap-8">
       <Stepper steps={STEPS} current={step} onSelect={goTo} />
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-5 sm:p-8">
           {step === 0 && (
             <>
@@ -276,7 +276,11 @@ export function OrderFlow() {
             </>
           )}
 
-          <div className="mt-10 flex flex-col-reverse gap-3 border-t border-sand-200 pt-6 sm:flex-row sm:justify-between">
+          <div className="mt-10 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-5 lg:hidden">
+            <span className="text-sm text-muted">Becsült összeg ({quote.mealCount} adag)</span>
+            <span className="whitespace-nowrap font-serif text-2xl font-semibold text-forest-800 tabular">{formatFt(quote.total)}</span>
+          </div>
+          <div className="mt-5 flex flex-col-reverse gap-3 border-t border-sand-200 pt-6 sm:flex-row sm:justify-between lg:mt-10">
             {step > 0 ? (
               <Button variant="secondary" onClick={() => goTo(step - 1)}>
                 <ArrowLeft className="size-4" aria-hidden /> Vissza

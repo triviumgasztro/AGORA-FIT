@@ -3,17 +3,19 @@ import { cn } from "@/lib/cn";
 
 export function TimeSlotPicker({
   name,
+  label,
   slots,
   value,
   onChange,
 }: {
   name: string;
+  label: string;
   slots: { id: string; label: string; period: string }[];
   value: string;
   onChange: (id: string) => void;
 }) {
   return (
-    <div role="radiogroup" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
       {slots.map((slot) => {
         const checked = slot.id === value;
         return (

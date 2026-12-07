@@ -11,7 +11,7 @@ export default function OrderPage() {
       <PageHeader
         eyebrow="Heti rendelés"
         title="Rendeld meg a következő heted"
-        description={`Rendelési határidő: ${ORDER_DEADLINE_TEXT.toLowerCase()}. Előre fizetett heti rendelés vagy edzői ajánlás esetén 10% kedvezmény jár – a kettő nem vonható össze.`}
+        description={`Rendelési határidő: ${ORDER_DEADLINE_TEXT} a következő hétre. Előre fizetett heti rendelés vagy edzői ajánlás esetén 10% kedvezmény jár – a kettő nem vonható össze.`}
       />
       <OrderFlow />
     </div>

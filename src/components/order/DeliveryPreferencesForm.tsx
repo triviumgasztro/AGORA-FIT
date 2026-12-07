@@ -124,7 +124,7 @@ export function DeliveryPreferencesForm({
         title={isDelivery ? "Kiszállítási idősáv" : "Átvételi idősáv"}
         description={isDelivery ? "Ebben az idősávban érkezik a futár." : "Ebben az idősávban várnak az étkezéseid."}
       >
-        <TimeSlotPicker name="timeSlot" slots={slots} value={value.timeSlotId} onChange={(id) => set("timeSlotId", id)} />
+        <TimeSlotPicker name="timeSlot" label={isDelivery ? "Kiszállítási idősáv" : "Átvételi idősáv"} slots={slots} value={value.timeSlotId} onChange={(id) => set("timeSlotId", id)} />
       </Section>
 
       <Section

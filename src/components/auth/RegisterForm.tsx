@@ -64,8 +64,8 @@ export function RegisterForm() {
               name="terms"
               label={
                 <>
-                  Elfogadom az <a href="#" className="font-semibold text-forest-800 underline underline-offset-2">Általános Szerződési Feltételeket</a> és az{" "}
-                  <a href="#" className="font-semibold text-forest-800 underline underline-offset-2">Adatkezelési tájékoztatót</a>.
+                  Elfogadom az <Link href="/aszf" target="_blank" className="font-semibold text-forest-800 underline underline-offset-2">Általános Szerződési Feltételeket</Link> és az{" "}
+                  <Link href="/adatkezeles" target="_blank" className="font-semibold text-forest-800 underline underline-offset-2">Adatkezelési tájékoztatót</Link>.
                 </>
               }
             />

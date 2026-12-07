@@ -57,7 +57,7 @@ export function OrderSummary({
 
       <div className="mt-3 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-4">
         <span className="text-sm font-semibold text-ink">Fizetendő (becsült)</span>
-        <span className="font-serif text-[2rem] font-semibold leading-none text-forest-800 tabular">{formatFt(quote.total)}</span>
+        <span className="whitespace-nowrap font-serif text-[1.75rem] font-semibold leading-none text-forest-800 tabular sm:text-[2rem]">{formatFt(quote.total)}</span>
       </div>
       <p className="mt-2 text-[12px] text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
 

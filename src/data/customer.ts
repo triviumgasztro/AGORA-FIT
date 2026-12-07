@@ -40,6 +40,7 @@ export const currentOrder = {
     covers: "Hétfő és kedd – 10 étkezés",
   },
   mealsCount: 35,
+  discount: "elore_fizetett" as const,
 };
 
 /** SAMPLE DATA – previously uploaded diets. */
@@ -63,4 +64,4 @@ export const uploadedDiets = [
 ];
 
 /** The next ordering window. */
-export const ORDER_DEADLINE_TEXT = "Csütörtök 12:00-ig a következő hétre";
+export const ORDER_DEADLINE_TEXT = "csütörtök 12:00";

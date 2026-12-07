@@ -64,7 +64,7 @@ export function Sidebar({ customerName, initials }: { customerName: string; init
 export function MobileTopBar({ initials }: { initials: string }) {
   return (
     <div className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-sand-200 bg-cream/95 px-5 backdrop-blur lg:hidden">
-      <Logo href="/vezerlopult" />
+      <Logo href="/vezerlopult" size="sm" />
       <span className="flex size-9 items-center justify-center rounded-full bg-forest-800 text-xs font-bold tracking-wider text-cream">
         {initials}
       </span>

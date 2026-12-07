@@ -47,7 +47,7 @@ export default function DietUploadPage() {
         description="Töltsd fel a személyi edződ által összeállított étrendet. Az étkezéseidet pontosan az abban szereplő ételekből és mennyiségekből készítjük el."
       />
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Card className="p-5 sm:p-8">
           <DietUploadForm />
         </Card>
@@ -88,13 +88,15 @@ export default function DietUploadPage() {
                 <li key={diet.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                   <FileText className="mt-0.5 size-4.5 shrink-0 text-forest-800" strokeWidth={1.5} aria-hidden />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-ink">{diet.title}</p>
+                    <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                      <p className="text-sm font-semibold text-ink">{diet.title}</p>
+                      <Badge tone={statusLabel[diet.status].tone}>{statusLabel[diet.status].label}</Badge>
+                    </div>
                     <p className="truncate text-[12.5px] text-muted">{diet.fileName}</p>
                     <p className="text-[12.5px] text-muted">
                       {diet.trainer} · {formatDateLong(diet.uploadedAt)}
                     </p>
                   </div>
-                  <Badge tone={statusLabel[diet.status].tone}>{statusLabel[diet.status].label}</Badge>
                 </li>
               ))}
             </ul>

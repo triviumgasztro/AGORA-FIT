@@ -35,9 +35,9 @@ export function LoginForm() {
         <TextField label="Jelszó" name="password" type="password" autoComplete="current-password" error={errors.password} />
         <div className="flex items-center justify-between gap-4">
           <Checkbox name="remember" label="Maradjak bejelentkezve" />
-          <a href="#" className="text-[13px] font-semibold text-forest-800 underline-offset-4 hover:underline">
+          <Link href="/elfelejtett-jelszo" className="shrink-0 text-[13px] font-semibold text-forest-800 underline-offset-4 hover:underline">
             Elfelejtett jelszó
-          </a>
+          </Link>
         </div>
         <Button type="submit" size="lg" className="mt-2 w-full">
           Belépés

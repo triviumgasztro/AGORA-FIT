@@ -11,7 +11,7 @@ export function Stepper({
   onSelect?: (index: number) => void;
 }) {
   return (
-    <ol className="flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
+    <ol aria-label="A rendelés lépései" className="flex items-center gap-2 overflow-x-auto pb-1 sm:gap-3">
       {steps.map((step, i) => {
         const done = i < current;
         const active = i === current;
@@ -24,7 +24,7 @@ export function Stepper({
               onClick={() => clickable && onSelect(i)}
               aria-current={active ? "step" : undefined}
               className={cn(
-                "flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 sm:pr-3.5 text-[13px] font-semibold transition-colors",
+                "relative flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-1.5 sm:pr-3.5 text-[13px] font-semibold transition-colors",
                 active && "bg-forest-800 pr-3.5 text-cream",
                 done && "bg-forest-50 text-forest-800 hover:bg-forest-100",
                 !active && !done && "text-muted",

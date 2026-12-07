@@ -46,10 +46,12 @@ export function DietUploadForm() {
 
   function addFiles(list: FileList | null) {
     if (!list) return;
+    // Copy now: the FileList is live and is emptied when the input is reset.
+    const picked = Array.from(list);
     setSubmitted(false);
     setFiles((prev) => {
       const next = [...prev];
-      for (const file of Array.from(list)) {
+      for (const file of picked) {
         if (next.length >= MAX_FILES) break;
         if (next.some((f) => f.file.name === file.name && f.file.size === file.size)) continue;
         next.push({ id: `${file.name}-${file.size}-${file.lastModified}`, file, error: validate(file) });
@@ -86,7 +88,9 @@ export function DietUploadForm() {
             e.preventDefault();
             setDragging(true);
           }}
-          onDragLeave={() => setDragging(false)}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+          }}
           onDrop={onDrop}
           className={cn(
             "flex flex-col items-center justify-center rounded-[var(--radius-card)] border-2 border-dashed px-6 py-12 text-center transition-colors",

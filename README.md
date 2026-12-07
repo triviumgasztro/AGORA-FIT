@@ -13,14 +13,35 @@ Fitnesz étkezésrendelő platform az **AGORA Étterem és Kávézó** számára
 - Betűk: Cormorant Garamond (címek), Manrope (szöveg) – `next/font`, saját hosztolás
 - Ikonok: lucide-react
 
-## Indítás
+## Előnézet (preview)
+
+Követelmény: Node.js 20.9 vagy újabb (ajánlott: 22 LTS).
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm run build      # éles build
-npm run lint
-npm run typecheck
+npm run dev
+```
+
+Ezután nyisd meg: <http://localhost:3000>. A fejlesztői mód automatikusan frissül a kód módosításakor.
+
+Éles build előnézete (gyorsabb, a végleges működéshez hű):
+
+```bash
+npm run build
+npm run start
+```
+
+Telefonon is megnézheted, ha a gép és a telefon ugyanazon a Wi-Fi-hálózaton van: `npm run dev -- -H 0.0.0.0`, majd a
+telefonon `http://<a-gép-IP-címe>:3000`.
+
+Belépés nem szükséges: az ügyfélfiók oldalai mintaadatokkal közvetlenül megnyithatók (pl. `/vezerlopult`).
+
+### Ellenőrzések
+
+```bash
+npm run typecheck   # TypeScript
+npm run lint        # ESLint
+npm run build       # éles build
 ```
 
 ## Oldalak
@@ -35,6 +56,8 @@ npm run typecheck
 | `/etrend-feltoltes` | Étrend feltöltése (drag & drop, fájlellenőrzés, feldolgozási folyamat) |
 | `/rendeles` | Heti rendelés 4 lépésben: hét és étkezések → átvétel → kedvezmény → összesítés |
 | `/szallitas` | Alapértelmezett szállítási/átvételi beállítások |
+| `/elfelejtett-jelszo` | Jelszó-visszaállítás kérése |
+| `/aszf`, `/adatkezeles` | Jogi dokumentumok helye (a végleges szöveget az étterem adja) |
 
 ## Mappaszerkezet
 
@@ -48,6 +71,7 @@ src/
     diet/              étrend-feltöltő űrlap
     order/             rendelési folyamat, szállítási beállítások, kedvezményválasztó, összesítő
     auth/              belépés és regisztráció űrlapjai
+  config/              márkabeállítások (logó fájl, színek)
   data/                mintaadatok és konfiguráció (élelmiszer-katalógus, étrend, árak, idősávok)
   lib/                 típusok, tápérték- és árkalkuláció, magyar formázás
 ```
@@ -65,9 +89,12 @@ src/
 
 ## Teendők a megrendelő részéről
 
-- Az eredeti **AGORA logó** (SVG) → `public/brand/`, majd a `src/components/layout/Logo.tsx` frissítése.
+- Az eredeti **AGORA logó**: másold a fájlokat a `public/brand/` mappába (pl. `agora-logo.svg` világos háttérre és
+  `agora-logo-light.svg` a zöld háttérre), majd add meg az útvonalakat és a méretarányt a `src/config/brand.ts`
+  fájlban. Más kódmódosítás nem kell – addig a `Logo` komponens tipográfiai helyettesítőt mutat.
 - **Valódi ételfotók** az étterem saját fogásairól → `public/images/meals/`, és a `Meal.image` mező kitöltése.
   Stock- vagy generált képeket szándékosan nem használunk.
+- Az ÁSZF és az Adatkezelési tájékoztató végleges szövege.
 - Végleges árak, szállítási díj, idősávok, rendelési határidő és az étterem címe (`src/data/ordering.ts`,
   `src/data/customer.ts`).
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowRight, ClipboardList, ChefHat, Truck } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { ButtonLink } from "@/components/ui/Button";
@@ -28,20 +29,20 @@ const steps = [
 export default function HomePage() {
   return (
     <div className="min-h-dvh">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-6 sm:px-8">
+      <header className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-6 sm:px-8">
         <Logo />
         <nav className="flex items-center gap-2">
           <ButtonLink href="/belepes" variant="ghost" size="sm">
             Belépés
           </ButtonLink>
-          <ButtonLink href="/regisztracio" size="sm">
+          <ButtonLink href="/regisztracio" size="sm" className="hidden sm:inline-flex">
             Regisztráció
           </ButtonLink>
         </nav>
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
+        <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
           <div>
             <p className="eyebrow text-forest-700">{RESTAURANT.name}</p>
             <h1 className="mt-5 font-serif text-[3.1rem] font-semibold leading-[0.98] tracking-tight text-ink sm:text-[4.25rem]">
@@ -121,7 +122,10 @@ export default function HomePage() {
       <footer className="border-t border-sand-200">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-5 py-8 text-[13px] text-muted sm:flex-row sm:justify-between sm:px-8">
           <span>© 2026 {RESTAURANT.name}</span>
-          <span>AGORA FIT – fitnesz étkezések heti rendeléssel</span>
+          <nav aria-label="Jogi információk" className="flex gap-5">
+            <Link href="/aszf" className="hover:text-forest-800">ÁSZF</Link>
+            <Link href="/adatkezeles" className="hover:text-forest-800">Adatkezelési tájékoztató</Link>
+          </nav>
         </div>
       </footer>
     </div>

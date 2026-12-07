@@ -46,7 +46,7 @@ export default async function DailyMealsPage({ params }: Props) {
       />
       <DayTabs active={nap} />
 
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="flex flex-col gap-5">
           {meals.map((meal) => (
             <MealCard key={meal.id} meal={meal} />

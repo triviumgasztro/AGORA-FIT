@@ -14,7 +14,7 @@ import {
   customer,
   savedDeliveryPreferences,
 } from "@/data/customer";
-import { DELIVERY_TIME_SLOTS } from "@/data/ordering";
+import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, DISCOUNTS, PACKAGING_OPTIONS } from "@/data/ordering";
 import { MEAL_SLOTS, currentDiet, dayLabel, getDayPlan } from "@/data/meal-plan";
 import { dayNutrition, mealNutrition } from "@/lib/nutrition";
 import { formatDateLong, formatDateRange, formatNumber } from "@/lib/format";
@@ -25,6 +25,9 @@ export default function DashboardPage() {
   const today = getDayPlan(PREVIEW_TODAY.day);
   const todayTotals = dayNutrition(today);
   const slot = DELIVERY_TIME_SLOTS.find((s) => s.id === savedDeliveryPreferences.timeSlotId);
+  const packaging = PACKAGING_OPTIONS.find((p) => p.id === savedDeliveryPreferences.packaging);
+  const frequency = DELIVERY_FREQUENCIES.find((f) => f.id === savedDeliveryPreferences.frequency);
+  const discount = DISCOUNTS.find((d) => d.id === currentOrder.discount);
 
   return (
     <div className="flex flex-col gap-8">
@@ -44,9 +47,9 @@ export default function DashboardPage() {
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
         {/* Next delivery */}
-        <Card className="flex flex-col bg-forest-800 p-6 text-cream lg:col-span-1">
+        <Card className="flex flex-col bg-forest-800 p-6 text-cream md:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between">
             <p className="eyebrow text-cream/60">Következő szállítás</p>
             <Truck className="size-5 text-cream/70" strokeWidth={1.5} aria-hidden />
@@ -54,7 +57,7 @@ export default function DashboardPage() {
           <p className="mt-5 font-serif text-[2.6rem] font-semibold leading-none">
             Ma, {currentOrder.nextDelivery.window}
           </p>
-          <p className="mt-3 text-[15px] text-cream/75">{currentOrder.nextDelivery.covers}</p>
+          <p className="mb-6 mt-3 text-[15px] text-cream/75">{currentOrder.nextDelivery.covers}</p>
           <div className="mt-auto flex flex-col gap-2.5 border-t border-cream/15 pt-5 text-[13.5px] text-cream/80">
             <p className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} aria-hidden />
@@ -63,7 +66,7 @@ export default function DashboardPage() {
             </p>
             <p className="flex items-center gap-2.5">
               <Package className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
-              Komposztálható csomagolás · kétnaponta
+              {packaging?.label} · {frequency?.label.toLowerCase()}
             </p>
           </div>
         </Card>
@@ -97,13 +100,15 @@ export default function DashboardPage() {
             </div>
             <div>
               <dt className="text-muted">Kedvezmény</dt>
-              <dd className="mt-0.5 font-semibold text-ink">Előre fizetett, −10%</dd>
+              <dd className="mt-0.5 font-semibold text-ink">
+                {discount && discount.rate > 0 ? `${discount.label}, −${Math.round(discount.rate * 100)}%` : "Nincs"}
+              </dd>
             </div>
           </dl>
           <div className="mt-auto flex items-start gap-2.5 rounded-xl bg-brass-light px-3.5 py-3 text-[13px] text-[#6b5120]">
             <CalendarClock className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
             <span>
-              Rendelési határidő az 51. hétre: <strong className="font-semibold">{ORDER_DEADLINE_TEXT.toLowerCase()}</strong>
+              Rendelési határidő a következő hétre: <strong className="font-semibold">{ORDER_DEADLINE_TEXT}</strong>
             </span>
           </div>
         </Card>
@@ -123,7 +128,7 @@ export default function DashboardPage() {
             Részletek és mennyiségek <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
-        <ol className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
           {MEAL_SLOTS.map((s) => {
             const meal = today.meals.find((m) => m.slot === s.id);
             if (!meal) return null;

@@ -62,7 +62,7 @@ export function ChoiceCard({
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className="flex items-start justify-between gap-3">
+        <span className="flex flex-col gap-0.5 min-[400px]:flex-row min-[400px]:items-start min-[400px]:justify-between min-[400px]:gap-3">
           <span className="text-[15px] font-semibold text-ink">{title}</span>
           {meta && <span className="shrink-0 text-sm font-semibold text-forest-800 tabular">{meta}</span>}
         </span>
