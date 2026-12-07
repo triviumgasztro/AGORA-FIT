@@ -12,6 +12,8 @@ Fitnesz étkezésrendelő platform az **AGORA Étterem és Kávézó** számára
 - Tailwind CSS 4 (design tokenek: `src/app/globals.css`)
 - Betűk: Manrope (címek), Inter (szöveg) – `next/font`, saját hosztolás
 - Ikonok: lucide-react
+- Telepíthető PWA: manifest (`src/app/manifest.ts`), saját ikonok, service worker (`public/sw.js`, offline oldallal)
+- Oldalátmenetek: React `<ViewTransition>`; „Mozgás csökkentése” beállításnál kikapcsolnak
 
 ## Előnézet (preview)
 
@@ -61,17 +63,23 @@ npm run build       # éles build
 | Útvonal | Tartalom |
 | --- | --- |
 | `/` | Az alkalmazás belépési pontja – a belépésre irányít |
-| `/belepes`, `/regisztracio` | Belépés, regisztráció (kliensoldali validációval). Előnézetben a belépés a mintafiókot nyitja meg |
-| `/vezerlopult` | Személyes dashboard: heti naptár, mai öt étkezés grammokkal és makrókkal, következő szállítás, tápérték, aktuális rendelés, legutóbbi rendelések |
-| `/etrend` | Étrend heti nézete (7 nap × 5 étkezés), napi összesítéssel |
-| `/etrend/[nap]` | Étrend napi nézete heti naptárral: pontos összetevők, mennyiségek, kalória és makrók |
-| `/etrend-feltoltes` | Étrend feltöltése (drag & drop, fájlellenőrzés, feldolgozási folyamat) |
-| `/rendeles` | Új rendelés 4 lépésben: étkezések és kosár → átvétel → kedvezmény → pénztár (szabad nap- és étkezésválasztás 4 héten belül, 2 napos határidő, 2 000 Ft minimum, szerveroldali ellenőrzés) |
-| `/rendeleseim` | Korábbi rendelések rendelési és fizetési állapottal (mintaadat) |
-| `/profil` | Személyes adatok, beállítások, jogi dokumentumok, kijelentkezés |
+| `/belepes`, `/regisztracio`, `/elfelejtett-jelszo` | Belépés, regisztráció, jelszó-visszaállítás (kliensoldali validációval). Előnézetben a belépés a mintafiókot nyitja meg |
+| `/vezerlopult` | **Ma:** napszaknak megfelelő köszöntés, következő étkezés, a nap idővonala, kalóriagyűrű és makrósávok, szállítási és rendelési állapotsor |
+| `/etrend`, `/etrend/[nap]` | **Hét:** napválasztó és a nap 5 étkezése (húzással is váltható), heti áttekintés; az étkezés részletei lapon (összetevők grammra) |
+| `/rendeles` | **Rendelés 3 lépésben:** naptár a 4 hetes időszakra (napra koppintva étkezésenként szabható) → átvétel és kedvezmény → áttekintés, szerveroldali ellenőrzéssel. Mobilon rögzített alsó sáv a végösszeggel |
+| `/rendeleseim`, `/rendeleseim/[azonosító]` | Rendelések listája (folyamatban / korábbi) és részletei (mintaadat) |
+| `/profil` | **Fiók:** csoportosított beállításlista |
+| `/profil/adatok` | Személyes adatok |
 | `/szallitas` | Alapértelmezett szállítási/átvételi beállítások |
-| `/elfelejtett-jelszo` | Jelszó-visszaállítás kérése |
+| `/etrend-feltoltes` | Étrend feltöltése (drag & drop, fájlellenőrzés, feldolgozási folyamat) |
 | `/aszf`, `/adatkezeles` | Jogi dokumentumok helye (a végleges szöveget az étterem adja) |
+| `/offline` | Kapcsolat nélküli tartalékoldal (service worker) |
+
+## Telepítés telefonra (PWA)
+
+- **iPhone (Safari):** Megosztás gomb → „Főképernyőhöz adás” → Hozzáadás. Az AGORA FIT ikonról teljes képernyős
+  alkalmazásként indul.
+- **Android (Chrome):** menü (⋮) → „Alkalmazás telepítése” vagy „Hozzáadás a kezdőképernyőhöz”.
 
 ## Mappaszerkezet
 
@@ -79,9 +87,12 @@ npm run build       # éles build
 src/
   app/                 oldalak (App Router); (auth) és (fiok) route-csoportok
   components/
-    ui/                újrahasznosítható alapelemek (Button, Card, Field, ChoiceCard, Stepper, Notice…)
-    layout/            logó, navigáció, előnézeti sáv
-    meals/             MealCard, WeekGrid, DayTabs, tápérték-komponensek, MealImage
+    app/               képernyő-keret, fejléc, alsó lap (Sheet), kalóriagyűrű és makrósávok, beállításlista
+    ui/                alapelemek (Button, Field, ChoiceCard, Notice, jogi helyőrző)
+    layout/            logó, alsó navigáció és oldalsáv, előnézeti sáv
+    meals/             MealImage (fotó vagy helyőrző), MealSheet (étkezés részletei)
+    today/, week/      a Ma és a Hét képernyő
+    orders/            rendelési állapotcímkék
     diet/              étrend-feltöltő űrlap
     order/             rendelési folyamat, szállítási beállítások, kedvezményválasztó, összesítő
     auth/              belépés és regisztráció űrlapjai
@@ -116,7 +127,8 @@ src/
 ## Ételfotók
 
 A fotókat a `public/images/meals/` mappába kell tenni, és a `src/data/meal-photos.ts` fájlban az étkezés
-azonosítójához (pl. `"hetfo-ebed"`) rendelni. Fotó nélkül az étkezések kép nélkül, listaként jelennek meg.
+azonosítójához (pl. `"hetfo-ebed"`) rendelni. Amíg nincs fotó, minden étkezésnél egy tompított, étkezésenként eltérő
+árnyalatú helyőrző jelenik meg egy vékony ikonnal („Fotó hamarosan”) – nem stock- vagy generált kép.
 
 ## Logó
 
