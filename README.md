@@ -36,6 +36,15 @@ telefonon `http://<a-gép-IP-címe>:3000`.
 
 Belépés nem szükséges: az ügyfélfiók oldalai mintaadatokkal közvetlenül megnyithatók (pl. `/vezerlopult`).
 
+### Vercel előnézet
+
+- A Vercel projektnek ezt az ágat kell buildelnie: `claude/loving-hamilton-16yzzq`. A `main` ág jelenleg csak a
+  logófájlokat tartalmazza (nincs benne `package.json`), ezért arról a build szükségszerűen sikertelen
+  (pl. „Cannot read properties of undefined (reading 'fsPath')” vagy „No Next.js version detected”).
+- Beállítások: Framework Preset **Next.js**, Root Directory **`./`**, build/install parancs alapértelmezett,
+  környezeti változó nem kell.
+- A Node.js verziót a `package.json` `engines` mezője rögzíti (**24.x**), ez felülírja a Vercel projektbeállítást.
+
 ### Ellenőrzések
 
 ```bash
