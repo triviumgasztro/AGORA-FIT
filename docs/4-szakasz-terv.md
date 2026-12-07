@@ -37,8 +37,10 @@ Megmarad: az AGORA kínálatából dolgozunk, a központi konyha és az edzői k
 
 1. Étrendbe csak az AGORA által jóváhagyott alapanyag, recept vagy konyhai komponens kerülhet, akár edző,
    akár MI, akár admin állítja össze. Ezt az adatbázis is kikényszeríti.
-2. A vendég allergiáját semmilyen útvonal nem írhatja felül: allergén ételt a rendszer nem tesz étrendbe, és nem
-   enged megrendelni.
+2. A vendég allergiáját semmilyen útvonal nem írhatja felül. Olyan ételt, amelynek összetevője a vendég
+   allergénje, intoleranciája vagy kerülendő alapanyaga, a rendszer nem tesz étrendbe, és nem enged megrendelni.
+   A közös konyhai környezet miatti keresztszennyeződést **nem tudjuk kizárni, és nem is állítjuk**, hogy kizárt.
+   Ezt a kockázatot a 3.6 szerint kezeljük.
 3. Egy vendégnek egyszerre **egy aktív étrendforrása** van: edző vagy MI (vagy admin) – így mindig egyértelmű,
    ki felel az étrendért.
 4. Minden rendelés ugyanabba a konyhai rendszerbe fut.
@@ -94,7 +96,7 @@ Lépésenkénti kérdőív, az eddigi űrlapok stílusában. Megszakítható, fo
 | --- | --- | --- | --- |
 | A. Alapadatok | születési év és hónap (18+), testsúly (kg), magasság (cm), nem (férfi / nő / nem adom meg) | igen; a nem opcionális | energiaszükséglet |
 | B. Életmód | aktivitási szint (5 fokozat, példákkal), heti edzésszám, munka jellege | igen | aktivitási szorzó |
-| C. Allergiák, érzékenységek | az EU 14 allergénje egyenként, laktóz- és gluténérzékenység, egyéb (szabad szöveg csak az adminnak, kézi ellenőrzésre) | igen (a „nincs” is válasz) | kizárás |
+| C. Allergiák, intoleranciák, kerülendők | az EU 14 allergénje egyenként, **súlyossággal** (intolerancia / allergia / súlyos allergia, 3.6); laktóz- és gluténérzékenység; kerülendő alapanyagok; egyéb (szabad szöveg csak az adminnak, kézi ellenőrzésre) | igen (a „nincs” is válasz) | kizárás, kockázatkezelés |
 | D. Preferenciák | étrendtípus (mindenevő, vegetáriánus, peszketáriánus, sertéshús nélkül …), napi étkezésszám (3–5), mely étkezéseket kéri | igen | szerkezet |
 | E. Nem kedvelt alapanyagok | választás az AGORA alapanyaglistájából | nem | kizárás |
 | F. Cél | fogyás / súlytartás / izomépítés; fogyásnál a kívánt ütem (lassú / közepes) | igen | kalóriacél |
@@ -126,7 +128,7 @@ Rövid, igen/nem kérdések. Egy „igen” **nem tiltás, hanem szakmai ellenő
 - étkezési zavar jelenleg vagy a kórelőzményben;
 - orvos által előírt diéta vagy táplálkozást befolyásoló gyógyszer;
 - közelmúltbeli műtét, súlyos betegség;
-- súlyos allergiás reakció (anafilaxia) a kórelőzményben.
+- súlyos allergiás reakció (anafilaxia) a kórelőzményben – ez a 3.6 szerinti „súlyos allergia” jelölést is beállítja.
 
 Automatikus jelzés a számolt értékekből is: BMI < 18,5 vagy ≥ 40, vagy irreális cél (pl. túl gyors fogyás).
 
@@ -134,10 +136,76 @@ Automatikus jelzés a számolt értékekből is: BMI < 18,5 vagy ≥ 40, vagy ir
 | --- | --- |
 | nincs kockázat | az étrend azonnal elkészül |
 | szakmai ellenőrzés szükséges | az étrend elkészül, de **ellenőrzésre vár**. A vendég üzenetet kap, és csak a jóváhagyás után látja és rendelheti |
-| nem szolgálható ki | anafilaxiás allergiánál, ha a konyha nem tudja garantálni a keresztszennyeződés kizárását (D14): a vendég tájékoztatást kap, MI-étrend nem készül |
+| súlyos allergia | kockázati figyelmeztetés; étrendbe és rendelésbe csak a 3.6 szerint vállalt ételek kerülhetnek. Ha egyetlen étel sem vállalható, sem étrend, sem rendelés nem készül, és a vendég erről tájékoztatást kap |
 
 Minden képernyőn és a dokumentumokban: **az étrend nem orvosi kezelés, és nem helyettesíti az orvost vagy a
 dietetikust.**
+
+### 3.6 Allergének és keresztszennyeződési kockázat
+
+**Alapelv:** az AGORA közös konyhájában a keresztszennyeződés teljes kizárását nem tudjuk és nem vállaljuk
+garantálni. A rendszer ezért nem tagadja a kockázatot, hanem **pontos tájékoztatással, kötelező elfogadással és
+egyértelmű tiltó szabályokkal kezeli**.
+
+**1. Adatok az ételekről (admin, kötelező)**
+- Minden alapanyagnál az EU 14 allergénjéből, hogy **összetevőként tartalmazza-e**. A „nem tartalmazza” is
+  kitöltendő adat.
+- Minden receptnél és komponensnél a teljes összetevőlista, és ebből automatikusan az allergénlista.
+- **A konyhában jelen lévő allergének** listája (konyhaszintű beállítás). Alapértelmezésben minden étel
+  „nyomokban tartalmazhatja” ezeket.
+- Receptenként és allergénenként egy beállítás, hogy a konyha **vállalja-e súlyos allergiás vendégnek**
+  (pl. elkülönített elkészítés). **Alapértelmezés: nem vállalja.** Csak az admin állíthatja, dokumentált indokkal,
+  és minden változás naplózódik.
+- Recept nem hagyható jóvá, amíg bármely összetevőjének allergénadata hiányzik.
+
+**2. Adatok a vendégről (vendég)**
+- Allergének (EU 14) súlyossággal: **intolerancia**, **allergia**, **súlyos allergia** (anafilaxia kockázata,
+  orvos által előírt sürgősségi gyógyszer).
+- Intoleranciák (pl. laktóz, glutén) és **kerülendő alapanyagok** (az AGORA alapanyaglistájából).
+- Bármikor módosíthatja. Változáskor a nyitott, még le nem zárt rendelési tételeket a rendszer újra ellenőrzi
+  (lásd 5. pont).
+
+**3. Szabályok (szerveroldalon és az adatbázisban is kikényszerítve)**
+
+| Helyzet | Étrendben | Rendelés |
+| --- | --- | --- |
+| Az étel **összetevőként tartalmazza** a vendég allergénjét, intoleranciáját vagy kerülendő alapanyagát (bármilyen súlyosság) | nem kerülhet bele (edző, MI, admin sem teheti) | **tiltva** |
+| Súlyos allergia; az étel összetevőként nem tartalmazza, de a konyhában jelen van az allergén, és a konyha ennél az ételnél **nem vállalja** | nem kerülhet bele | **tiltva**, indoklással |
+| Súlyos allergia; az étel összetevőként nem tartalmazza, és a konyha ennél az ételnél **vállalja** | belekerülhet, figyelmeztetéssel | engedélyezett, a súlyos allergiára vonatkozó **külön megerősítéssel** (4. pont) |
+| Allergia vagy intolerancia (nem súlyos); az étel összetevőként nem tartalmazza | belekerülhet | engedélyezett, a közös kockázati tájékoztató elfogadásával |
+| Nincs megadott allergia | – | engedélyezett, a közös kockázati tájékoztató elfogadásával |
+
+Ha egy súlyos allergiás vendégnek egyetlen vállalt étel sem marad, nem kap étrendet, és nem rendelhet. A felület
+ezt érthetően közli, és az AGORA elérhetőségét adja meg.
+
+**4. Kötelező tájékoztatás és elfogadás**
+- **Kockázati tájékoztató** (verziózott szöveg, az AGORA és a jogász adja), lényege: az ételek közös konyhában
+  készülnek, ahol a 14 fő allergén jelen van; a keresztszennyeződés nem zárható ki; az ételek nem garantáltan
+  allergénmentesek.
+- **Minden rendelés előtt el kell fogadni**: a rendelés áttekintő lépésében egy kötelező jelölőnégyzet a meglévő
+  űrlapelemmel, a tájékoztató szövegére mutató linkkel. Elfogadás nélkül a szerver a rendelést nem rögzíti.
+- **Súlyos allergiás vendégnél** emellett egy külön megerősítés, amely tételesen felsorolja az érintett
+  allergéneket és a figyelmeztetéseket.
+- Tárolódik: ki, mikor, melyik szövegverziót és melyik rendeléshez fogadta el. Új szövegverziónál az elfogadás
+  újra kell.
+
+**5. Ha a vendég allergiája változik**
+A le nem zárt napok ütköző tételeit a rendszer **„allergiaütközés”** állapotba teszi. Ezeket nem gyártjuk, a
+vendéget és az admint értesíti a felület, a vendég lemondhatja vagy cserélheti őket. A már lezárt napoknál az admin
+kap riasztást a kézi intézkedéshez.
+
+**6. Megfogalmazási szabályok (felület, címke, ételnév)**
+- Tilos: „allergénmentes”, „gluténmentes”, „laktózmentes”, „garantáltan biztonságos”, illetve bármilyen
+  „-mentes” állítás.
+- Megengedett, tényszerű forma: „Összetevőként nem tartalmaz: glutént”, illetve
+  „Közös konyhában készül; nyomokban tartalmazhat: …”.
+- Az admin felület figyelmeztet, ha egy ételnév vagy leírás tiltott kifejezést tartalmaz.
+
+**7. Felelősségi kör a felületeken**
+- **Edző és MI:** ütköző vagy nem vállalt ételt nem választhatnak, a szerkesztő meg sem kínálja, figyelmeztetést
+  mutat. Az edző a saját vendége allergiáit és súlyosságát látja.
+- **Konyha:** a címkén az étel allergénjei kiemelve, a „nyomokban tartalmazhat” sorral. A vendég egészségügyi
+  adata nem kerül rá (8. fejezet).
 
 ---
 
@@ -191,7 +259,8 @@ személyre szabott, ellenőrzött számításon alapul. Hogy a 3. rétegben legy
 1. **Jelöltek szűrése** (kemény szabályok, kivétel nélkül):
    - az „MI-kínálat” jóváhagyott, aktív receptje vagy komponense;
    - minden összetevőjének van allergénadata;
-   - nem tartalmazza a vendég egyetlen allergénjét vagy érzékenységét sem;
+   - összetevőként nem tartalmazza a vendég egyetlen allergénjét, intoleranciáját vagy kerülendő alapanyagát sem;
+     súlyos allergiánál csak a konyha által vállalt étel jöhet szóba (3.6);
    - nincs benne nem kedvelt alapanyag;
    - illik az étrendtípushoz (címkék: vegetáriánus stb.);
    - a megfelelő étkezésre való.
@@ -324,7 +393,9 @@ Mindegyik szerepkört és tulajdonjogot ellenőriz. Előfizetéshez kötött mű
 - `agora_dietitian`: csak az ellenőrzésre küldött esetek.
 - `agora_staff` (admin): minden. Egészségügyi adat olvasásakor naplóbejegyzés.
 - **Triggerek:**
-  - étrendbe vagy rendelésbe allergén étel nem kerülhet;
+  - étrendbe vagy rendelésbe a vendég allergénjét, intoleranciáját vagy kerülendő alapanyagát összetevőként
+    tartalmazó étel nem kerülhet; súlyos allergiánál a konyha által nem vállalt étel sem (3.6);
+  - rendelés csak a kockázati tájékoztató érvényes elfogadásával rögzíthető;
   - kínálaton kívüli recept nem kerülhet;
   - a grammtartomány nem léphető át;
   - az edzői kupon csak saját vendégre érvényes;
@@ -371,6 +442,7 @@ rögzíti a pontos előírást (recept, grammok, tápérték), így a konyhának
 - AGORA FIT; vendégkód vagy név (D15); egyedi adagkód;
 - nap, étkezés; étel; nettó tömeg; kcal és makrók;
 - összetevők tömeg szerint csökkenő sorrendben, allergének kiemelve;
+  „Közös konyhában készül; nyomokban tartalmazhat: …” (3.6). Allergén- vagy keresztszennyeződés-mentességet nem állít;
 - fogyaszthatóság, tárolás; átvételi mód és idősáv.
 
 **Egészségügyi adat nem kerül a címkére**, a vendég allergiája sem; csak az étel saját allergénjei.
@@ -434,7 +506,10 @@ Jogi szakember jóváhagyása szükséges. A műszaki megvalósítás ezt követ
 | `catalogs`, `catalog_recipes`, `catalog_ingredients`, `trainer_catalogs` | új | kínálatok; az „MI-kínálat” egy kitüntetett kínálat |
 | `customers` | mód. | `path` (`edzoi` / `onallo` / üres); az edző nem kötelező |
 | `consents` | új | hozzájárulások típusonként, verzióval, visszavonással (a mostani három időbélyeg helyett) |
-| `customer_allergies`, `customer_dislikes` | új | allergének és érzékenységek; nem kedvelt alapanyagok |
+| `customer_allergies`, `customer_dislikes` | új | allergének és intoleranciák **súlyossággal** (intolerancia / allergia / súlyos); kerülendő alapanyagok |
+| `kitchen_allergens` | új | a konyhában jelen lévő allergének (a „nyomokban tartalmazhat” alapja) |
+| `recipe_allergen_handling` | új | receptenként és allergénenként: vállalja-e a konyha súlyos allergiásnak (alapértelmezés: nem), indok, ki és mikor állította |
+| `risk_notices`, `risk_acknowledgements` | új | a kockázati tájékoztató verziói; elfogadások (vendég, verzió, időpont, rendelés, általános vagy súlyos allergiára szóló) |
 | `health_profiles` | új, verziózott | születési év és hónap, nem, magasság, aktivitás, cél, ütem, étrendtípus, étkezésszám |
 | `weight_entries` | új | testsúly-előzmény |
 | `health_screenings` | új | válaszok, kockázati szint, okok, ki ellenőrizte, mikor, megjegyzés |
@@ -471,7 +546,7 @@ Mindegyiknél a javaslatom; a **félkövér** tételek nélkül a megfelelő ré
 | D11 | Edzőhöz kapcsolás kód nélkül | edzői meghívó link + admin hozzárendelés; a kód opcionális |
 | D12 | Lehet-e egy vendégnek egyszerre edzője és MI-étrendje? | Nem: egy aktív étrendforrás. Az útvonalváltást az admin vagy a vendég kezdeményezi, a korábbi étrend archiválódik |
 | D13 | Kuponok: edzői kupon mértéke; vonatkozhat-e előfizetési díjra? | edzői kupon: az ételekre (mint eddig 10%); előfizetésre csak általános AGORA-kupon |
-| **D14** | Súlyos (anafilaxiás) allergia: tudja-e a konyha garantálni a keresztszennyeződés kizárását? | Ha nem: ilyen vendéget tájékoztatunk, és nem szolgálunk ki allergénmentességi garanciával |
+| **D14** | Allergénkockázat kezelése és a rendelés megtagadásának szabályai (3.6). A keresztszennyeződés kizárását nem vállaljuk | (a) a kockázati tájékoztató elfogadása **minden rendelésnél** kötelező; (b) összetevő-ütközésnél a rendelés mindig tiltott; (c) súlyos allergiánál csak az admin által ételenként és allergénenként kifejezetten vállalt étel rendelhető, **alapértelmezés: nem vállalt**, külön megerősítéssel; (d) ha nincs vállalható étel, nincs étrend és rendelés; (e) a tájékoztató szövegét és a konyhában jelen lévő allergének listáját az AGORA és a jogász adja |
 | D15 | Címkén a vendég neve vagy kódja? | Vendégkód + keresztnév (a futár és a konyha nem lát teljes nevet) |
 | D16 | Címkeformátum | A4, 24 címke / ív; címkenyomtató később |
 | D17 | Egészségügyi adatok megőrzése inaktivitás után | 24 hónap, előtte értesítéssel |
@@ -508,6 +583,8 @@ MI-útvonal (4g–4i)** a dietetikus (D2) és az előfizetési feltételek (D6, 
 
 ## 13. Amit az AGORA-tól kérünk
 - Alapanyaglista: tápérték, **allergének**, kihozatal, beszerzési ár, kész vagy nyers súly.
+- A konyhában jelen lévő allergének listája; azok az ételek, amelyeket súlyos allergiásnak vállalni tudnak,
+  allergénenként; a keresztszennyeződési kockázati tájékoztató szövege (jogásszal).
 - Receptek: alapgrammok, edzőknek és MI-nek engedett tartományok, étrendtípus-címkék, eltarthatóság, tárolás.
 - Az „MI-kínálat” és az edzői kínálatok összetétele.
 - Dietetikus megbízása (D2), az előfizetés feltételei (D6), ÁFA-kulcsok.
