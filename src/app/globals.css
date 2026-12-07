@@ -3,6 +3,7 @@
 /*
  * AGORA FIT – design tokens
  * Brand: dark forest green #1A493F, warm off-white #F4F2EE.
+ * See docs/dizajn/koncepcio.md.
  */
 @theme {
   --color-forest-950: #0e2722;
@@ -16,34 +17,44 @@
 
   --color-cream: #f4f2ee; /* brand */
   --color-paper: #fbfaf8;
-  --color-sand-100: #ece8e1;
-  --color-sand-200: #e2ddd3;
-  --color-sand-300: #cfc8bb;
+  --color-sand-100: #ebe7e0;
+  --color-sand-200: #e3dfd7; /* hairlines */
+  --color-sand-300: #cfc9be;
 
-  --color-ink: #1c2420;
-  --color-ink-soft: #3d4742;
-  --color-muted: #66716b;
+  --color-ink: #18221f;
+  --color-ink-soft: #3a4440;
+  --color-muted: #6b716d;
 
-  --color-brass: #a7803f;
+  --color-brass: #a07a3c;
   --color-brass-light: #f3ead9;
 
   --color-danger: #a3392c;
   --color-danger-light: #f7e7e3;
 
-  /* Macro series – validated categorical palette (light surface #FBFAF8) */
-  --color-macro-protein: #16876a;
-  --color-macro-carbs: #c9962f;
-  --color-macro-fat: #a8473a;
+  /* Macro series – muted green, sand and terracotta */
+  --color-macro-protein: #2f6b5a;
+  --color-macro-carbs: #c49a55;
+  --color-macro-fat: #b56f55;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 0.5rem;
+  --radius-photo: 1rem;
+  --radius-sheet: 1.5rem;
+  --radius-control: 0.875rem;
+
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
+
+  --animate-rise: rise 260ms var(--ease-out-soft) both;
+  --animate-fade: fade-in 200ms var(--ease-out-soft) both;
+  --animate-pulse-soft: pulse-soft 1.4s ease-in-out infinite;
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -51,6 +62,7 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-feature-settings: "tnum" 0, "lnum" 1;
+    overscroll-behavior-y: none;
   }
 
   ::selection {
@@ -62,14 +74,20 @@
     outline: 2px solid var(--color-forest-700);
     outline-offset: 2px;
   }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
 }
 
-/* Small section label – sentence case, like an editorial kicker, not a shouty tag. */
+/* Small section label – sentence case, quiet. */
 @utility eyebrow {
   font-size: 0.8125rem;
   line-height: 1.25rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+  font-weight: 500;
+  color: var(--color-muted);
 }
 
 @utility tabular {
@@ -80,10 +98,216 @@
   border-color: var(--color-sand-200);
 }
 
-@layer base {
-  h1,
-  h2,
-  h3 {
-    letter-spacing: -0.015em;
+/* Horizontal screen padding: 20 px on phones, 40 px on large screens. */
+@utility screen-x {
+  padding-inline: 1.25rem;
+  @media (width >= 64rem) {
+    padding-inline: 2.5rem;
   }
+}
+
+/* Tactile press feedback for anything tappable. */
+@utility press {
+  transition:
+    transform 120ms var(--ease-out-soft),
+    background-color 160ms var(--ease-out-soft),
+    color 160ms var(--ease-out-soft),
+    opacity 160ms var(--ease-out-soft);
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-soft {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Progress: ring stroke and bars fill from zero once, on mount. */
+@keyframes ring-fill {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+
+@keyframes bar-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---------------------------------------------------------------- sheets */
+
+dialog.sheet {
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
+dialog.sheet::backdrop {
+  background: rgb(16 22 20 / 0);
+  transition:
+    background-color 240ms var(--ease-out-soft),
+    overlay 240ms allow-discrete,
+    display 240ms allow-discrete;
+}
+
+dialog.sheet[open]::backdrop {
+  background: rgb(16 22 20 / 0.38);
+}
+
+@starting-style {
+  dialog.sheet[open]::backdrop {
+    background: rgb(16 22 20 / 0);
+  }
+}
+
+dialog.sheet > .sheet-panel {
+  transition:
+    transform 260ms var(--ease-out-soft),
+    opacity 200ms var(--ease-out-soft);
+}
+
+dialog.sheet:not([open]) > .sheet-panel {
+  transform: translateY(24px);
+  opacity: 0;
+}
+
+@starting-style {
+  dialog.sheet[open] > .sheet-panel {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+dialog.sheet {
+  transition:
+    overlay 260ms allow-discrete,
+    display 260ms allow-discrete;
+}
+
+/* ------------------------------------------------------ view transitions */
+
+::view-transition {
+  pointer-events: none;
+}
+
+/* Switching between the main tabs: a quick crossfade with a little lift. */
+::view-transition-old(.tab) {
+  animation: 120ms var(--ease-out-soft) both vt-fade reverse;
+}
+::view-transition-new(.tab) {
+  animation:
+    200ms var(--ease-out-soft) 60ms both vt-fade,
+    260ms var(--ease-out-soft) both vt-lift;
+}
+
+/* Going deeper / coming back: a short directional slide. */
+::view-transition-old(.nav-forward) {
+  --vt-x: -40px;
+  animation:
+    140ms ease-in both vt-fade reverse,
+    260ms var(--ease-out-soft) both vt-slide reverse;
+}
+::view-transition-new(.nav-forward) {
+  --vt-x: 40px;
+  animation:
+    200ms var(--ease-out-soft) 100ms both vt-fade,
+    260ms var(--ease-out-soft) both vt-slide;
+}
+::view-transition-old(.nav-back) {
+  --vt-x: 40px;
+  animation:
+    140ms ease-in both vt-fade reverse,
+    260ms var(--ease-out-soft) both vt-slide reverse;
+}
+::view-transition-new(.nav-back) {
+  --vt-x: -40px;
+  animation:
+    200ms var(--ease-out-soft) 100ms both vt-fade,
+    260ms var(--ease-out-soft) both vt-slide;
+}
+
+/* Persistent chrome never moves during a transition. */
+::view-transition-group(app-tabbar),
+::view-transition-group(app-sidebar) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(app-tabbar),
+::view-transition-old(app-sidebar) {
+  display: none;
+}
+::view-transition-new(app-tabbar),
+::view-transition-new(app-sidebar) {
+  animation: none;
+}
+
+@keyframes vt-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vt-lift {
+  from {
+    transform: translateY(8px);
+  }
+}
+@keyframes vt-slide {
+  from {
+    translate: var(--vt-x);
+  }
+  to {
+    translate: 0;
+  }
+}
+
+/* ---------------------------------------------------------- reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* No page scroll behind an open sheet. */
+html:has(dialog.sheet[open]) {
+  overflow: hidden;
 }

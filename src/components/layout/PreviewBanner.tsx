@@ -1,8 +1,9 @@
-/** Makes clear that this is a frontend preview with sample data. */
+/** Makes clear that this is a preview with sample data – quiet, but always there. */
 export function PreviewBanner() {
   return (
-    <div className="border-b border-brass/20 bg-brass-light px-4 py-1.5 text-center text-[12px] text-[#6b5120]">
-      <span className="font-semibold">Előnézet</span> · mintaadatokkal; rendelés, fizetés és feltöltés még nincs szerverhez kötve.
-    </div>
+    <p className="screen-x py-2 text-center text-[11.5px] text-muted lg:text-left">
+      <span className="font-semibold text-brass">Előnézet</span> · mintaadatokkal, a rendelés és a fizetés még nincs
+      bekötve
+    </p>
   );
 }

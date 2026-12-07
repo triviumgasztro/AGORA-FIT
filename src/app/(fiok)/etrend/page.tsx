@@ -1,3 +1,4 @@
+import { Screen } from "@/components/app/Screen";
 import type { Metadata } from "next";
 import { FileUp } from "lucide-react";
 import { ViewSwitch } from "@/components/meals/ViewSwitch";
@@ -24,7 +25,7 @@ export default function WeeklyPlanPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <Screen className="flex flex-col gap-5">
       <PageHeader
         eyebrow="Étrend · heti nézet"
         title={currentDiet.title}
@@ -57,6 +58,6 @@ export default function WeeklyPlanPage() {
       </Notice>
 
       <WeekGrid days={currentDiet.days} today={PREVIEW_TODAY.day} />
-    </div>
+    </Screen>
   );
 }

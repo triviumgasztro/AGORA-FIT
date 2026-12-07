@@ -1,3 +1,4 @@
+import { Screen } from "@/components/app/Screen";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, ChevronRight, Plus } from "lucide-react";
@@ -41,7 +42,7 @@ export default function DashboardPage() {
   const activeOrder = orderHistory.find((o) => o.id === currentOrder.id);
 
   return (
-    <div className="flex flex-col gap-5">
+    <Screen className="flex flex-col gap-5">
       <PageHeader
         eyebrow={`${dayLabel(PREVIEW_TODAY.day)}, ${formatDateLong(PREVIEW_TODAY.iso)}`}
         title={`Szia, ${customer.firstName}!`}
@@ -179,6 +180,6 @@ export default function DashboardPage() {
           </Card>
         </div>
       </div>
-    </div>
+    </Screen>
   );
 }

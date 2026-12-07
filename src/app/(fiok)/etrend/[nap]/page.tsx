@@ -1,3 +1,4 @@
+import { Screen } from "@/components/app/Screen";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ShoppingBag } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function DailyMealsPage({ params }: Props) {
   const meals = MEAL_SLOTS.map((s) => plan.meals.find((m) => m.slot === s.id)).filter((m) => m !== undefined);
 
   return (
-    <div className="flex flex-col gap-5">
+    <Screen className="flex flex-col gap-5">
       <PageHeader
         eyebrow={`${currentDiet.title}${nap === PREVIEW_TODAY.day ? " · ma" : ""}`}
         title={`${dayLabel(nap)}, ${formatDateShort(date)}`}
@@ -101,6 +102,6 @@ export default async function DailyMealsPage({ params }: Props) {
           </Notice>
         </aside>
       </div>
-    </div>
+    </Screen>
   );
 }

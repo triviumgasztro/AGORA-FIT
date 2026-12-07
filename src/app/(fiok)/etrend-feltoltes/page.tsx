@@ -1,3 +1,4 @@
+import { Screen } from "@/components/app/Screen";
 import type { Metadata } from "next";
 import { FileText } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -40,7 +41,7 @@ const statusLabel = {
 
 export default function DietUploadPage() {
   return (
-    <div className="flex flex-col gap-8">
+    <Screen className="flex flex-col gap-8">
       <PageHeader
         eyebrow="Étrend"
         title="Étrend feltöltése"
@@ -103,6 +104,6 @@ export default function DietUploadPage() {
           </Card>
         </aside>
       </div>
-    </div>
+    </Screen>
   );
 }

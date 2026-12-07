@@ -1,3 +1,4 @@
+import { Screen } from "@/components/app/Screen";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronRight, FileText, LogOut, ReceiptText, Scale, Truck } from "lucide-react";
@@ -36,7 +37,7 @@ export default function ProfilePage() {
       : `Személyes átvétel · ${slot?.label}`;
 
   return (
-    <div className="flex flex-col gap-5">
+    <Screen className="flex flex-col gap-5">
       <PageHeader eyebrow={`Ügyfél ${formatDateLong(customer.memberSince)} óta`} title={customerFullName} />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -66,6 +67,6 @@ export default function ProfilePage() {
           </Card>
         </div>
       </div>
-    </div>
+    </Screen>
   );
 }

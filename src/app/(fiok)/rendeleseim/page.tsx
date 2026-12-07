@@ -1,3 +1,4 @@
+import { Screen } from "@/components/app/Screen";
 import type { Metadata } from "next";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -20,7 +21,7 @@ export default function OrdersPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
+    <Screen className="flex flex-col gap-5">
       <PageHeader
         eyebrow={`${orderHistory.length} rendelés · ${formatFt(paidTotal)} kifizetve`}
         title="Rendeléseim"
@@ -103,6 +104,6 @@ export default function OrdersPage() {
         Mintaadatok. A valódi rendelések és fizetési állapotok az adatbázis és a fizetési szolgáltató bekötése után
         jelennek meg itt.
       </p>
-    </div>
+    </Screen>
   );
 }

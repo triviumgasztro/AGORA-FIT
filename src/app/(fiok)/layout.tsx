@@ -1,4 +1,4 @@
-import { MobileTabBar, MobileTopBar, Sidebar } from "@/components/layout/AppNav";
+import { Sidebar, TabBar } from "@/components/layout/AppNav";
 import { PreviewBanner } from "@/components/layout/PreviewBanner";
 import { customer, customerFullName } from "@/data/customer";
 
@@ -7,14 +7,13 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   return (
     <div className="flex min-h-dvh">
       <Sidebar customerName={customerFullName} initials={initials} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col pt-[env(safe-area-inset-top)]">
         <PreviewBanner />
-        <MobileTopBar initials={initials} />
-        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">
+        <main className="mx-auto w-full max-w-[1120px] flex-1 pb-[calc(96px+env(safe-area-inset-bottom))] lg:pb-16">
           {children}
         </main>
       </div>
-      <MobileTabBar />
+      <TabBar />
     </div>
   );
 }
