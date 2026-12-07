@@ -135,3 +135,5 @@ A beállítás helye: `src/config/brand.ts`. Ha később SVG vagy új változat 
   `src/data/customer.ts`).
 
 A következő fázis tervezett integrációit lásd: [`docs/integracios-terv.md`](docs/integracios-terv.md).
+A szabad étkezésválasztás, az alapanyag-alapú árazás és a kedvezményrendszer terve (jóváhagyásra):
+[`docs/rendeles-arazas-kedvezmeny-terv.md`](docs/rendeles-arazas-kedvezmeny-terv.md).
