@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import type { Nutrition } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
-const fmt = new Intl.NumberFormat("hu-HU", { maximumFractionDigits: 0 });
+const fmt = new Intl.NumberFormat("hu-HU", { maximumFractionDigits: 0, useGrouping: "always" });
 
 /** Calorie ring: fills once on mount, quietly. */
 export function CalorieRing({ value, target, size = 64 }: { value: number; target: number; size?: number }) {
