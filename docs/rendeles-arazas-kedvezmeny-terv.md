@@ -236,15 +236,25 @@ Az 1–2. lépés adatbázis nélkül is elkészíthető, mintakonfigurációval
 
 ---
 
-## 8. Döntési kérdések összefoglalva
+## 8. Döntések (az étterem válaszai alapján)
 
-| | Kérdés | Javaslat |
+| | Kérdés | Döntés |
 | --- | --- | --- |
-| D1 | Lehet-e egy rendelés több hétre? | Igen, a 4 hetes horizonton belül |
-| D2 | Minimum egyetlen étkezésnél? | Admin-beállítás; induláskor 2 000 Ft rendelésenként |
-| D3 | ÁFA-kulcs a kiszállított, illetve elvitelre készült ételre? | Könyvelővel egyeztetni |
-| D4 | Árrés-modell, fix díj, minimum ár? | Célzott anyagköltség-arány + fix díj étkezéstípusonként |
-| D5 | Milyen napi kedvezmény legyen induláskor? | Pl. „legalább 3 étkezés egy napon → 5%” vagy egyelőre nincs |
-| D6 | Az edzői kód egyszeri vagy tartós? | Tartós ügyfél–edző kapcsolat, admin által bontható |
-| D7 | Lehet-e kedvezménnyel az anyagköltség alá menni? | Nem (árpadló) |
-| D8 | Összevonás: egymás után vagy összeadva, és mi a felső korlát? | Egymás után, legfeljebb 25% |
+| D1 | Lehet-e egy rendelés több hétre? | Igen, 4 héten belül |
+| D2 | Minimum rendelési érték | 2 000 Ft kosárértékenként (a teljes kosárra, nem étkezésenként) |
+| D3 | ÁFA-kulcs | Könyvelővel egyeztetendő |
+| D4 | Árrés-modell, fix díj, minimum ár | Később, a valós alapanyagárak alapján; addig a mostani étkezéstípusonkénti árak maradnak |
+| D5 | Napi kedvezmény | Induláskor nincs automatikus napi kedvezmény (a motor támogatja, de nincs aktív szabály) |
+| D6 | Edzői kód | Tartósan kapcsolódik az ügyfélhez, admin által módosítható (az adatbázissal együtt készül el) |
+| D7 | Anyagköltség alatti ár | Alapesetben nem engedjük |
+| D8 | Összevonás | Induláskor nincs; később legfeljebb 25% összkedvezmény |
+
+### Megvalósítás állapota
+
+- **Kész (1–2. lépés):** árkalkulációs és kedvezménymotor (`src/lib/ordering/discounts.ts`,
+  beállítások: `src/data/discounts.ts`) egységtesztekkel; szabad választás a rendelési felületen
+  (tetszőleges napok 4 héten belül, napon belül tetszőleges étkezések).
+- **Induló beállítás:** az előre fizetett heti kedvezmény azokra a naptári hetekre jár, amelyekben a rendelés
+  legalább 5 napot tartalmaz (`minDaysPerWeek`, admin-beállítás lesz).
+- **Hátravan:** adatbázis és admin, edzői kódtábla és tartós ügyfél–edző kapcsolat, kuponok felülete,
+  alapanyagárak és árrés, előrefizetés a fizetési szolgáltatóval.

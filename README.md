@@ -1,7 +1,7 @@
 # AGORA FIT
 
 Fitnesz étkezésrendelő platform az **AGORA Étterem és Kávézó** számára. Az ügyfelek feltöltik a személyi edzőjük által
-összeállított étrendet, az étterem pedig pontosan az abban előírt ételeket és mennyiségeket készíti el, heti rendeléssel.
+összeállított étrendet, az étterem pedig pontosan az abban előírt ételeket és mennyiségeket készíti el, napi, heti vagy több hétre szóló rendeléssel.
 
 > **1. fejlesztési fázis:** ügyféloldali felület (frontend). Mintaadatokkal működik; a hitelesítés, az adatbázis, a
 > fájlfeltöltés, az AI-alapú étrend-feldolgozás és a fizetés **még nincs bekötve**, és a felület ezt nem is állítja.
@@ -51,6 +51,7 @@ Belépés nem szükséges: az ügyfélfiók oldalai mintaadatokkal közvetlenül
 
 ```bash
 npm run typecheck   # TypeScript
+npm test            # egységtesztek (határidő, minimum, árazás, kedvezmények)
 npm run lint        # ESLint
 npm run build       # éles build
 ```
@@ -65,7 +66,7 @@ npm run build       # éles build
 | `/etrend` | Étrend heti nézete (7 nap × 5 étkezés), napi összesítéssel |
 | `/etrend/[nap]` | Étrend napi nézete heti naptárral: pontos összetevők, mennyiségek, kalória és makrók |
 | `/etrend-feltoltes` | Étrend feltöltése (drag & drop, fájlellenőrzés, feldolgozási folyamat) |
-| `/rendeles` | Új rendelés 4 lépésben: étkezések és kosár → átvétel → kedvezmény → pénztár (napi/heti, 2 napos határidő, 2 000 Ft minimum, szerveroldali ellenőrzés) |
+| `/rendeles` | Új rendelés 4 lépésben: étkezések és kosár → átvétel → kedvezmény → pénztár (szabad nap- és étkezésválasztás 4 héten belül, 2 napos határidő, 2 000 Ft minimum, szerveroldali ellenőrzés) |
 | `/rendeleseim` | Korábbi rendelések rendelési és fizetési állapottal (mintaadat) |
 | `/profil` | Személyes adatok, beállítások, jogi dokumentumok, kijelentkezés |
 | `/szallitas` | Alapértelmezett szállítási/átvételi beállítások |
@@ -94,12 +95,14 @@ src/
 - **Az előírt ételek és mennyiségek nem módosíthatók.** Az étrend tételei (`PrescribedItem`) csak megjeleníthetők; a
   rendelésnél az ügyfél csak napokat és étkezéseket választ ki, az összetevőket nem.
 - **Tápérték** a pontos mennyiségekből számolódik (`src/lib/nutrition.ts`) a 100 g-os referenciaértékek alapján.
-- **Kedvezmények:** 10% előre fizetett heti rendelésre, 10% személyi edzői ajánlásra. **Nem vonhatók össze** – a
-  rendelés típusa (`discount: DiscountId`) és a felület (rádiógomb-csoport) is csak egyet enged. A kedvezmény az
-  ételek árára vonatkozik (`src/lib/pricing.ts`). Az előre fizetett kedvezmény csak heti rendelésnél választható.
-- **Napi és heti rendelés:** napi rendelés egy napra, heti rendelés egy hét kiválasztott napjaira; mindkettőnél
-  reggeli, tízórai, ebéd, uzsonna és vacsora választható (`src/lib/ordering/`). A kosárban egyes étkezések
-  kivehetők (`excluded`), de az ételek és a mennyiségek nem módosíthatók.
+- **Kedvezmények:** szabályalapú kedvezménymotor (`src/lib/ordering/discounts.ts`), a szabályok és a beállítások
+  egyelőre a `src/data/discounts.ts` fájlban vannak (később admin-felületről). Induláskor: 10% előrefizetésre azokra
+  a naptári hetekre, amelyekben a rendelés legalább 5 napot tartalmaz, és 10% személyi edzői ajánlásra.
+  **Nem vonhatók össze** (D8): ha több is járna, a vevőnek kedvezőbb érvényesül. Az összevonás később bekapcsolható,
+  legfeljebb 25% összkedvezménnyel. A kedvezmény csak az ételek árára vonatkozik, és alapanyagárak rögzítése után
+  sem viheti az árat az anyagköltség alá (D7).
+- **Szabad választás:** a mától számított 4 héten belül bármelyik nyitott nap, napon belül bármelyik étkezés
+  rendelhető – akár egyetlen étkezés is, több hétre egyszerre is. Az ételek és a mennyiségek nem módosíthatók.
 - **Rendelési határidő:** minden nap legkésőbb 2 naptári nappal előtte, 23:59-ig (budapesti idő) rendelhető – hétfőre
   szombatig, keddre vasárnapig. A lejárt napok automatikusan lezárulnak (a böngésző 30 másodpercenként frissíti az
   időt), a szerver pedig a saját órájával újra ellenőriz (`src/app/(fiok)/rendeles/actions.ts`).
@@ -108,7 +111,7 @@ src/
 - **Ellenőrzés ≠ leadás:** a „Rendelés ellenőrzése” gomb a szerveren ellenőriz és újraszámol, de rendelést még nem
   rögzít és fizetést nem indít – ez az adatbázis és a fizetési szolgáltató bekötésével jön.
 - **Szállítás:** kiszállítás vagy személyes átvétel, idősáv, gyakoriság (naponta / kétnaponta / hetente kétszer) és
-  csomagolás választható.
+  csomagolás választható. A szállítási alkalmakat naptári hetenként számoljuk.
 
 ## Ételfotók
 

@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
-import { DISCOUNTS, PACKAGING_OPTIONS } from "@/data/ordering";
-import type { DiscountId, FulfilmentMode, PackagingId } from "@/lib/types";
+import { PACKAGING_OPTIONS } from "@/data/ordering";
+import type { FulfilmentMode, PackagingId } from "@/lib/types";
 import type { OrderQuote } from "@/lib/pricing";
+import type { AppliedDiscount } from "@/lib/ordering/discounts";
 import { MIN_ORDER_VALUE } from "@/lib/ordering/rules";
 import { formatFt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -15,22 +16,25 @@ function Row({ label, value, muted, accent }: { label: ReactNode; value: string;
   );
 }
 
+/** "Előre fizetett heti rendelés (−10%, 3 hétből 2-re)" style label for an applied discount. */
+export function discountLabel(d: AppliedDiscount, mealsSubtotal: number): string {
+  const size = d.kind === "szazalek" ? `−${Math.round(d.value * 100)}%` : `−${formatFt(d.value)}`;
+  return `${d.label} (${size}${d.base < mealsSubtotal ? ", a jogosult étkezésekre" : ""})`;
+}
+
 export function OrderSummary({
   quote,
   weekLabel,
   mode,
   packaging,
-  discount,
   footer,
 }: {
   quote: OrderQuote;
   weekLabel: string;
   mode: FulfilmentMode;
   packaging: PackagingId;
-  discount: DiscountId;
   footer?: ReactNode;
 }) {
-  const discountInfo = DISCOUNTS.find((d) => d.id === (quote.appliedDiscount ?? discount));
   const progress = Math.min(1, quote.mealsSubtotal / MIN_ORDER_VALUE);
   const packagingInfo = PACKAGING_OPTIONS.find((p) => p.id === packaging);
 
@@ -48,13 +52,9 @@ export function OrderSummary({
           label={mode === "kiszallitas" ? `Kiszállítás (${quote.dropCount} alkalom)` : `Személyes átvétel (${quote.dropCount} alkalom)`}
           value={quote.deliveryTotal ? formatFt(quote.deliveryTotal) : "Ingyenes"}
         />
-        {quote.discountAmount > 0 && (
-          <Row
-            label={`${discountInfo?.label} (−${Math.round(quote.discountRate * 100)}%)`}
-            value={`−${formatFt(quote.discountAmount)}`}
-            accent
-          />
-        )}
+        {quote.discounts.map((d) => (
+          <Row key={d.ruleId} label={discountLabel(d, quote.mealsSubtotal)} value={`−${formatFt(d.amount)}`} accent />
+        ))}
       </dl>
 
       {quote.minimumShortfall > 0 && (

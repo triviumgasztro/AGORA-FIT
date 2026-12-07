@@ -1,21 +1,19 @@
 "use server";
 
 import { DISCOUNTS } from "@/data/ordering";
-import type { DeliveryFrequency, DiscountId, FulfilmentMode, MealSlot, OrderType, PackagingId } from "@/lib/types";
-import { quoteOrder } from "@/lib/pricing";
+import type { DeliveryFrequency, DiscountId, FulfilmentMode, MealSlot, PackagingId } from "@/lib/types";
+import { quoteOrder, type OrderItem } from "@/lib/pricing";
 import { validateOrder } from "@/lib/ordering/validate";
+import { todayIso } from "@/lib/ordering/calendar";
 
 export interface OrderCheckRequest {
-  orderType: OrderType;
-  dates: string[];
-  slots: MealSlot[];
+  items: OrderItem[];
   mode: FulfilmentMode;
   frequency: DeliveryFrequency;
   packaging: PackagingId;
   discount: DiscountId;
   trainerCode: string;
   timeSlotId: string;
-  excluded?: string[];
 }
 
 export interface OrderCheckResult {
@@ -26,6 +24,8 @@ export interface OrderCheckResult {
 }
 
 const SLOTS: MealSlot[] = ["reggeli", "tizorai", "ebed", "uzsonna", "vacsora"];
+/** 4 weeks × 7 days × 5 meals. */
+const MAX_ITEMS = 140;
 
 /**
  * Re-checks the order on the server with the server's own clock (deadline,
@@ -40,23 +40,26 @@ export async function checkOrder(request: OrderCheckRequest): Promise<OrderCheck
   const r = request as Partial<OrderCheckRequest> | null;
   const shapeOk =
     !!r &&
-    (r.orderType === "napi" || r.orderType === "heti") &&
-    Array.isArray(r.dates) &&
-    r.dates.length <= 7 &&
-    r.dates.every((d) => typeof d === "string") &&
-    Array.isArray(r.slots) &&
-    r.slots.every((s) => SLOTS.includes(s)) &&
+    Array.isArray(r.items) &&
+    r.items.length <= MAX_ITEMS &&
+    r.items.every(
+      (i) => !!i && typeof i.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(i.date) && SLOTS.includes(i.slot),
+    ) &&
     (r.mode === "kiszallitas" || r.mode === "szemelyes_atvetel") &&
     ["naponta", "ketnaponta", "hetente_ketszer"].includes(r.frequency as string) &&
     ["komposztalhato", "visszavalthato"].includes(r.packaging as string) &&
     DISCOUNTS.some((d) => d.id === r.discount) &&
     typeof r.trainerCode === "string" &&
-    typeof r.timeSlotId === "string" &&
-    (r.excluded === undefined ||
-      (Array.isArray(r.excluded) && r.excluded.length <= 35 && r.excluded.every((k) => typeof k === "string" && /^\d{4}-\d{2}-\d{2}\|[a-z]+$/.test(k))));
+    typeof r.timeSlotId === "string";
   if (!shapeOk) return { ok: false, errors: ["Hibás rendelési adatok."], total: null, checkedAt };
 
-  const input = { ...request, slots: [...new Set(request.slots)], dates: [...new Set(request.dates)] };
-  const errors = Object.values(validateOrder(input, Date.now())).filter((e): e is string => !!e);
-  return { ok: errors.length === 0, errors, total: errors.length === 0 ? quoteOrder(input).total : null, checkedAt };
+  const now = Date.now();
+  const input = { ...request, items: request.items.map(({ date, slot }) => ({ date, slot })) };
+  const errors = Object.values(validateOrder(input, now)).filter((e): e is string => !!e);
+  return {
+    ok: errors.length === 0,
+    errors,
+    total: errors.length === 0 ? quoteOrder(input, todayIso(now)).total : null,
+    checkedAt,
+  };
 }

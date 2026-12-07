@@ -1,4 +1,5 @@
 import type { DeliveryFrequency, DiscountId, MealSlot, PackagingId } from "@/lib/types";
+import { PREPAID_WEEKLY_RULE, TRAINER_REFERRAL_RULE } from "./discounts";
 
 /*
  * SAMPLE CONFIGURATION – prices, slots and options for the frontend preview.
@@ -101,13 +102,13 @@ export const DISCOUNTS: {
   {
     id: "elore_fizetett",
     label: "Előre fizetett heti rendelés",
-    description: "Heti rendelésnél, ha a teljes összeget előre kifizeted.",
-    rate: 0.1,
+    description: `Előre fizetve, azokra a hetekre, amelyekben legalább ${PREPAID_WEEKLY_RULE.conditions?.minDaysPerWeek ?? 1} napra rendelsz.`,
+    rate: PREPAID_WEEKLY_RULE.value,
   },
   {
     id: "edzoi_ajanlas",
     label: "Személyi edzői ajánlás",
     description: "Személyi edződ ajánlására érkeztél, az ajánlói kóddal.",
-    rate: 0.1,
+    rate: TRAINER_REFERRAL_RULE.value,
   },
 ];

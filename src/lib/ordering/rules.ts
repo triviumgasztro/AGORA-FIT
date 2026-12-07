@@ -15,7 +15,7 @@ export const MIN_ORDER_VALUE = 2000;
 /** Time of day the ordering for a date closes on its deadline day (Budapest time). */
 export const DEADLINE_TIME = "23:59";
 
-/** How far ahead customers can order. */
+/** How far ahead customers can order (decision D1: up to 4 weeks). */
 export const ORDER_HORIZON_DAYS = 28;
 
 /** The customer-facing rule, used wherever the deadline is explained. */
@@ -35,11 +35,12 @@ export function firstOrderableDate(now: Date | number): string {
   return addDays(todayIso(now), ORDER_LEAD_DAYS);
 }
 
-export type DateStatus = "nyitott" | "lezarult" | "nincs_etrend";
+export type DateStatus = "nyitott" | "lezarult" | "nincs_etrend" | "kesobb";
 
 /** Whether a meal date can be ordered right now. Closes automatically after the deadline. */
 export function dateStatus(mealIso: string, now: Date | number, diet: Pick<DietPlan, "validFrom" | "validTo">): DateStatus {
   if (todayIso(now) > deadlineFor(mealIso)) return "lezarult";
+  if (daysBetween(todayIso(now), mealIso) > ORDER_HORIZON_DAYS) return "kesobb";
   if (mealIso < diet.validFrom || mealIso > diet.validTo) return "nincs_etrend";
   return "nyitott";
 }
@@ -74,7 +75,7 @@ export interface OrderableWeek {
 }
 
 /** The current and the following weeks, with each day's status. Weeks with no orderable day are left out. */
-export function upcomingWeeks(now: Date | number, diet: Pick<DietPlan, "validFrom" | "validTo">, count = 4): OrderableWeek[] {
+export function upcomingWeeks(now: Date | number, diet: Pick<DietPlan, "validFrom" | "validTo">, count = 5): OrderableWeek[] {
   const firstMonday = mondayOf(firstOrderableDate(now));
   const weeks: OrderableWeek[] = [];
   for (let w = 0; w < count; w++) {

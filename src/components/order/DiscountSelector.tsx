@@ -5,6 +5,7 @@ import { ChoiceCard } from "@/components/ui/ChoiceCard";
 import { TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { DISCOUNTS } from "@/data/ordering";
+import { PREPAID_WEEKLY_RULE } from "@/data/discounts";
 import type { DiscountId } from "@/lib/types";
 import { formatFt } from "@/lib/format";
 
@@ -24,7 +25,7 @@ export function DiscountSelector({
   trainerCode,
   onTrainerCodeChange,
   trainerCodeError,
-  mealsSubtotal,
+  amounts,
   prepaidAvailable = true,
 }: {
   value: DiscountId;
@@ -32,8 +33,9 @@ export function DiscountSelector({
   trainerCode: string;
   onTrainerCodeChange: (code: string) => void;
   trainerCodeError?: string;
-  mealsSubtotal: number;
-  /** The prepaid discount is only offered for weekly orders. */
+  /** What each discount would take off this order, HUF. */
+  amounts: Partial<Record<DiscountId, number>>;
+  /** The prepaid discount needs at least one calendar week with enough ordered days. */
   prepaidAvailable?: boolean;
 }) {
   return (
@@ -57,8 +59,12 @@ export function DiscountSelector({
               onChange={() => onChange(d.id)}
               icon={icons[d.id]}
               title={d.rate ? `${d.label} · −${Math.round(d.rate * 100)}%` : d.label}
-              description={disabled ? "Csak heti rendelésnél választható." : d.description}
-              meta={d.rate && !disabled ? `−${formatFt(mealsSubtotal * d.rate)}` : undefined}
+              description={
+                disabled
+                  ? `Azokra a hetekre jár, amelyekben legalább ${PREPAID_WEEKLY_RULE.conditions?.minDaysPerWeek ?? 1} napra rendelsz – ebben a kosárban nincs ilyen hét.`
+                  : d.description
+              }
+              meta={!disabled && amounts[d.id] ? `−${formatFt(amounts[d.id]!)}` : undefined}
             />
           );
         })}
@@ -79,7 +85,7 @@ export function DiscountSelector({
 
       {value === "elore_fizetett" && (
         <Notice tone="warning">
-          Az előre fizetés a teljes heti rendelés kifizetését jelenti a véglegesítéskor. Az online fizetés a következő
+          Az előre fizetés a teljes rendelés kifizetését jelenti a véglegesítéskor. Az online fizetés a következő
           fejlesztési fázisban kerül bekötésre.
         </Notice>
       )}
