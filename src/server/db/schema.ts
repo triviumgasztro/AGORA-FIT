@@ -21,7 +21,8 @@ import {
  * with two decimals; rates as numeric fractions (0.27 = 27%).
  */
 
-export const roleEnum = pgEnum("role", ["admin", "ugyfel", "edzo"]);
+/** "konyha": the kitchen's production screens (stage 4f). */
+export const roleEnum = pgEnum("role", ["admin", "ugyfel", "edzo", "konyha"]);
 export const mealSlotEnum = pgEnum("meal_slot", [
   "reggeli",
   "tizorai",
@@ -44,6 +45,7 @@ export const dietStatusEnum = pgEnum("diet_status", [
   "ellenorzes_alatt",
   "jovahagyva",
   "lejart",
+  "piszkozat",
 ]);
 export const orderStatusEnum = pgEnum("order_status", [
   "leadva",
@@ -82,9 +84,81 @@ export const trainerLinkSourceEnum = pgEnum("trainer_link_source", [
   "kod",
   "admin",
 ]);
+/** The 14 allergens of EU Regulation 1169/2011, Annex II. */
+export const ALLERGENS = [
+  "gluten",
+  "rakfelek",
+  "tojas",
+  "hal",
+  "foldimogyoro",
+  "szoja",
+  "tej",
+  "diofelek",
+  "zeller",
+  "mustar",
+  "szezammag",
+  "kendioxid",
+  "csillagfurt",
+  "puhatestuek",
+] as const;
+export type Allergen = (typeof ALLERGENS)[number];
+export const allergenEnum = pgEnum("allergen", ALLERGENS);
+/** Whether an ingredient's grams mean the cooked or the raw weight (D21). */
+export const amountBasisEnum = pgEnum("amount_basis", ["kesz", "nyers"]);
+export const recipeStatusEnum = pgEnum("recipe_status", [
+  "piszkozat",
+  "jovahagyva",
+  "archivalt",
+]);
+export const crossContactRiskEnum = pgEnum("cross_contact_risk", [
+  "nyomokban",
+  "nem_azonositott",
+]);
+export const crossContactSourceEnum = pgEnum("cross_contact_source", [
+  "alapanyag_dokumentacio",
+  "konyhai_folyamat",
+]);
+export const catalogKindEnum = pgEnum("catalog_kind", ["altalanos", "mi", "etlap"]);
+export const customerPathEnum = pgEnum("customer_path", ["edzoi", "onallo"]);
+export const allergySeverityEnum = pgEnum("allergy_severity", [
+  "intolerancia",
+  "allergia",
+  "sulyos",
+]);
+export const consentKindEnum = pgEnum("consent_kind", [
+  "aszf",
+  "adatkezeles",
+  "egeszsegugyi",
+  "edzoi_megosztas",
+  "mi_tervezes",
+]);
+export const discountScopeEnum = pgEnum("discount_scope", ["etel", "elofizetes"]);
+export const dietSourceEnum = pgEnum("diet_source", ["edzo", "ai", "admin", "feltoltes"]);
+export const dietMealKindEnum = pgEnum("diet_meal_kind", ["recept", "osszeallitott"]);
+export const orderItemSourceEnum = pgEnum("order_item_source", ["terv", "etlap"]);
+export const orderItemStatusEnum = pgEnum("order_item_status", [
+  "aktiv",
+  "lemondva",
+  "allergia_utkozes",
+]);
 
 const created = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ---------------------------------------------------------- restaurants */
+
+/** One row today (id 1: AGORA). Catalogs, recipes and orders carry the restaurant for a later multi-site setup. */
+export const restaurants = pgTable("restaurants", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  active: boolean("active").notNull().default(true),
+  createdAt: created(),
+});
+const restaurantId = () =>
+  integer("restaurant_id")
+    .notNull()
+    .default(1)
+    .references(() => restaurants.id, { onDelete: "restrict" });
 
 /* ---------------------------------------------------------------- users */
 
@@ -176,6 +250,8 @@ export const customers = pgTable("customers", {
     onDelete: "set null",
   }),
   trainerLinkedAt: timestamp("trainer_linked_at", { withTimezone: true }),
+  /** Trainer's guest or self-guided (AI) guest; null = not chosen yet (onboarding). */
+  path: customerPathEnum("path"),
   createdAt: created(),
 });
 
@@ -258,6 +334,13 @@ export const ingredients = pgTable(
       .default(1),
     active: boolean("active").notNull().default(true),
     priceUpdatedAt: timestamp("price_updated_at", { withTimezone: true }),
+    category: text("category").notNull().default(""),
+    /** Allergens it contains as an ingredient. Null = not filled in yet; [] = filled in, contains none. */
+    allergens: allergenEnum("allergens").array(),
+    amountBasis: amountBasisEnum("amount_basis").notNull().default("kesz"),
+    /** Can be served on its own in a composed meal (a portion of rice, a chicken breast). */
+    standalone: boolean("standalone").notNull().default(false),
+    dietTags: text("diet_tags").array().notNull().default(sql`'{}'::text[]`),
     createdAt: created(),
   },
   (t) => [
@@ -285,11 +368,21 @@ export const ingredientPriceHistory = pgTable("ingredient_price_history", {
 
 export const recipes = pgTable("recipes", {
   id: serial("id").primaryKey(),
+  restaurantId: restaurantId(),
   name: text("name").notNull(),
   slot: mealSlotEnum("slot").notNull(),
+  description: text("description").notNull().default(""),
   preparation: text("preparation").notNull().default(""),
   active: boolean("active").notNull().default(true),
+  /** Only approved recipes reach trainers, the AI and the menu. Approval needs every ingredient's allergen data. */
+  status: recipeStatusEnum("status").notNull().default("piszkozat"),
+  approvedBy: integer("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  shelfLifeDays: integer("shelf_life_days"),
+  storageNote: text("storage_note").notNull().default(""),
+  dietTags: text("diet_tags").array().notNull().default(sql`'{}'::text[]`),
   createdAt: created(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const recipeItems = pgTable(
@@ -308,8 +401,151 @@ export const recipeItems = pgTable(
       mode: "number",
     }).notNull(),
     position: integer("position").notNull().default(0),
+    /** The range a trainer or the AI may set (per base portion). Null = the base amount only. */
+    minAmount: numeric("min_amount", { precision: 8, scale: 2, mode: "number" }),
+    maxAmount: numeric("max_amount", { precision: 8, scale: 2, mode: "number" }),
   },
-  (t) => [check("recipe_items_amount_pos", sql`${t.amount} > 0`)],
+  (t) => [
+    check("recipe_items_amount_pos", sql`${t.amount} > 0`),
+    check(
+      "recipe_items_range",
+      sql`(${t.minAmount} is null or (${t.minAmount} > 0 and ${t.minAmount} <= ${t.amount}))
+        and (${t.maxAmount} is null or ${t.maxAmount} >= ${t.amount})`,
+    ),
+  ],
+);
+
+/* ------------------------------------------------------- allergen safety (3.6) */
+
+/** Cross-contact risk per recipe and allergen. No row = not assessed (never "free from"). */
+export const recipeCrossContact = pgTable(
+  "recipe_cross_contact",
+  {
+    id: serial("id").primaryKey(),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    allergen: allergenEnum("allergen").notNull(),
+    risk: crossContactRiskEnum("risk").notNull(),
+    source: crossContactSourceEnum("source").notNull(),
+    reason: text("reason").notNull(),
+    recordedBy: integer("recorded_by").references(() => users.id, { onDelete: "set null" }),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("recipe_cross_contact_uq").on(t.recipeId, t.allergen)],
+);
+
+/**
+ * Documented risk assessment for serving a recipe to guests with a severe allergy to one
+ * allergen. Default: not orderable. Four eyes (preparer ≠ approver), limited validity,
+ * revoked automatically when the recipe, its ingredients or the allergen data change.
+ */
+export const severeAllergyAssessments = pgTable(
+  "severe_allergy_assessments",
+  {
+    id: serial("id").primaryKey(),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    allergen: allergenEnum("allergen").notNull(),
+    hazards: text("hazards").notNull(),
+    measures: text("measures").notNull(),
+    residualRisk: text("residual_risk").notNull(),
+    orderable: boolean("orderable").notNull().default(false),
+    documents: jsonb("documents").$type<{ name: string; ref: string }[]>().notNull().default([]),
+    preparedBy: integer("prepared_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    preparedAt: timestamp("prepared_at", { withTimezone: true }).notNull().defaultNow(),
+    approvedBy: integer("approved_by").references(() => users.id, { onDelete: "restrict" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    validUntil: date("valid_until"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    revokeReason: text("revoke_reason"),
+  },
+  (t) => [
+    index("severe_allergy_assessments_recipe_idx").on(t.recipeId, t.allergen),
+    check("saa_four_eyes", sql`${t.approvedBy} is null or ${t.approvedBy} <> ${t.preparedBy}`),
+    check(
+      "saa_approval_complete",
+      sql`(${t.approvedBy} is null) = (${t.approvedAt} is null) and (${t.approvedBy} is null or ${t.validUntil} is not null)`,
+    ),
+    check("saa_orderable_needs_approval", sql`not ${t.orderable} or ${t.approvedBy} is not null`),
+  ],
+);
+
+/* --------------------------------------------------------------- catalogs */
+
+/**
+ * What trainers and the AI may compose diets from, and what the menu offers. Exactly one
+ * active "mi" and one active "etlap" catalog per restaurant.
+ */
+export const catalogs = pgTable(
+  "catalogs",
+  {
+    id: serial("id").primaryKey(),
+    restaurantId: restaurantId(),
+    kind: catalogKindEnum("kind").notNull().default("altalanos"),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    active: boolean("active").notNull().default(true),
+    createdAt: created(),
+  },
+  (t) => [
+    uniqueIndex("catalogs_special_uq")
+      .on(t.restaurantId, t.kind)
+      .where(sql`${t.kind} <> 'altalanos' and ${t.active}`),
+  ],
+);
+
+export const catalogRecipes = pgTable(
+  "catalog_recipes",
+  {
+    catalogId: integer("catalog_id")
+      .notNull()
+      .references(() => catalogs.id, { onDelete: "cascade" }),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "cascade" }),
+    /** Menu only: the base portion's price (HUF); null = priced by the pricing settings. */
+    price: integer("price"),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [uniqueIndex("catalog_recipes_uq").on(t.catalogId, t.recipeId)],
+);
+
+/** Standalone components a trainer or the AI may use in composed meals. */
+export const catalogIngredients = pgTable(
+  "catalog_ingredients",
+  {
+    catalogId: integer("catalog_id")
+      .notNull()
+      .references(() => catalogs.id, { onDelete: "cascade" }),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    minAmount: numeric("min_amount", { precision: 8, scale: 2, mode: "number" }).notNull(),
+    maxAmount: numeric("max_amount", { precision: 8, scale: 2, mode: "number" }).notNull(),
+  },
+  (t) => [
+    uniqueIndex("catalog_ingredients_uq").on(t.catalogId, t.ingredientId),
+    check("catalog_ingredients_range", sql`${t.minAmount} > 0 and ${t.minAmount} <= ${t.maxAmount}`),
+  ],
+);
+
+export const trainerCatalogs = pgTable(
+  "trainer_catalogs",
+  {
+    trainerId: integer("trainer_id")
+      .notNull()
+      .references(() => trainers.id, { onDelete: "cascade" }),
+    catalogId: integer("catalog_id")
+      .notNull()
+      .references(() => catalogs.id, { onDelete: "cascade" }),
+    assignedBy: integer("assigned_by").references(() => users.id, { onDelete: "set null" }),
+    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("trainer_catalogs_uq").on(t.trainerId, t.catalogId)],
 );
 
 /* ------------------------------------------------------------------ diets */
@@ -336,6 +572,14 @@ export const diets = pgTable(
       onDelete: "set null",
     }),
     approvedAt: timestamp("approved_at", { withTimezone: true }),
+    /** Who composed it. Only "feltoltes" (the stage 1–3 uploaded diets) may use free ingredients. */
+    source: dietSourceEnum("source").notNull().default("feltoltes"),
+    version: integer("version").notNull().default(1),
+    supersedesId: integer("supersedes_id"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    updatedBy: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: created(),
   },
   (t) => [
@@ -355,10 +599,16 @@ export const dietMeals = pgTable(
     slot: mealSlotEnum("slot").notNull(),
     name: text("name").notNull(),
     recipeId: integer("recipe_id").references(() => recipes.id, {
-      onDelete: "set null",
+      onDelete: "restrict",
     }),
+    /** A catalog recipe, or a meal composed of standalone components. */
+    kind: dietMealKindEnum("kind").notNull().default("recept"),
+    portionFactor: numeric("portion_factor", { precision: 4, scale: 2, mode: "number" }).notNull().default(1),
   },
-  (t) => [uniqueIndex("diet_meals_day_slot_uq").on(t.dietId, t.day, t.slot)],
+  (t) => [
+    uniqueIndex("diet_meals_day_slot_uq").on(t.dietId, t.day, t.slot),
+    check("diet_meals_portion", sql`${t.portionFactor} > 0 and ${t.portionFactor} <= 3`),
+  ],
 );
 
 export const dietMealItems = pgTable(
@@ -380,8 +630,28 @@ export const dietMealItems = pgTable(
     pieces: integer("pieces"),
     preparation: text("preparation"),
     position: integer("position").notNull().default(0),
+    /** For a recipe meal: the recipe line this amount belongs to (its range applies). */
+    recipeItemId: integer("recipe_item_id").references(() => recipeItems.id, { onDelete: "restrict" }),
   },
   (t) => [check("diet_meal_items_amount_pos", sql`${t.amount} > 0`)],
+);
+
+/** Every change of a trainer-, AI- or admin-made diet (written by a database trigger). */
+export const dietChanges = pgTable(
+  "diet_changes",
+  {
+    id: serial("id").primaryKey(),
+    dietId: integer("diet_id").notNull(),
+    tableName: text("table_name").notNull(),
+    rowId: integer("row_id").notNull(),
+    operation: text("operation").notNull(),
+    oldData: jsonb("old_data"),
+    newData: jsonb("new_data"),
+    changedBy: integer("changed_by"),
+    changedRole: text("changed_role").notNull(),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("diet_changes_diet_idx").on(t.dietId)],
 );
 
 /* ---------------------------------------------------------------- pricing */
@@ -489,6 +759,9 @@ export const discountRules = pgTable(
     priority: integer("priority").notNull().default(50),
     maxUses: integer("max_uses"),
     maxUsesPerCustomer: integer("max_uses_per_customer"),
+    /** A trainer's own coupon: only that trainer's guests may use it (checked in the database too). */
+    trainerId: integer("trainer_id").references(() => trainers.id, { onDelete: "restrict" }),
+    scope: discountScopeEnum("scope").notNull().default("etel"),
     createdBy: integer("created_by").references(() => users.id, {
       onDelete: "set null",
     }),
@@ -534,6 +807,8 @@ export const discountSettings = pgTable(
 /* ----------------------------------------------------------------- orders */
 
 export interface OrderItemSnapshot {
+  /** Lets the database check the item against the guest's allergies (stage 4). */
+  ingredientId?: number;
   ingredient: string;
   amount: number;
   unit: "g" | "ml";
@@ -583,6 +858,14 @@ export const orders = pgTable(
       onDelete: "set null",
     }),
     adminNote: text("admin_note").notNull().default(""),
+    restaurantId: restaurantId(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    confirmedBy: integer("confirmed_by").references(() => users.id, { onDelete: "set null" }),
+    couponRuleId: integer("coupon_rule_id").references(() => discountRules.id, { onDelete: "restrict" }),
+    /** The risk notice the guest accepted for this order (D14 a). */
+    riskAcknowledgementId: integer("risk_acknowledgement_id").references(() => riskAcknowledgements.id, {
+      onDelete: "restrict",
+    }),
   },
   (t) => [
     uniqueIndex("orders_number_uq").on(t.number),
@@ -609,6 +892,10 @@ export const orderItems = pgTable(
     ingredientCost: integer("ingredient_cost"),
     unitPrice: integer("unit_price").notNull(),
     quantity: integer("quantity").notNull().default(1),
+    /** From the guest's own plan or from the menu (D25) – shown apart everywhere, priced alike. */
+    source: orderItemSourceEnum("source").notNull().default("terv"),
+    recipeId: integer("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
+    status: orderItemStatusEnum("status").notNull().default("aktiv"),
   },
   (t) => [
     uniqueIndex("order_items_uq").on(t.orderId, t.date, t.slot),
@@ -659,4 +946,108 @@ export const discountRedemptions = pgTable(
     uniqueIndex("discount_redemptions_order_rule_uq").on(t.orderId, t.ruleId),
     index("discount_redemptions_rule_customer_idx").on(t.ruleId, t.customerId),
   ],
+);
+
+/* ------------------------------------------------- guests: allergies, consents */
+
+export const customerAllergies = pgTable(
+  "customer_allergies",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    allergen: allergenEnum("allergen").notNull(),
+    severity: allergySeverityEnum("severity").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("customer_allergies_uq").on(t.customerId, t.allergen)],
+);
+
+/** Ingredients the guest avoids (from AGORA's ingredient list). Treated like an allergen clash. */
+export const customerDislikes = pgTable(
+  "customer_dislikes",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+  },
+  (t) => [uniqueIndex("customer_dislikes_uq").on(t.customerId, t.ingredientId)],
+);
+
+/** Consents by kind and document version; withdrawal keeps the row. */
+export const consents = pgTable(
+  "consents",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: consentKindEnum("kind").notNull(),
+    version: text("version").notNull(),
+    givenAt: timestamp("given_at", { withTimezone: true }).notNull().defaultNow(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("consents_user_idx").on(t.userId, t.kind),
+    uniqueIndex("consents_active_uq").on(t.userId, t.kind).where(sql`${t.withdrawnAt} is null`),
+  ],
+);
+
+/** Versions of the cross-contact risk notice. Its text comes from AGORA and their lawyer (D14 f). */
+export const riskNotices = pgTable(
+  "risk_notices",
+  {
+    id: serial("id").primaryKey(),
+    version: text("version").notNull(),
+    text: text("text").notNull(),
+    /** The extra confirmation for guests with a severe allergy. */
+    severeText: text("severe_text").notNull(),
+    active: boolean("active").notNull().default(false),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: created(),
+  },
+  (t) => [
+    uniqueIndex("risk_notices_version_uq").on(t.version),
+    uniqueIndex("risk_notices_active_uq").on(t.active).where(sql`${t.active}`),
+  ],
+);
+
+export const riskAcknowledgements = pgTable(
+  "risk_acknowledgements",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    noticeId: integer("notice_id")
+      .notNull()
+      .references(() => riskNotices.id, { onDelete: "restrict" }),
+    /** The guest also confirmed the severe-allergy notice. */
+    severe: boolean("severe").notNull().default(false),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("risk_acknowledgements_customer_idx").on(t.customerId)],
+);
+
+/* -------------------------------------------------------------- audit log */
+
+/** Who looked at health data and what admins changed. Written by the server and by triggers only. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id"),
+    role: text("role").notNull(),
+    action: text("action").notNull(),
+    entity: text("entity").notNull(),
+    entityId: integer("entity_id"),
+    details: jsonb("details").notNull().default({}),
+    createdAt: created(),
+  },
+  (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId)],
 );

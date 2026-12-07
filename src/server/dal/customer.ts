@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import type { Database } from "@/server/db/connect";
 import { withContext, type Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
@@ -180,7 +180,7 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
     validFrom: d.validFrom,
     validTo: d.validTo,
     dailyTarget: { kcal: d.kcal, protein: d.protein, carbs: d.carbs, fat: d.fat },
-    status: d.status === "lejart" ? "jovahagyva" : d.status,
+    status: d.status === "lejart" || d.status === "piszkozat" ? "jovahagyva" : d.status,
     days: [...days].map(([day, meals]) => ({ day, meals: [...meals.values()] })),
   };
 }
@@ -226,14 +226,15 @@ export function listMyDiets(db: Database, user: AuthUser): Promise<DietSummaryDT
       })
       .from(t.diets)
       .leftJoin(t.trainers, eq(t.trainers.id, t.diets.trainerId))
-      .where(eq(t.diets.customerId, customerId))
+      // A draft is the trainer's work in progress: the guest sees it once it is published.
+      .where(and(eq(t.diets.customerId, customerId), ne(t.diets.status, "piszkozat")))
       .orderBy(desc(t.diets.createdAt));
     return rows.map((r) => ({
       id: String(r.id),
       title: r.title,
       trainer: r.trainer ?? "",
       uploadedAt: r.createdAt.toISOString().slice(0, 10),
-      status: r.status,
+      status: r.status as DietSummaryDTO["status"],
       validFrom: r.validFrom,
       validTo: r.validTo,
     }));

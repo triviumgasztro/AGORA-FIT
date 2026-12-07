@@ -233,10 +233,11 @@ describe("4. a customer reaches only their own data", () => {
 
   it("cannot change the prescription, the trainer link, roles or orders", async () => {
     const A = ctxOf(u.A);
-    await expect(raw(A, sql`update diet_meal_items set amount = 999`)).rejects.toThrow(/permission denied/);
+    // Since stage 4 trainers may edit their own diets, so the columns are granted – the rows stay out of reach.
+    expect(await raw(A, sql`update diet_meal_items set amount = 999 returning id`)).toEqual([]);
     await expect(
       raw(A, sql`insert into diets (customer_id, title, valid_from, valid_to) values (${u.A.customerId}, 'x', '2027-01-01', '2027-01-02')`),
-    ).rejects.toThrow(/permission denied/);
+    ).rejects.toThrow(/row-level security/);
     await expect(raw(A, sql`update customers set trainer_id = null`)).rejects.toThrow(/permission denied/);
     await expect(raw(A, sql`update users set role = 'admin'`)).rejects.toThrow(/permission denied/);
     await expect(raw(A, sql`update orders set total = 1`)).rejects.toThrow(/permission denied/);
@@ -289,8 +290,9 @@ describe("5. a trainer sees only the assigned customers", () => {
     expect(await raw(T2, sql`select id from customers`)).toEqual([]);
   });
 
-  it("reads diets but cannot change them", async () => {
-    await expect(raw(ctxOf(u.T1), sql`update diets set title = 'x'`)).rejects.toThrow(/permission denied/);
+  it("cannot change a diet it did not compose (uploaded or another trainer's)", async () => {
+    expect(await raw(ctxOf(u.T1), sql`update diets set title = 'x' returning id`)).toEqual([]);
+    expect(await raw(ctxOf(u.T1), sql`delete from diets returning id`).catch((e: Error) => e.message)).toMatch(/permission denied/);
   });
 
   it("is refused the customer and admin functions", async () => {

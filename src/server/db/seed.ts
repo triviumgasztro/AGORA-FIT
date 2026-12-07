@@ -13,6 +13,7 @@ import {
 } from "@/data/customer";
 import { MIN_ORDER_VALUE } from "@/lib/ordering/rules";
 import { hashPassword } from "@/server/auth/password";
+import { CONSENT_VERSION } from "@/server/auth/core";
 import type { Database } from "./connect";
 import { asSystem, type Tx } from "./context";
 import * as t from "./schema";
@@ -157,8 +158,17 @@ async function insertDemo(db: Tx, password: string) {
       trainerId: trainer.id,
       trainerCodeId: code.id,
       trainerLinkedAt: now,
+      path: "edzoi",
     })
     .returning();
+  await db.insert(t.consents).values(
+    (["aszf", "adatkezeles", "egeszsegugyi"] as const).map((kind) => ({
+      userId: customerUser.id,
+      kind,
+      version: CONSENT_VERSION,
+      givenAt: now,
+    })),
+  );
   await db.insert(t.customerTrainerHistory).values({
     customerId: customer.id,
     toTrainerId: trainer.id,

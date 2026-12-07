@@ -70,6 +70,11 @@ Két mód van:
 
 Terv: [docs/adatbazis-admin-terv.md](docs/adatbazis-admin-terv.md).
 
+A 4a szakasztól az adatbázis maga is kikényszeríti a kínálat-, allergén-, hozzájárulás-, kupon- és étrendszabályokat
+(`drizzle/0003_kinalat_jogosultsagok.sql`). Az ellenőrző függvények a migrációt futtató szerepkör jogával futnak,
+ezért annak superusernek vagy `BYPASSRLS` jogúnak kell lennie (a Neon és a Supabase alapértelmezett tulajdonosa
+ilyen; ha nem, a migráció hibával megáll).
+
 Helyi kipróbálás külső szolgáltatás nélkül:
 
 ```bash

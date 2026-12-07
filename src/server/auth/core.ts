@@ -16,7 +16,7 @@ export const SESSION_DAYS = 30;
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 
-export type Role = "admin" | "ugyfel" | "edzo";
+export type Role = "admin" | "ugyfel" | "edzo" | "konyha";
 
 /** The signed-in user as the rest of the server sees it (no password hash, no token). */
 export interface AuthUser {
@@ -31,6 +31,8 @@ export interface AuthUser {
 
 /** The database context for this user's requests. */
 export function contextOf(user: AuthUser): DbContext {
+  // The kitchen gets its own, narrow database access with its screens (stage 4f); until then none.
+  if (user.role === "konyha") throw new Error("A konyhai fiók adatbázis-hozzáférése a 4f szakaszban készül.");
   if (user.role === "admin") return { role: "admin", userId: user.userId };
   if (user.role === "edzo") {
     if (user.trainerId === null) throw new Error("Az edzői fiókhoz nem tartozik edzői adatlap.");
@@ -75,6 +77,9 @@ export function validateRegistration(input: RegistrationInput): FieldErrors {
 }
 
 /** Creates a customer account. A valid trainer code links the customer to that trainer for good (D6). */
+/** Version of the terms / privacy notice the registration form refers to. Raise it when they change. */
+export const CONSENT_VERSION = "2026-12";
+
 export async function registerCustomer(
   db: Database,
   input: RegistrationInput,
@@ -125,8 +130,18 @@ export async function registerCustomer(
         trainerId: trainerCode?.trainerId ?? null,
         trainerCodeId: trainerCode?.id ?? null,
         trainerLinkedAt: trainerCode ? now : null,
+        path: trainerCode ? "edzoi" : null,
       })
       .returning();
+    // The consents given on the form, by kind and document version (stage 4: consents table).
+    await tx.insert(t.consents).values(
+      (["aszf", "adatkezeles", "egeszsegugyi"] as const).map((kind) => ({
+        userId: user.id,
+        kind,
+        version: CONSENT_VERSION,
+        givenAt: now,
+      })),
+    );
     if (trainerCode) {
       await tx.insert(t.customerTrainerHistory).values({
         customerId: customer.id,

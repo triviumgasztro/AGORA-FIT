@@ -17,6 +17,7 @@ export const HOME_OF: Record<Role, string> = {
   ugyfel: "/vezerlopult",
   edzo: "/kezelofelulet",
   admin: "/kezelofelulet",
+  konyha: "/kezelofelulet",
 };
 
 /** The signed-in user of this request, or null. Looked up once per request. */
