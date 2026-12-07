@@ -1,4 +1,5 @@
 import type { DayKey, DayPlan, DietPlan, Meal, MealSlot, PrescribedItem } from "@/lib/types";
+import { MEAL_PHOTOS } from "./meal-photos";
 
 /* ------------------------------------------------------------------ */
 /* Labels                                                              */
@@ -46,7 +47,9 @@ function meal(day: DayKey, slot: MealSlot, name: string, lines: Line[]): Meal {
     amount,
     ...(pieces ? { pieces } : {}),
   }));
-  return { id: `${day}-${slot}`, slot, name, items };
+  const id = `${day}-${slot}`;
+  const image = MEAL_PHOTOS[id];
+  return { id, slot, name, items, ...(image ? { image } : {}) };
 }
 
 function day(id: DayKey, meals: [MealSlot, string, Line[]][]): DayPlan {

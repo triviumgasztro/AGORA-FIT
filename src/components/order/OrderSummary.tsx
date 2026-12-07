@@ -58,7 +58,7 @@ export function OrderSummary({
       </dl>
 
       {quote.minimumShortfall > 0 && (
-        <div className="mt-3 rounded-xl bg-brass-light px-3.5 py-3 text-[13px] text-[#5f4718]" role="status">
+        <div className="mt-3 rounded-md bg-brass-light px-3.5 py-3 text-[13px] text-[#5f4718]" role="status">
           <p>
             Minimális rendelési érték: <strong className="font-semibold">{formatFt(MIN_ORDER_VALUE)}</strong>. Még{" "}
             <strong className="font-semibold tabular">{formatFt(quote.minimumShortfall)}</strong> hiányzik.

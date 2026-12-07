@@ -115,7 +115,7 @@ export function DeliveryPreferencesForm({
         </Section>
       ) : (
         <Section title="Átvételi hely">
-          <div className="rounded-2xl border border-sand-200 bg-white p-5">
+          <div className="rounded-lg border border-sand-200 bg-white p-5">
             <p className="font-semibold text-ink">{RESTAURANT.name}</p>
             <p className="mt-1 text-sm text-muted">{RESTAURANT.address}</p>
             <p className="mt-1 text-sm text-muted">Nyitvatartás: {RESTAURANT.pickupHours}</p>

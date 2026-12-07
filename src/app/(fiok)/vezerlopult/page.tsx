@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, FileCheck2, MapPin, Package, Truck } from "lucide-react";
+import { ArrowRight, CalendarClock, MapPin, Package } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -41,7 +41,7 @@ export default function DashboardPage() {
               Heti étrend
             </ButtonLink>
             <ButtonLink href="/rendeles">
-              Következő hét rendelése <ArrowRight className="size-4" aria-hidden />
+              Új rendelés <ArrowRight className="size-4" aria-hidden />
             </ButtonLink>
           </>
         }
@@ -52,7 +52,6 @@ export default function DashboardPage() {
         <Card className="flex flex-col bg-forest-800 p-6 text-cream md:col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between">
             <p className="eyebrow text-cream/60">Következő szállítás</p>
-            <Truck className="size-5 text-cream/70" strokeWidth={1.5} aria-hidden />
           </div>
           <p className="mt-5 font-serif text-[2.6rem] font-semibold leading-none">
             Ma, {currentOrder.nextDelivery.window}
@@ -105,7 +104,7 @@ export default function DashboardPage() {
               </dd>
             </div>
           </dl>
-          <div className="mt-auto flex items-start gap-2.5 rounded-xl bg-brass-light px-3.5 py-3 text-[13px] text-[#6b5120]">
+          <div className="mt-auto flex items-start gap-2.5 rounded-md bg-brass-light px-3.5 py-3 text-[13px] text-[#6b5120]">
             <CalendarClock className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} aria-hidden />
             <span>
               Rendelési határidő: <strong className="font-semibold">{ORDER_DEADLINE_SHORT}</strong>
@@ -158,9 +157,6 @@ export default function DashboardPage() {
       {/* Active diet */}
       <Card className="flex flex-col gap-6 p-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-4">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-forest-50 text-forest-800">
-            <FileCheck2 className="size-5.5" strokeWidth={1.5} aria-hidden />
-          </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-lg font-semibold text-ink">{currentDiet.title}</h2>

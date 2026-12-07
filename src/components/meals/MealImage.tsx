@@ -1,20 +1,12 @@
 import Image from "next/image";
-import { Apple, Coffee, Grape, Soup, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { MEAL_SLOTS } from "@/data/meal-plan";
 import type { MealSlot } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
-const slotIcons: Record<MealSlot, LucideIcon> = {
-  reggeli: Coffee,
-  tizorai: Apple,
-  ebed: UtensilsCrossed,
-  uzsonna: Grape,
-  vacsora: Soup,
-};
-
 /**
- * Dish photo. Shows the restaurant's real photo when `src` is set
- * (e.g. /images/meals/<meal>.jpg); otherwise a quiet, branded placeholder –
- * we deliberately do not use stock or generated food imagery.
+ * Dish photo. Shows the dish's photo when `src` is set (see
+ * src/data/meal-photos.ts); otherwise a quiet, neutral surface – no icons and
+ * no generated imagery pretending to be the real dish.
  */
 export function MealImage({
   src,
@@ -29,21 +21,15 @@ export function MealImage({
   className?: string;
   sizes?: string;
 }) {
-  const Icon = slotIcons[slot];
   return (
-    <div className={cn("relative overflow-hidden bg-sand-100", className)}>
+    <div className={cn("relative overflow-hidden bg-[#e9e4da]", className)}>
       {src ? (
         <Image src={src} alt={alt} fill sizes={sizes} className="object-cover" />
       ) : (
-        <div
-          aria-hidden
-          className="absolute inset-0 flex items-center justify-center"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle at 50% 50%, rgba(26,73,63,0.07) 0 34%, transparent 34.5%), repeating-linear-gradient(135deg, rgba(26,73,63,0.045) 0 1px, transparent 1px 9px)",
-          }}
-        >
-          <Icon className="size-7 text-forest-800/45" strokeWidth={1.25} />
+        <div aria-hidden className="absolute inset-0 flex items-end p-3">
+          <span className="text-[12px] font-medium text-ink-soft/55">
+            {MEAL_SLOTS.find((s) => s.id === slot)?.label} · fotó hamarosan
+          </span>
         </div>
       )}
     </div>

@@ -34,7 +34,7 @@ export function ChoiceCard({
   return (
     <label
       className={cn(
-        "group relative flex cursor-pointer gap-3.5 rounded-2xl border bg-white p-4 transition-all",
+        "group relative flex cursor-pointer gap-3.5 rounded-lg border bg-white p-4 transition-all",
         checked
           ? "border-forest-800 shadow-[0_0_0_1px_var(--color-forest-800)]"
           : "border-sand-200 hover:border-sand-300",
@@ -54,7 +54,7 @@ export function ChoiceCard({
       {icon && (
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors",
+            "flex size-10 shrink-0 items-center justify-center rounded-md transition-colors",
             checked ? "bg-forest-800 text-cream" : "bg-sand-100 text-forest-800",
           )}
         >
@@ -77,7 +77,7 @@ export function ChoiceCard({
       >
         <Check className="size-3" strokeWidth={3} />
       </span>
-      <span className="pointer-events-none absolute inset-0 rounded-2xl peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-700" />
+      <span className="pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-700" />
     </label>
   );
 }

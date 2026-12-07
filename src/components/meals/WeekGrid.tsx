@@ -39,7 +39,7 @@ export function WeekGrid({ days, today }: { days: DayPlan[]; today?: DayKey }) {
           {MEAL_SLOTS.map((slot) => (
             <div key={slot.id} className="contents">
               <div className="flex flex-col justify-center border-b border-sand-200 px-4 py-3">
-                <span className="text-[12px] font-bold uppercase tracking-[0.1em] text-forest-800">{slot.label}</span>
+                <span className="text-[13px] font-semibold text-forest-800">{slot.label}</span>
                 <span className="text-[11.5px] text-muted">{slot.time}</span>
               </div>
               {ordered.map((d) => {
@@ -65,7 +65,7 @@ export function WeekGrid({ days, today }: { days: DayPlan[]; today?: DayKey }) {
             </div>
           ))}
 
-          <div className="flex items-center px-4 py-3.5 text-[12px] font-bold uppercase tracking-[0.1em] text-ink">
+          <div className="flex items-center px-4 py-3.5 text-[13px] font-semibold text-ink">
             <span>
               Napi összesen
               <span className="mt-0.5 block text-[11px] font-medium normal-case tracking-normal text-muted">makrók grammban</span>
@@ -110,7 +110,7 @@ export function WeekGrid({ days, today }: { days: DayPlan[]; today?: DayKey }) {
                     const meal = d.meals.find((m) => m.slot === slot.id);
                     return (
                       <li key={slot.id} className="flex gap-3 py-2 text-[13.5px]">
-                        <span className="w-20 shrink-0 text-[11.5px] font-bold uppercase tracking-[0.08em] leading-5 text-forest-800">
+                        <span className="w-20 shrink-0 text-[13px] font-semibold leading-5 text-forest-800">
                           {slot.label}
                         </span>
                         <span className="text-ink-soft">{meal?.name ?? "—"}</span>

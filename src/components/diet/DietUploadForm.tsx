@@ -98,7 +98,7 @@ export function DietUploadForm() {
             errors.files && "border-danger/60",
           )}
         >
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-forest-800 text-cream">
+          <span className="flex size-14 items-center justify-center rounded-lg bg-forest-800 text-cream">
             <UploadCloud className="size-6" strokeWidth={1.5} aria-hidden />
           </span>
           <p className="mt-5 text-[17px] font-semibold text-ink">Húzd ide az étrended fájljait</p>
@@ -131,7 +131,7 @@ export function DietUploadForm() {
                 <li
                   key={id}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl border bg-white px-4 py-3",
+                    "flex items-center gap-3 rounded-md border bg-white px-4 py-3",
                     error ? "border-danger/40" : "border-sand-200",
                   )}
                 >

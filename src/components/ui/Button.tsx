@@ -6,7 +6,7 @@ type Variant = "primary" | "secondary" | "ghost" | "light";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap";
+  "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap";
 
 const variants: Record<Variant, string> = {
   primary: "bg-forest-800 text-cream hover:bg-forest-900",

@@ -65,7 +65,7 @@ export function DiscountSelector({
       </div>
 
       {value === "edzoi_ajanlas" && (
-        <div className="rounded-2xl border border-sand-200 bg-paper p-5">
+        <div className="rounded-lg border border-sand-200 bg-paper p-5">
           <TextField
             label="Személyi edzői ajánlói kód"
             value={trainerCode}

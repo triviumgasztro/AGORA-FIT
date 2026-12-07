@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-xl border border-sand-300 bg-white px-4 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15 aria-[invalid=true]:border-danger";
+  "w-full rounded-md border border-sand-300 bg-white px-4 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15 aria-[invalid=true]:border-danger";
 
 interface FieldShellProps {
   label: string;

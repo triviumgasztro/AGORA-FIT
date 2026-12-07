@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ClipboardList, ChefHat, Truck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/layout/Logo";
 import { ButtonLink } from "@/components/ui/Button";
 import { MEAL_SLOTS, getDayPlan } from "@/data/meal-plan";
@@ -10,17 +10,14 @@ import { RESTAURANT } from "@/data/ordering";
 
 const steps = [
   {
-    icon: ClipboardList,
     title: "Feltöltöd az étrended",
     text: "A személyi edződ által összeállított étrendet PDF-ben vagy fotón töltöd fel a fiókodba.",
   },
   {
-    icon: ChefHat,
     title: "Pontosan ezt főzzük",
     text: "Minden alapanyagot és mennyiséget úgy készítünk el, ahogyan az edződ előírta – csere és módosítás nélkül.",
   },
   {
-    icon: Truck,
     title: "Kiszállítjuk vagy átveszed",
     text: "Napi vagy heti rendelés, választható idősávval és gyakorisággal, kiszállítással vagy személyes átvétellel.",
   },
@@ -44,7 +41,7 @@ export default function HomePage() {
       <main>
         <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 pb-20 pt-10 sm:px-8 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
           <div>
-            <p className="eyebrow text-forest-700">Fitnesz étkezések heti rendeléssel</p>
+            <p className="eyebrow text-forest-700">AGORA FIT – edzői étrendre főzve</p>
             <h1 className="mt-5 font-serif text-[3.1rem] font-semibold leading-[0.98] tracking-tight text-ink sm:text-[4.25rem]">
               Az edződ étrendje.
               <br />
@@ -62,19 +59,10 @@ export default function HomePage() {
                 Már van fiókom
               </ButtonLink>
             </div>
-            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-sand-300 pt-6">
-              {[
-                ["5", "étkezés naponta"],
-                ["10%", "kedvezmény előre fizetett heti rendelésre"],
-                ["0", "csere az előírt ételekben"],
-              ].map(([value, label]) => (
-                <div key={label}>
-                  <dt className="sr-only">{label}</dt>
-                  <dd className="font-serif text-4xl font-semibold text-forest-800">{value}</dd>
-                  <p className="mt-1 text-[12.5px] leading-snug text-muted">{label}</p>
-                </div>
-              ))}
-            </dl>
+            <p className="mt-12 max-w-lg border-t border-sand-300 pt-5 text-[14px] leading-relaxed text-muted">
+              Reggeli, tízórai, ebéd, uzsonna és vacsora – napi vagy heti rendeléssel, kiszállítva vagy az étteremben
+              átvéve. Az előírt ételeken és mennyiségeken soha nem változtatunk.
+            </p>
           </div>
 
           <SampleDayCard />
@@ -84,16 +72,13 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
             <p className="eyebrow text-cream/60">Így működik</p>
             <h2 className="mt-3 max-w-xl font-serif text-4xl font-semibold leading-tight">
-              Három lépés, és a heted étkezései el vannak intézve.
+              Három lépés, és az étkezéseid el vannak intézve.
             </h2>
             <ol className="mt-12 grid gap-10 md:grid-cols-3">
-              {steps.map(({ icon: Icon, title, text }, i) => (
+              {steps.map(({ title, text }, i) => (
                 <li key={title} className="border-t border-cream/15 pt-6">
-                  <div className="flex items-center gap-3">
-                    <span className="font-serif text-xl text-cream/50">0{i + 1}</span>
-                    <Icon className="size-5 text-cream/80" strokeWidth={1.5} aria-hidden />
-                  </div>
-                  <h3 className="mt-4 text-lg font-semibold">{title}</h3>
+                  <span className="font-serif text-2xl text-cream/55">{i + 1}.</span>
+                  <h3 className="mt-3 text-lg font-semibold">{title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-cream/70">{text}</p>
                 </li>
               ))}
@@ -101,20 +86,26 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-7xl gap-6 px-5 py-20 sm:px-8 md:grid-cols-2">
-          <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-8">
-            <p className="eyebrow text-brass">−10%</p>
-            <h3 className="mt-3 font-serif text-3xl font-semibold">Előre fizetett heti rendelés</h3>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted">
-              Ha a teljes heti rendelést előre kifizeted, 10% kedvezményt adunk az ételek árából.
-            </p>
-          </div>
-          <div className="rounded-[var(--radius-card)] border border-sand-200 bg-paper p-8">
-            <p className="eyebrow text-brass">−10%</p>
-            <h3 className="mt-3 font-serif text-3xl font-semibold">Személyi edzői ajánlás</h3>
-            <p className="mt-3 text-[15px] leading-relaxed text-muted">
-              Edződ ajánlói kódjával is 10% kedvezmény jár. A két kedvezmény nem vonható össze.
-            </p>
+        <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+          <h2 className="font-serif text-3xl font-semibold text-ink sm:text-4xl">Kedvezmények</h2>
+          <p className="mt-2 max-w-xl text-[15px] leading-relaxed text-muted">
+            Rendelésenként egy kedvezmény érvényesíthető, a kettő nem vonható össze.
+          </p>
+          <div className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
+            <div className="border-t border-forest-800 pt-5">
+              <p className="font-serif text-4xl font-semibold text-forest-800">10%</p>
+              <h3 className="mt-2 text-lg font-semibold text-ink">Előre fizetett heti rendelés</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">
+                Ha a heti rendelésedet előre kifizeted, az ételek árából 10%-ot elengedünk.
+              </p>
+            </div>
+            <div className="border-t border-forest-800 pt-5">
+              <p className="font-serif text-4xl font-semibold text-forest-800">10%</p>
+              <h3 className="mt-2 text-lg font-semibold text-ink">Személyi edzői ajánlás</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-muted">
+                Ha az edződ ajánlott minket, az ajánlói kódjával ugyanennyi kedvezmény jár – napi rendelésnél is.
+              </p>
+            </div>
           </div>
         </section>
       </main>
@@ -138,12 +129,10 @@ function SampleDayCard() {
   const total = dayNutrition(plan);
   return (
     <figure>
-      <div className="relative">
-      <div aria-hidden className="absolute -inset-2.5 -z-10 rotate-[-1.5deg] rounded-[1.75rem] bg-forest-800" />
-      <div className="overflow-hidden rounded-[var(--radius-card)] border border-sand-200 bg-paper shadow-[0_30px_60px_-30px_rgba(14,39,34,0.35)]">
+      <div className="overflow-hidden rounded-[var(--radius-card)] border border-sand-300 bg-paper">
         <div className="flex items-baseline justify-between border-b border-sand-200 px-6 py-5">
           <div>
-            <p className="eyebrow text-forest-700">Minta · hétfő</p>
+            <p className="eyebrow text-forest-700">Minta: egy hétfő</p>
             <p className="mt-1 font-serif text-2xl font-semibold text-ink">Egy nap az étrendből</p>
           </div>
           <p className="text-sm font-semibold text-ink tabular">{formatNumber(total.kcal)} kcal</p>
@@ -154,7 +143,7 @@ function SampleDayCard() {
             if (!meal) return null;
             return (
               <li key={slot.id} className="grid grid-cols-[76px_1fr_auto] gap-4 px-6 py-3.5">
-                <span className="pt-0.5 text-[11px] font-bold uppercase tracking-[0.1em] text-forest-800">{slot.label}</span>
+                <span className="pt-0.5 text-[13px] font-semibold text-forest-800">{slot.label}</span>
                 <div className="min-w-0">
                   <p className="text-[14.5px] font-semibold leading-snug text-ink">{meal.name}</p>
                   <p className="mt-0.5 truncate text-[12.5px] text-muted">
@@ -167,8 +156,7 @@ function SampleDayCard() {
           })}
         </ol>
       </div>
-      </div>
-      <figcaption className="mt-7 text-center text-[12.5px] text-muted">
+      <figcaption className="mt-4 text-left text-[12.5px] text-muted">
         Minta étrend – a valódi menüt mindig a saját edződ állítja össze.
       </figcaption>
     </figure>

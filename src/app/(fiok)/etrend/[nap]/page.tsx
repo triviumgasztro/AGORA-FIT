@@ -67,7 +67,7 @@ export default async function DailyMealsPage({ params }: Props) {
             <table className="mt-3 w-full text-sm">
               <caption className="sr-only">Energia és fehérje étkezésenként</caption>
               <thead>
-                <tr className="text-left text-[11.5px] uppercase tracking-[0.08em] text-muted">
+                <tr className="text-left text-[12.5px] font-medium text-muted">
                   <th scope="col" className="pb-2 font-semibold">Étkezés</th>
                   <th scope="col" className="pb-2 text-right font-semibold">kcal</th>
                   <th scope="col" className="pb-2 text-right font-semibold">Fehérje</th>

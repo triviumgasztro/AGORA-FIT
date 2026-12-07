@@ -19,14 +19,14 @@ export function MealCard({ meal }: { meal: Meal }) {
           <p className="eyebrow flex items-center gap-2 text-forest-700">
             {slot.label}
             <span aria-hidden className="h-px w-4 bg-forest-700/40" />
-            <span className="font-medium tracking-[0.08em] text-muted">kb. {slot.time}</span>
+            <span className="font-medium text-muted">kb. {slot.time}</span>
           </p>
           <h3 className="mt-1.5 font-serif text-[1.6rem] font-semibold leading-tight text-ink">{meal.name}</h3>
         </header>
 
         <div>
           <div className="flex items-center justify-between gap-3">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">Előírt összetevők</p>
+            <p className="text-[13px] font-semibold text-ink-soft">Előírt összetevők</p>
             <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-muted">
               <Lock className="size-3" strokeWidth={2} aria-hidden />
               Nem módosítható

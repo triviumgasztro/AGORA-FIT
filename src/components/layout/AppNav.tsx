@@ -31,8 +31,8 @@ export function Sidebar({ customerName, initials }: { customerName: string; init
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-medium transition-colors",
-                active ? "bg-cream text-forest-900" : "text-cream/75 hover:bg-white/8 hover:text-cream",
+                "flex items-center gap-3 rounded-md px-3 py-2.5 text-[14px] font-medium transition-colors",
+                active ? "bg-white/10 text-cream shadow-[inset_2px_0_0_var(--color-cream)]" : "text-cream/70 hover:bg-white/5 hover:text-cream",
               )}
             >
               <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
@@ -54,7 +54,7 @@ export function Sidebar({ customerName, initials }: { customerName: string; init
         </div>
         <Link
           href="/belepes"
-          className="mt-4 flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] text-cream/60 transition-colors hover:text-cream"
+          className="mt-4 flex items-center gap-3 rounded-md px-3 py-2 text-[13px] text-cream/60 transition-colors hover:text-cream"
         >
           <LogOut className="size-4" strokeWidth={1.75} aria-hidden />
           Kijelentkezés
@@ -95,7 +95,7 @@ export function MobileTabBar() {
                   active ? "text-forest-800" : "text-muted",
                 )}
               >
-                <span className={cn("flex h-7 w-12 items-center justify-center rounded-full", active && "bg-forest-100")}>
+                <span className={cn("flex h-7 w-12 items-center justify-center rounded-md", active && "bg-forest-100")}>
                   <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
                 </span>
                 {short}

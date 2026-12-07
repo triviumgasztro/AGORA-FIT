@@ -58,7 +58,7 @@ export function RegisterForm() {
           hint="Ha edződ ajánlására érkeztél, rendeléskor 10% kedvezményt választhatsz."
         />
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-sand-200 bg-paper p-4">
+        <div className="flex flex-col gap-3 rounded-lg border border-sand-200 bg-paper p-4">
           <div>
             <Checkbox
               name="terms"

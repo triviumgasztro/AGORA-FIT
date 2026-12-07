@@ -35,10 +35,10 @@ export function NutritionGrid({ value, className }: { value: Nutrition; classNam
     ...MACROS.map((m) => ({ label: m.label, value: formatNumber(value[m.key]), unit: "g", color: m.color })),
   ];
   return (
-    <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-sand-200 bg-sand-200 sm:grid-cols-4", className)}>
+    <dl className={cn("grid grid-cols-2 gap-px overflow-hidden rounded-md border border-sand-200 bg-sand-200 sm:grid-cols-4", className)}>
       {cells.map((c) => (
         <div key={c.label} className="bg-cream px-2 py-2.5 text-center sm:px-3">
-          <dt className="flex items-center justify-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">
+          <dt className="flex items-center justify-center gap-1.5 text-[12px] font-medium text-muted">
             {c.color && <span aria-hidden className="size-1.5 rounded-full" style={{ backgroundColor: c.color }} />}
             <span className="truncate">{c.label}</span>
           </dt>

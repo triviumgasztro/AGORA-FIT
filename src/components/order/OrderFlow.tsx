@@ -88,7 +88,7 @@ function DayChip({
     <label
       title={open ? `Rendelési határidő: ${deadlineText(day.date)}` : undefined}
       className={cn(
-        "flex flex-col items-center rounded-xl border px-1 py-2.5 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest-700",
+        "flex flex-col items-center rounded-md border px-1 py-2.5 text-center transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest-700",
         !open && "cursor-not-allowed border-dashed border-sand-200 bg-sand-100/50 text-muted",
         open && checked && "cursor-pointer border-forest-800 bg-forest-800 text-cream",
         open && !checked && "cursor-pointer border-sand-200 bg-white text-ink-soft hover:border-sand-300",
@@ -98,7 +98,7 @@ function DayChip({
       <span className="text-[15px] font-bold">{dayLabel(key).slice(0, 3)}</span>
       <span className={cn("text-[12px] tabular", open && checked ? "text-cream/75" : "text-muted")}>{chipDate.format(new Date(`${day.date}T12:00:00Z`))}</span>
       {!open && (
-        <span className="mt-0.5 text-[10.5px] font-semibold uppercase tracking-[0.06em]">
+        <span className="mt-0.5 text-[11px] font-medium">
           {day.status === "lezarult" ? "Lezárult" : "Nincs étrend"}
         </span>
       )}
@@ -113,7 +113,7 @@ function LineItems({ lines }: { lines: OrderLine[] }) {
       {dates.map((date) => {
         const dayLines = lines.filter((l) => l.date === date);
         return (
-          <section key={date} className="rounded-2xl border border-sand-200 bg-white">
+          <section key={date} className="rounded-lg border border-sand-200 bg-white">
             <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-sand-200 px-4 py-3">
               <h4 className="text-[15px] font-bold text-forest-800">
                 {dayLabel(dayKeyOf(date))}, {formatDateShort(date)}
@@ -125,7 +125,7 @@ function LineItems({ lines }: { lines: OrderLine[] }) {
                 <li key={line.slot} className="px-4 py-3">
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">{slotLabel(line.slot)}</p>
+                      <p className="text-[13px] font-semibold text-forest-800">{slotLabel(line.slot)}</p>
                       <p className="mt-0.5 text-[14.5px] font-semibold text-ink">{line.meal?.name ?? "Nincs előírt étkezés"}</p>
                     </div>
                     <div className="shrink-0 text-right">
@@ -381,7 +381,7 @@ export function OrderFlow() {
                 {errors.dates && <p className="-mt-7 text-[13px] text-danger">{errors.dates}</p>}
 
                 {now && (
-                  <div className="flex items-start gap-3 rounded-2xl border border-sand-200 bg-white px-4 py-3.5 text-sm leading-relaxed text-ink-soft">
+                  <div className="flex items-start gap-3 rounded-lg border border-sand-200 bg-white px-4 py-3.5 text-sm leading-relaxed text-ink-soft">
                     <CalendarClock className="mt-0.5 size-4.5 shrink-0 text-forest-700" strokeWidth={1.75} aria-hidden />
                     <div>
                       {earliest ? (
@@ -490,7 +490,7 @@ export function OrderFlow() {
                   ],
                 ].map(([label, value]) => (
                   <div key={label} className="border-t border-sand-200 pt-3">
-                    <dt className="text-[12px] font-semibold uppercase tracking-[0.1em] text-muted">{label}</dt>
+                    <dt className="text-[13px] font-medium text-muted">{label}</dt>
                     <dd className="mt-1 text-[15px] text-ink">{value}</dd>
                   </div>
                 ))}
@@ -510,7 +510,7 @@ export function OrderFlow() {
                 </div>
               </div>
 
-              <dl className="mt-8 rounded-2xl border border-sand-200 bg-white px-4 py-3 text-sm">
+              <dl className="mt-8 rounded-lg border border-sand-200 bg-white px-4 py-3 text-sm">
                 {[
                   ["Részösszeg (ételek)", formatFt(quote.mealsSubtotal)],
                   ...(quote.packagingTotal > 0 ? [["Csomagolás", formatFt(quote.packagingTotal)]] : []),
@@ -588,7 +588,7 @@ export function OrderFlow() {
                     <ShieldCheck className="size-4" aria-hidden /> {checking ? "Ellenőrzés…" : "Rendelés ellenőrzése"}
                   </Button>
                   {check && (
-                    <div role="status" className={cn("rounded-xl px-3.5 py-3 text-[13px] leading-relaxed", check.ok ? "bg-forest-50 text-forest-900" : "bg-brass-light text-[#5f4718]")}>
+                    <div role="status" className={cn("rounded-md px-3.5 py-3 text-[13px] leading-relaxed", check.ok ? "bg-forest-50 text-forest-900" : "bg-brass-light text-[#5f4718]")}>
                       {check.ok ? (
                         <>
                           <p className="font-semibold">A rendelés megfelel a szabályoknak.</p>
