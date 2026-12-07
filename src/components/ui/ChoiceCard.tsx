@@ -33,9 +33,9 @@ export function ChoiceCard({
   return (
     <label
       className={cn(
-        "group relative flex cursor-pointer gap-3 rounded-lg border bg-white px-4 py-3 transition-colors",
+        "press group relative flex cursor-pointer gap-3 rounded-[var(--radius-control)] border bg-white px-4 py-3.5 transition-colors",
         checked
-          ? "border-forest-800 bg-forest-50/60 shadow-[inset_0_0_0_1px_var(--color-forest-800)]"
+          ? "border-forest-800 shadow-[inset_0_0_0_1px_var(--color-forest-800)]"
           : "border-sand-200 hover:border-sand-300",
         disabled && "cursor-not-allowed opacity-50",
         className,
@@ -53,8 +53,8 @@ export function ChoiceCard({
       {icon && (
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-md transition-colors",
-            checked ? "bg-forest-800 text-cream" : "bg-sand-100 text-forest-800",
+            "flex size-10 shrink-0 items-center justify-center rounded-full transition-colors",
+            checked ? "bg-forest-800 text-cream" : "bg-forest-50 text-forest-800",
           )}
         >
           {icon}
@@ -67,7 +67,7 @@ export function ChoiceCard({
         </span>
         {description && <span className="mt-1 block text-[13px] leading-relaxed text-muted">{description}</span>}
       </span>
-      <span className="pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-700" />
+      <span className="pointer-events-none absolute inset-0 rounded-[var(--radius-control)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-forest-700" />
     </label>
   );
 }

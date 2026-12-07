@@ -27,7 +27,7 @@ export function LoginForm() {
 
   return (
     <div>
-            <h1 className="font-display text-2xl font-bold leading-tight text-ink">Belépés</h1>
+      <h1 className="font-display text-[1.75rem] font-bold leading-tight text-ink">Belépés</h1>
       <p className="mt-1 text-[14px] text-muted">Az étrended, a rendeléseid és a szállítás egy helyen.</p>
 
       <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
@@ -44,8 +44,9 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <p className="mt-4 rounded-md bg-brass-light px-3 py-2.5 text-[12.5px] leading-relaxed text-[#6b5120]">
-        Előnézet: valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
+      <p className="mt-4 text-center text-[12.5px] leading-relaxed text-muted">
+        <span className="font-medium text-brass">Előnézet:</span>{" "}
+        valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
       </p>
 
       <p className="mt-6 text-center text-sm text-muted">

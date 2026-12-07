@@ -34,8 +34,8 @@ export function ProfileForm() {
         <TextField label="E-mail-cím" name="email" type="email" autoComplete="email" defaultValue={customer.email} error={errors.email} />
         <TextField label="Telefonszám" name="phone" type="tel" autoComplete="tel" defaultValue={customer.phone} error={errors.phone} />
       </div>
-      <div className="flex justify-end">
-        <Button type="submit">Mentés</Button>
+      <div className="mt-2 flex justify-end">
+        <Button type="submit" size="lg" className="w-full sm:w-auto">Mentés</Button>
       </div>
       {submitted && (
         <Notice tone="warning">Az adatok rendben vannak; a mentés a szerveroldal bekötése után lesz elérhető.</Notice>

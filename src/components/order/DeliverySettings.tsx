@@ -32,7 +32,7 @@ export function DeliverySettings() {
       />
       <div className="mt-10 flex flex-col gap-4 border-t border-sand-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-[13px] text-muted">A módosítás a következő, még le nem adott rendelésedre érvényes.</p>
-        <Button type="submit" size="lg">
+        <Button type="submit" size="lg" className="w-full sm:w-auto">
           Beállítások mentése
         </Button>
       </div>

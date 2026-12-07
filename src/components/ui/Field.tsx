@@ -2,7 +2,7 @@ import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-md border border-sand-300 bg-white px-4 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15 aria-[invalid=true]:border-danger";
+  "w-full rounded-[var(--radius-control)] border border-sand-200 bg-white px-4 text-[15px] text-ink placeholder:text-muted/70 transition-colors focus:border-forest-700 focus:outline-none focus:ring-2 focus:ring-forest-700/15 aria-[invalid=true]:border-danger";
 
 interface FieldShellProps {
   label: string;
@@ -21,7 +21,7 @@ function FieldShell({
 }: FieldShellProps & { id: string; children: ReactNode }) {
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-[13px] font-semibold text-ink-soft">
+      <label htmlFor={id} className="text-[13px] font-medium text-ink-soft">
         {label}
       </label>
       {children}

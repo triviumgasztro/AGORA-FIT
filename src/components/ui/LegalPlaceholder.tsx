@@ -7,8 +7,8 @@ import { Notice } from "./Notice";
 export function LegalPlaceholder({ title, topics }: { title: string; topics: string[] }) {
   return (
     <article>
-      <p className="eyebrow text-forest-700">Jogi dokumentum</p>
-      <h1 className="mt-2 font-display text-2xl font-semibold leading-tight text-ink sm:text-5xl">{title}</h1>
+      <p className="eyebrow">Jogi dokumentum</p>
+      <h1 className="mt-2 font-display text-[1.875rem] font-bold leading-tight text-ink sm:text-[2.5rem]">{title}</h1>
       <Notice tone="warning" title="A dokumentum előkészítés alatt" className="mt-8">
         A végleges szöveget az AGORA Étterem és Kávézó biztosítja. A szolgáltatás indulása előtt itt lesz elérhető.
       </Notice>

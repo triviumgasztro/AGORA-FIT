@@ -24,7 +24,7 @@ export function TimeSlotPicker({
           <label
             key={slot.id}
             className={cn(
-              "flex cursor-pointer flex-col rounded-md border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest-700",
+              "press flex cursor-pointer flex-col rounded-[var(--radius-control)] border px-3.5 py-3 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest-700",
               checked ? "border-forest-800 bg-forest-800 text-cream" : "border-sand-200 bg-white hover:border-sand-300",
               full && "cursor-not-allowed border-dashed bg-sand-100/60 text-muted hover:border-sand-200",
             )}
