@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/*
+ * AGORA FIT – design tokens
+ * Brand: dark forest green #1A493F, warm off-white #F4F2EE.
+ */
+@theme {
+  --color-forest-950: #0e2722;
+  --color-forest-900: #133830;
+  --color-forest-800: #1a493f; /* brand */
+  --color-forest-700: #245a4e;
+  --color-forest-600: #316e60;
+  --color-forest-200: #c5d6d0;
+  --color-forest-100: #dfe8e4;
+  --color-forest-50: #eef3f1;
+
+  --color-cream: #f4f2ee; /* brand */
+  --color-paper: #fbfaf8;
+  --color-sand-100: #ece8e1;
+  --color-sand-200: #e2ddd3;
+  --color-sand-300: #cfc8bb;
+
+  --color-ink: #1c2420;
+  --color-ink-soft: #3d4742;
+  --color-muted: #66716b;
+
+  --color-brass: #a7803f;
+  --color-brass-light: #f3ead9;
+
+  --color-danger: #a3392c;
+  --color-danger-light: #f7e7e3;
+
+  /* Macro series – validated categorical palette (light surface #FBFAF8) */
+  --color-macro-protein: #16876a;
+  --color-macro-carbs: #c9962f;
+  --color-macro-fat: #a8473a;
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), ui-serif, Georgia, serif;
+
+  --radius-card: 1.25rem;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 0, "lnum" 1;
+  }
+
+  ::selection {
+    background-color: var(--color-forest-800);
+    color: var(--color-cream);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-forest-700);
+    outline-offset: 2px;
+  }
+}
+
+@utility eyebrow {
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility hairline {
+  border-color: var(--color-sand-200);
+}
