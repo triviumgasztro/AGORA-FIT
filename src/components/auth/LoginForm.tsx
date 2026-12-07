@@ -1,16 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, TextField } from "@/components/ui/Field";
+import { loginAction } from "@/app/actions/auth";
+import { EMAIL_RE } from "@/lib/auth-rules";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export function LoginForm() {
+/** `live`: a database is configured and the server checks the password. Otherwise: the preview. */
+export function LoginForm({ live = false }: { live?: boolean }) {
   const router = useRouter();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [state, formAction, pending] = useActionState(loginAction, null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -21,8 +23,10 @@ export function LoginForm() {
     if (!EMAIL_RE.test(email)) next.email = "Adj meg egy érvényes e-mail-címet.";
     if (password.length === 0) next.password = "Add meg a jelszavad.";
     setErrors(next);
-    // Preview: there is no authentication yet, a valid form opens the sample account.
-    if (Object.keys(next).length === 0) router.push("/vezerlopult");
+    if (Object.keys(next).length > 0) return;
+    if (live) startTransition(() => formAction(data));
+    // Preview: there is no authentication, a valid form opens the sample account.
+    else router.push("/vezerlopult");
   }
 
   return (
@@ -39,15 +43,22 @@ export function LoginForm() {
             Elfelejtett jelszó
           </Link>
         </div>
-        <Button type="submit" size="lg" className="mt-2 w-full">
-          Belépés
+        {live && state?.errors.form && (
+          <p role="alert" className="type-small text-danger">
+            {state.errors.form}
+          </p>
+        )}
+        <Button type="submit" size="lg" className="mt-2 w-full" disabled={pending}>
+          {pending ? "Belépés…" : "Belépés"}
         </Button>
       </form>
 
-      <p className="mt-4 text-center type-small leading-relaxed text-muted">
-        <span className="font-medium text-brass">Előnézet:</span>{" "}
-        valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
-      </p>
+      {!live && (
+        <p className="mt-4 text-center type-small leading-relaxed text-muted">
+          <span className="font-medium text-brass">Előnézet:</span>{" "}
+          valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
+        </p>
+      )}
 
       <p className="mt-6 text-center type-small text-muted">
         Még nincs fiókod?{" "}

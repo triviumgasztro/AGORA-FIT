@@ -14,7 +14,7 @@ import { useNow } from "@/lib/ordering/use-now";
 import { budapestMinutes, greeting } from "@/lib/greeting";
 import { dayNutrition, mealNutrition } from "@/lib/nutrition";
 import { formatDateShort, formatNumber } from "@/lib/format";
-import type { DayKey, Meal } from "@/lib/types";
+import type { DayKey, DietPlan, Meal } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
 const toMinutes = (hhmm: string) => {
@@ -34,17 +34,20 @@ const ONTO: Record<DayKey, string> = {
   vasarnap: "Vasárnapra",
 };
 
-function planFor(iso: string) {
-  if (iso < currentDiet.validFrom || iso > currentDiet.validTo) return undefined;
-  return currentDiet.days.find((d) => d.day === dayKeyOf(iso));
+function planFor(diet: DietPlan | null, iso: string) {
+  if (!diet || iso < diet.validFrom || iso > diet.validTo) return undefined;
+  return diet.days.find((d) => d.day === dayKeyOf(iso));
 }
 
 export function TodayView({
   firstName,
   serverNow,
   delivery,
+  diet = currentDiet,
 }: {
   firstName: string;
+  /** The diet to show; the preview's sample diet unless the page loaded the customer's own (null: none yet). */
+  diet?: DietPlan | null;
   /** The server's clock, so the first paint already matches the time of day. */
   serverNow: number;
   /** SAMPLE DATA – the next delivery of the current order (date "YYYY-MM-DD"). */
@@ -55,13 +58,13 @@ export function TodayView({
 
   const today = todayIso(now);
   const tomorrow = addDays(today, 1);
-  const plan = planFor(today);
+  const plan = planFor(diet, today);
   const minutes = budapestMinutes(now);
   const hello = greeting(now, firstName);
 
   // The next meal today; after dinner, tomorrow's breakfast.
   const upcomingToday = plan?.meals.find((m) => toMinutes(slotTime(m)) > minutes);
-  const tomorrowPlan = planFor(tomorrow);
+  const tomorrowPlan = planFor(diet, tomorrow);
   const next = upcomingToday
     ? { meal: upcomingToday, when: "Ma" }
     : tomorrowPlan?.meals[0]
@@ -231,7 +234,7 @@ export function TodayView({
             <section aria-label="Mai tápérték">
               <div className="flex items-baseline justify-between gap-4">
                 <p className="eyebrow">Ma eddig</p>
-                <p className="type-small text-muted tabular">cél {formatNumber(currentDiet.dailyTarget.kcal)} kcal</p>
+                <p className="type-small text-muted tabular">cél {formatNumber(diet!.dailyTarget.kcal)} kcal</p>
               </div>
               <p className="mt-2 tabular">
                 <span className="type-display text-ink">{formatNumber(eatenKcal)}</span>{" "}
@@ -246,7 +249,7 @@ export function TodayView({
                   }}
                 />
               </div>
-              <MacroBars value={totals} target={currentDiet.dailyTarget} className="mt-5" />
+              <MacroBars value={totals} target={diet!.dailyTarget} className="mt-5" />
               <p className="type-small mt-3 text-muted">A makrók a mai étkezések előírt mennyiségeiből számolva.</p>
             </section>
           )}

@@ -1,8 +1,10 @@
 import { ViewTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { customer } from "@/data/customer";
+import { AccountButton } from "./AccountButton";
 import { cn } from "@/lib/cn";
+
+export { AccountButton };
 
 /**
  * One app screen. Animates in on navigation: a soft crossfade between the main
@@ -14,24 +16,6 @@ export function Screen({ children, className }: { children: ReactNode; className
     <ViewTransition enter={map} exit={map} default="none">
       <div className={cn("screen-x pt-3 lg:pt-10", className)}>{children}</div>
     </ViewTransition>
-  );
-}
-
-/** Round monogram that opens the account (phones; the sidebar does it on large screens). */
-export function AccountButton({ className }: { className?: string }) {
-  return (
-    <Link
-      href="/profil"
-      transitionTypes={["nav-forward"]}
-      aria-label="Fiók és beállítások"
-      className={cn(
-        "press flex size-10 shrink-0 items-center justify-center rounded-full bg-forest-800 text-[13px] font-semibold text-cream lg:hidden",
-        className,
-      )}
-    >
-      {customer.lastName[0]}
-      {customer.firstName[0]}
-    </Link>
   );
 }
 

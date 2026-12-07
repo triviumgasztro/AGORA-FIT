@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { logoutAction } from "@/app/actions/auth";
 import { Logo } from "./Logo";
 import { ACCOUNT_ITEMS, NAV_ITEMS, isExactSection, type NavItem } from "./nav-items";
 
@@ -26,7 +27,7 @@ function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
 }
 
 /** Large screens: a slim, quiet sidebar. */
-export function Sidebar({ customerName, initials }: { customerName: string; initials: string }) {
+export function Sidebar({ customerName, initials, live = false }: { customerName: string; initials: string; live?: boolean }) {
   const pathname = usePathname();
   return (
     <aside
@@ -53,9 +54,17 @@ export function Sidebar({ customerName, initials }: { customerName: string; init
           {initials}
         </span>
         <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-ink">{customerName}</span>
-        <Link href="/belepes" aria-label="Kijelentkezés" className="press rounded-md p-1.5 text-muted hover:text-ink">
-          <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
-        </Link>
+        {live ? (
+          <form action={logoutAction}>
+            <button type="submit" aria-label="Kijelentkezés" className="press rounded-md p-1.5 text-muted hover:text-ink">
+              <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
+            </button>
+          </form>
+        ) : (
+          <Link href="/belepes" aria-label="Kijelentkezés" className="press rounded-md p-1.5 text-muted hover:text-ink">
+            <LogOut className="size-4" strokeWidth={1.5} aria-hidden />
+          </Link>
+        )}
       </div>
     </aside>
   );

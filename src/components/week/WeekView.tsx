@@ -12,7 +12,7 @@ import { useNow } from "@/lib/ordering/use-now";
 import { budapestMinutes } from "@/lib/greeting";
 import { dayNutrition, mealNutrition } from "@/lib/nutrition";
 import { formatDateRange, formatDateShort, formatNumber } from "@/lib/format";
-import type { DayKey, Meal, MealSlot } from "@/lib/types";
+import type { DayKey, DietPlan, Meal, MealSlot } from "@/lib/types";
 import { cn } from "@/lib/cn";
 
 const slotTime = (meal: Meal) => MEAL_SLOTS.find((s) => s.id === meal.slot)?.time ?? "";
@@ -20,7 +20,6 @@ const toMinutes = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
 };
-const planOf = (day: DayKey) => currentDiet.days.find((d) => d.day === day);
 const ordered = (meals: Meal[]) =>
   MEAL_SLOTS.map((s) => meals.find((m) => m.slot === s.id)).filter((m): m is Meal => m !== undefined);
 
@@ -42,7 +41,17 @@ const LARGE = "(min-width: 64rem)";
 
 type Mode = "nap" | "attekintes";
 
-export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serverNow: number }) {
+export function WeekView({
+  initialDay,
+  serverNow,
+  diet = currentDiet,
+}: {
+  initialDay?: DayKey;
+  serverNow: number;
+  /** The diet to show; the preview's sample diet unless the page loaded the customer's own. */
+  diet?: DietPlan;
+}) {
+  const planOf = (key: DayKey) => diet.days.find((d) => d.day === key);
   const now = useNow() ?? serverNow;
   const today = todayIso(now);
   const todayKey = dayKeyOf(today);
@@ -229,7 +238,7 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
                 {totals && (
                   <div className="mt-9">
                     <p className="eyebrow mb-4">Napi összesen</p>
-                    <MacroBars value={totals} target={currentDiet.dailyTarget} />
+                    <MacroBars value={totals} target={diet.dailyTarget} />
                   </div>
                 )}
               </div>
@@ -300,8 +309,8 @@ export function WeekView({ initialDay, serverNow }: { initialDay?: DayKey; serve
       {/* About the diet – quiet, at the end */}
       <footer className="type-small mt-14 border-t border-sand-200 pt-5 leading-relaxed text-muted">
         <p>
-          <span className="font-medium text-ink-soft">{currentDiet.title}</span> · {currentDiet.trainerName},{" "}
-          {currentDiet.trainerTitle.toLowerCase()} · {formatDateRange(currentDiet.validFrom, currentDiet.validTo)}
+          <span className="font-medium text-ink-soft">{diet.title}</span> · {diet.trainerName},{" "}
+          {diet.trainerTitle.toLowerCase()} · {formatDateRange(diet.validFrom, diet.validTo)}
         </p>
         <p className="mt-1">
           Az ételeket és a mennyiségeket nem cseréljük és nem módosítjuk. A tápértékek az előírt mennyiségekből számolt

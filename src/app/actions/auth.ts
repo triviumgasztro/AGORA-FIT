@@ -1,0 +1,78 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { getDb } from "@/server/db";
+import {
+  authenticate,
+  createSession,
+  deleteSession,
+  registerCustomer,
+  resolveSession,
+  type FieldErrors,
+} from "@/server/auth/core";
+import { HOME_OF, clearSessionCookie, readSessionToken, setSessionCookie } from "@/server/auth/session";
+
+/*
+ * Server actions are public POST endpoints: each one validates its input on the
+ * server and never trusts what the form claims. Without a database (preview
+ * mode) they refuse to run – the preview never pretends to sign anyone in.
+ */
+
+export type AuthFormState = { errors: FieldErrors & { form?: string } } | null;
+
+const NO_DB: AuthFormState = { errors: { form: "Az adatbázis nincs beállítva – ez az előnézet nem kezel valódi fiókokat." } };
+const text = (data: FormData, key: string) => {
+  const v = data.get(key);
+  return typeof v === "string" ? v : "";
+};
+
+export async function loginAction(_prev: AuthFormState, data: FormData): Promise<AuthFormState> {
+  const db = getDb();
+  if (!db) return NO_DB;
+  const email = text(data, "email");
+  const password = text(data, "password");
+  if (!email.trim() || !password) return { errors: { form: "Add meg az e-mail-címed és a jelszavad." } };
+
+  const result = await authenticate(db, email, password);
+  if (!result.ok) {
+    return {
+      errors: {
+        form:
+          result.reason === "zarolva"
+            ? "Túl sok sikertelen próbálkozás. A fiókot 15 percre zároltuk – próbáld újra később."
+            : "Hibás e-mail-cím vagy jelszó.",
+      },
+    };
+  }
+  const { token, expiresAt } = await createSession(db, result.userId);
+  await setSessionCookie(token, expiresAt, data.get("remember") === "on");
+  const user = await resolveSession(db, token);
+  redirect(user ? HOME_OF[user.role] : "/belepes");
+}
+
+export async function registerAction(_prev: AuthFormState, data: FormData): Promise<AuthFormState> {
+  const db = getDb();
+  if (!db) return NO_DB;
+  const result = await registerCustomer(db, {
+    lastName: text(data, "lastName"),
+    firstName: text(data, "firstName"),
+    email: text(data, "email"),
+    phone: text(data, "phone"),
+    password: text(data, "password"),
+    passwordConfirm: text(data, "passwordConfirm"),
+    trainerCode: text(data, "trainerCode"),
+    acceptTerms: data.get("terms") === "on",
+    acceptHealthData: data.get("healthData") === "on",
+  });
+  if (!result.ok) return { errors: result.errors };
+  const { token, expiresAt } = await createSession(db, result.userId);
+  await setSessionCookie(token, expiresAt, false);
+  redirect(HOME_OF.ugyfel);
+}
+
+export async function logoutAction(): Promise<void> {
+  const db = getDb();
+  if (db) await deleteSession(db, await readSessionToken());
+  await clearSessionCookie();
+  redirect("/belepes");
+}

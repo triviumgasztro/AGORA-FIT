@@ -15,26 +15,27 @@ export function SettingsGroup({ title, children }: { title?: string; children: R
   );
 }
 
+const ROW = "press flex min-h-14 w-full items-center gap-3.5 px-4 py-3 text-left transition-colors hover:bg-sand-100/50";
+
 export function SettingsRow({
   href,
+  action,
   icon: Icon,
   title,
   detail,
   tone = "default",
 }: {
-  href: string;
   icon: LucideIcon;
   title: string;
   detail?: string;
   tone?: "default" | "danger";
-}) {
-  return (
-    <li className="border-b border-sand-100 last:border-0">
-      <Link
-        href={href}
-        transitionTypes={["nav-forward"]}
-        className="press flex min-h-14 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-sand-100/50"
-      >
+} & (
+  | { href: string; action?: never }
+  /** A server action (e.g. logout) – sent as a POST form, never as a link that could be prefetched. */
+  | { action: () => Promise<void>; href?: never }
+)) {
+  const content = (
+    <>
         <span
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-full",
@@ -48,7 +49,21 @@ export function SettingsRow({
           {detail && <span className="block truncate type-small text-muted">{detail}</span>}
         </span>
         {tone !== "danger" && <ChevronRight className="size-4 shrink-0 text-sand-300" aria-hidden />}
-      </Link>
+    </>
+  );
+  return (
+    <li className="border-b border-sand-100 last:border-0">
+      {action ? (
+        <form action={action}>
+          <button type="submit" className={ROW}>
+            {content}
+          </button>
+        </form>
+      ) : (
+        <Link href={href} transitionTypes={["nav-forward"]} className={ROW}>
+          {content}
+        </Link>
+      )}
     </li>
   );
 }

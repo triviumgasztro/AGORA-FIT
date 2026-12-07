@@ -3,7 +3,11 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { WeekView } from "@/components/week/WeekView";
+import { NoDiet } from "@/components/meals/NoDiet";
 import { currentDiet, dayLabel, isDayKey } from "@/data/meal-plan";
+import { todayIso } from "@/lib/ordering/calendar";
+import { liveCustomer } from "@/server/auth/session";
+import { getMyActiveDiet } from "@/server/dal/customer";
 
 type Props = { params: Promise<{ nap: string }> };
 
@@ -21,10 +25,13 @@ export default async function DayPage({ params }: Props) {
   const { nap } = await params;
   if (!isDayKey(nap)) notFound();
   await connection();
+  const now = requestTime();
+  const live = await liveCustomer();
+  const diet = live ? await getMyActiveDiet(live.db, live.user, todayIso(now)) : currentDiet;
   return (
     <Screen>
-      <ScreenHeader eyebrow={currentDiet.title} title="Hét" />
-      <WeekView initialDay={nap} serverNow={requestTime()} />
+      <ScreenHeader eyebrow={diet?.title} title="Hét" />
+      {diet ? <WeekView initialDay={nap} serverNow={now} diet={diet} /> : <NoDiet />}
     </Screen>
   );
 }

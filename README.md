@@ -58,10 +58,27 @@ npm run lint        # ESLint
 npm run build       # éles build
 ```
 
-## Adatbázis (fejlesztés alatt)
+## Adatbázis és fiókok
 
-Az adatbázisréteg elkészült, de az alkalmazás még nem használja: amíg nincs `DATABASE_URL`, minden képernyő
-a mintaadatokkal, „Előnézet” módban fut. Terv: [docs/adatbazis-admin-terv.md](docs/adatbazis-admin-terv.md).
+Két mód van:
+
+- **Előnézet** – nincs `DATABASE_URL`: minden képernyő a mintaadatokkal fut, semmi sem tárolódik
+  (ez fut a Vercel előnézeten).
+- **Adatbázissal** – van `DATABASE_URL`: valódi regisztráció és belépés, a saját étrend, rendelések, személyes
+  és szállítási adatok. A rendelés leadása, a fizetés és az edzői/admin felület még nincs bekötve
+  (lásd [docs/3-szakasz-osszefoglalo.md](docs/3-szakasz-osszefoglalo.md)).
+
+Terv: [docs/adatbazis-admin-terv.md](docs/adatbazis-admin-terv.md).
+
+Helyi kipróbálás külső szolgáltatás nélkül:
+
+```bash
+DATABASE_URL=pglite:./.data/dev npm run db:migrate
+DATABASE_URL=pglite:./.data/dev DEMO_PASSWORD=valami-jelszo npm run db:seed -- --demo
+DATABASE_URL=pglite:./.data/dev npm run dev
+```
+
+(A PGlite-adatbázist egyszerre csak egy folyamat nyithatja meg: a parancsokat a fejlesztői szerver előtt futtasd.)
 
 - Séma: `src/server/db/schema.ts` (Drizzle, PostgreSQL), migrációk: `drizzle/`.
 - Kapcsolat: egyetlen `DATABASE_URL` változó – `postgres://…` (pl. Neon) vagy `pglite:./.data/dev`
@@ -72,14 +89,18 @@ a mintaadatokkal, „Előnézet” módban fut. Terv: [docs/adatbazis-admin-terv
     étkezésárakkal (ÁFA beállítandó), kedvezmények;
   - `npm run db:seed -- --demo` – csak helyben: minta edző és ügyfél az étrendjével;
   - `npm run db:create-admin -- <e-mail> <Vezetéknév> <Keresztnév>` – első admin fiók.
-- Tesztek: memóriában futó Postgres-szel (`npm test`).
+- Tesztek: memóriában futó Postgres-szel (`npm test`), köztük a jogosultsági tesztek.
+- Biztonság: jelszó scrypt-hash-sel (egyedi sóval), munkamenet HttpOnly sütiben (az adatbázisban csak a
+  token hash-e), 5 hibás próbálkozás után 15 perc zárolás, szerepkör-ellenőrzés a szerveren és
+  sorszintű védelem az adatbázisban.
 
 ## Oldalak
 
 | Útvonal | Tartalom |
 | --- | --- |
 | `/` | Az alkalmazás belépési pontja – a belépésre irányít |
-| `/belepes`, `/regisztracio`, `/elfelejtett-jelszo` | Belépés, regisztráció, jelszó-visszaállítás (kliensoldali validációval). Előnézetben a belépés a mintafiókot nyitja meg |
+| `/belepes`, `/regisztracio`, `/elfelejtett-jelszo` | Belépés, regisztráció (adatbázissal valódi, szerveroldali ellenőrzéssel), jelszó-visszaállítás (még nincs e-mail-küldés). Előnézetben a belépés a mintafiókot nyitja meg |
+| `/kezelofelulet` | Edző és admin belépés utáni helye, amíg a saját felületük el nem készül (4. szakasz) |
 | `/vezerlopult` | **Ma:** napszaknak megfelelő köszöntés, következő étkezés, a nap idővonala, kalóriagyűrű és makrósávok, szállítási és rendelési állapotsor |
 | `/etrend`, `/etrend/[nap]` | **Hét:** napválasztó és a nap 5 étkezése (húzással is váltható), heti áttekintés; az étkezés részletei lapon (összetevők grammra) |
 | `/rendeles` | **Rendelés 3 lépésben:** naptár a 4 hetes időszakra (napra koppintva étkezésenként szabható) → átvétel és kedvezmény → áttekintés, szerveroldali ellenőrzéssel. Mobilon rögzített alsó sáv a végösszeggel |

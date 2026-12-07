@@ -3,7 +3,9 @@ import { FileText } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { DietUploadForm } from "@/components/diet/DietUploadForm";
 import { uploadedDiets } from "@/data/customer";
-import { formatDateLong } from "@/lib/format";
+import { formatDateLong, formatDateRange } from "@/lib/format";
+import { liveCustomer } from "@/server/auth/session";
+import { listMyDiets } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Étrend feltöltése" };
 
@@ -33,9 +35,24 @@ const process = [
 const statusLabel = {
   jovahagyva: { label: "Jóváhagyva", className: "text-forest-800" },
   lejart: { label: "Lejárt", className: "text-muted" },
+  ellenorzes_alatt: { label: "Ellenőrzés alatt", className: "text-brass" },
+  feldolgozasra_var: { label: "Feldolgozásra vár", className: "text-brass" },
 };
 
-export default function DietUploadPage() {
+export default async function DietUploadPage() {
+  const live = await liveCustomer();
+  // Live: the customer's own diets (documents are not stored yet, so the validity is shown instead of a file name).
+  const diets = live
+    ? (await listMyDiets(live.db, live.user)).map((d) => ({
+        id: d.id,
+        title: d.title,
+        detail: formatDateRange(d.validFrom, d.validTo),
+        trainer: d.trainer,
+        uploadedAt: d.uploadedAt,
+        status: d.status,
+      }))
+    : uploadedDiets.map((d) => ({ ...d, detail: d.fileName }));
+
   return (
     <Screen>
       <ScreenHeader
@@ -81,8 +98,9 @@ export default function DietUploadPage() {
 
           <section>
             <h2 className="type-title text-ink">Korábbi étrendjeid</h2>
+            {diets.length === 0 && <p className="type-body mt-2 text-muted">Még nincs étrended.</p>}
             <ul className="mt-2">
-              {uploadedDiets.map((diet) => (
+              {diets.map((diet) => (
                 <li key={diet.id} className="flex items-start gap-3 border-b border-sand-200 py-3.5 last:border-0">
                   <FileText className="mt-0.5 size-[18px] shrink-0 text-forest-800" strokeWidth={1.5} aria-hidden />
                   <div className="min-w-0 flex-1">
@@ -92,7 +110,7 @@ export default function DietUploadPage() {
                         {statusLabel[diet.status].label}
                       </span>
                     </div>
-                    <p className="truncate type-small text-muted">{diet.fileName}</p>
+                    <p className="truncate type-small text-muted">{diet.detail}</p>
                     <p className="type-small text-muted">
                       {diet.trainer} · {formatDateLong(diet.uploadedAt)}
                     </p>

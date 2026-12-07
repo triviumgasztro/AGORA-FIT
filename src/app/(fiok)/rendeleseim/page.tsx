@@ -11,6 +11,8 @@ import { dayLabel } from "@/data/meal-plan";
 import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
 import { formatDateShort, formatFt } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { liveCustomer } from "@/server/auth/session";
+import { getMyDeliveryProfile, listMyOrders } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Rendeléseim" };
 
@@ -21,11 +23,11 @@ function requestTime() {
 }
 
 /** The next delivery of the running order and where it stands: Feldolgozás alatt → Elkészült → Kiszállítva. */
-function NextDelivery({ order, today }: { order: PastOrder; today: string }) {
+function NextDelivery({ order, today, timeSlotId }: { order: PastOrder; today: string; timeSlotId?: string }) {
   const tomorrow = addDays(today, 1);
   const next = tomorrow < order.from ? order.from : tomorrow <= order.to ? tomorrow : null;
   const slots = order.mode === "kiszallitas" ? DELIVERY_TIME_SLOTS : PICKUP_TIME_SLOTS;
-  const window = slots.find((s) => s.id === savedDeliveryPreferences.timeSlotId)?.label;
+  const window = slots.find((s) => s.id === timeSlotId)?.label;
   // The sample data has no per-delivery state yet: a running order counts as "Feldolgozás alatt".
   const stage = 0;
   const perDay = order.type === "heti" ? Math.round(order.meals / 7) : order.meals;
@@ -131,12 +133,16 @@ export default async function OrdersPage() {
   // Per request: the next delivery follows the clock.
   await connection();
   const today = todayIso(requestTime());
-  const running = orderHistory.find((o) => o.status === "folyamatban" && o.to >= today);
+  const live = await liveCustomer();
+  const [orders, prefs] = live
+    ? await Promise.all([listMyOrders(live.db, live.user), getMyDeliveryProfile(live.db, live.user)])
+    : [orderHistory, savedDeliveryPreferences];
+  const running = orders.find((o) => o.status === "folyamatban" && o.to >= today);
 
   return (
     <Screen className="max-w-3xl">
       <ScreenHeader
-        eyebrow={`${orderHistory.length} rendelés`}
+        eyebrow={`${orders.length} rendelés`}
         title="Rendeléseim"
         action={
           <ButtonLink href="/rendeles" size="sm" className="hidden sm:inline-flex">
@@ -145,15 +151,15 @@ export default async function OrdersPage() {
         }
       />
 
-      {running && <NextDelivery order={running} today={today} />}
+      {running && <NextDelivery order={running} today={today} timeSlotId={prefs?.timeSlotId} />}
 
       <section aria-labelledby="history-title" className={cn("animate-rise [animation-delay:120ms]", running && "mt-9")}>
         <h2 id="history-title" className="eyebrow">
           Előzmények
         </h2>
-        {orderHistory.length > 0 ? (
+        {orders.length > 0 ? (
           <ul className="mt-1">
-            {orderHistory.map((o) => (
+            {orders.map((o) => (
               <OrderRow key={o.id} o={o} />
             ))}
           </ul>
@@ -167,8 +173,9 @@ export default async function OrdersPage() {
       </ButtonLink>
 
       <p className="type-small mt-8 text-muted">
-        Mintaadatok. A valódi rendelések, a kiszállításonkénti állapot és az értékelés az adatbázis és a fizetési
-        szolgáltató bekötése után jelennek meg itt.
+        {live
+          ? "A kiszállításonkénti állapot, a fizetés és az értékelés a rendelés és a fizetési szolgáltató bekötése után jelenik meg itt."
+          : "Mintaadatok. A valódi rendelések, a kiszállításonkénti állapot és az értékelés az adatbázis és a fizetési szolgáltató bekötése után jelennek meg itt."}
       </p>
     </Screen>
   );

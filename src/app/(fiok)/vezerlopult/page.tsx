@@ -3,6 +3,9 @@ import { connection } from "next/server";
 import { Screen } from "@/components/app/Screen";
 import { TodayView } from "@/components/today/TodayView";
 import { currentOrder, customer, savedDeliveryPreferences } from "@/data/customer";
+import { todayIso } from "@/lib/ordering/calendar";
+import { liveCustomer } from "@/server/auth/session";
+import { getMyAccount, getMyActiveDiet } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Ma" };
 
@@ -15,6 +18,21 @@ export default async function TodayPage() {
   // Rendered per request: the greeting and the next meal follow the clock.
   await connection();
   const serverNow = requestTime();
+
+  const live = await liveCustomer();
+  if (live) {
+    const [account, diet] = await Promise.all([
+      getMyAccount(live.db, live.user),
+      getMyActiveDiet(live.db, live.user, todayIso(serverNow)),
+    ]);
+    return (
+      <Screen>
+        {/* No order is stored yet (ordering is wired in stage 4), so there is no delivery to show. */}
+        <TodayView firstName={account.firstName} serverNow={serverNow} diet={diet} delivery={null} />
+      </Screen>
+    );
+  }
+
   const p = savedDeliveryPreferences;
   return (
     <Screen>

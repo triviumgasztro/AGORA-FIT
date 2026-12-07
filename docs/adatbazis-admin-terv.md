@@ -131,9 +131,20 @@ Képlet (étkezésenként, szerveroldalon):
 ```
 anyagköltség = Σ (előírt mennyiség ÷ kihozatal) × nettó egységár
 önköltség    = anyagköltség + munkadíj(étkezéstípus) + rezsi
-nettó ár     = önköltség × árrés-szorzó
+nettó ár     = haszonkulcs módban:  önköltség × (1 + haszonkulcs)
+               árrés módban:        önköltség ÷ (1 − árrés)        (árrés < 100%)
 bruttó ár    = kerekítés( nettó ár × (1 + ÁFA) ),  legalább az étkezéstípus minimális ára
 ```
+
+**Haszonkulcs vs. árrés (3. szakaszban pontosítva).** A kettő nem ugyanaz, ezért az admin kifejezetten
+kiválasztja, melyiket adja meg (`pricing_settings.profit_mode`), és egyetlen százalékot rögzít
+(`profit_rate`):
+
+- **Haszonkulcs** – a haszon az *önköltség* százalékában. 1 000 Ft önköltség, 25% haszonkulcs → 1 250 Ft nettó.
+- **Árrés** – a haszon a *nettó eladási ár* százalékában. 1 000 Ft önköltség, 25% árrés → 1 333 Ft nettó
+  (a 333 Ft a nettó ár 25%-a).
+- Átváltás: árrés = haszonkulcs ÷ (1 + haszonkulcs); haszonkulcs = árrés ÷ (1 − árrés). Az admin felület mindkettőt
+  kiírja, hogy ne legyen félreértés.
 
 ### Rendelések
 - **`orders`**:
@@ -226,3 +237,24 @@ Minden szakasz után: egységtesztek, típusellenőrzés, lint, build, böngész
 2. A kapcsolati URL beállítása a Vercel-projektben `DATABASE_URL` néven (Production és Preview).
 3. `npm run db:migrate` – a séma létrehozása.
 4. Az első admin fiók létrehozása: `npm run db:create-admin`.
+
+
+## Jogosultságok – megvalósítva a 3. szakaszban
+
+Két, egymástól független zár védi az adatokat:
+
+1. **Alkalmazás (adat-hozzáférési réteg, `src/server/dal/`).** Minden függvény ellenőrzi a szerepkört
+   (`ugyfel`, `edzo`, `admin`), és kifejezetten a bejelentkezett felhasználóhoz szűr. Az edzőnél minden ügyfél-
+   lekérdezés előtt ellenőrzi, hogy az ügyfél hozzá van-e rendelve.
+2. **Adatbázis (PostgreSQL szerepkörök és sorszintű biztonság, `drizzle/0001_jogosultsagok.sql`).**
+   - Minden kérés egy tranzakció, amely beállítja a kontextust (szerepkör, felhasználó, ügyfél / edző azonosító),
+     és átvált egy korlátozott adatbázis-szerepkörre: ügyfél és edző → `agora_app`, admin → `agora_staff`.
+   - `agora_app` csak a szükséges oszlopokat olvashatja: nem fér hozzá a jelszó-hash-hez, a munkamenetekhez,
+     a beszerzési árakhoz, az árazási paraméterekhez, a kedvezménykódokhoz és a belső admin-megjegyzésekhez.
+     Étrendet nem írhat.
+   - Sorszintű szabályok (RLS, FORCE): az ügyfél csak a saját sorait, az edző csak a hozzá rendelt ügyfelek
+     étrendjét és rendeléseit látja; szállítási címet az edző nem lát. Kontextus nélkül semmi sem látszik.
+   - Az admin (`agora_staff`) mindent lát és kezel.
+
+Ha az alkalmazásban egy szűrő hibásan maradna ki, az adatbázis akkor sem adja ki más adatait – ezt a
+`src/server/dal/__tests__/permissions.test.ts` nyers SQL-lel is ellenőrzi.

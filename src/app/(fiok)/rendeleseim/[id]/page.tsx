@@ -6,10 +6,8 @@ import { DISPLAY_STATUS, PAYMENT_STATUS, OrderStatusLabel, displayStatus, orderP
 import { orderHistory } from "@/data/customer";
 import { DISCOUNTS, RESTAURANT } from "@/data/ordering";
 import { formatDateShort, formatFt } from "@/lib/format";
-
-export function generateStaticParams() {
-  return orderHistory.map((o) => ({ id: o.id }));
-}
+import { liveCustomer } from "@/server/auth/session";
+import { getMyOrder } from "@/server/dal/customer";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -18,7 +16,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const order = orderHistory.find((o) => o.id === id);
+  const live = await liveCustomer();
+  // Only the signed-in customer's own order: another customer's number is simply "not found".
+  const order = live ? await getMyOrder(live.db, live.user, decodeURIComponent(id)) : orderHistory.find((o) => o.id === id);
   if (!order) notFound();
 
   const discount = DISCOUNTS.find((d) => d.id === order.discount);
@@ -57,7 +57,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       )}
 
       <p className="type-small mt-8 text-muted">
-        Mintaadat. A rendelés tételei, a kiszállítások és az értékelés az adatbázis bekötése után jelennek meg itt.
+        {live
+          ? "A rendelés tételei, a kiszállítások és az értékelés a rendelés bekötése után jelennek meg itt."
+          : "Mintaadat. A rendelés tételei, a kiszállítások és az értékelés az adatbázis bekötése után jelennek meg itt."}
       </p>
     </Screen>
   );

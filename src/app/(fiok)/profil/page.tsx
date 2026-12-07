@@ -6,14 +6,33 @@ import { customer, customerFullName, savedDeliveryPreferences } from "@/data/cus
 import { DELIVERY_TIME_SLOTS, PICKUP_TIME_SLOTS } from "@/data/ordering";
 import { currentDiet } from "@/data/meal-plan";
 import { formatDateLong } from "@/lib/format";
+import { todayIso } from "@/lib/ordering/calendar";
+import { logoutAction } from "@/app/actions/auth";
+import { liveCustomer } from "@/server/auth/session";
+import { getMyAccount, getMyActiveDiet, getMyDeliveryProfile } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Fiók" };
 
-export default function ProfilePage() {
-  const p = savedDeliveryPreferences;
-  const slot = [...DELIVERY_TIME_SLOTS, ...PICKUP_TIME_SLOTS].find((s) => s.id === p.timeSlotId);
-  const deliveryDetail =
-    p.mode === "kiszallitas" ? `Kiszállítás · ${p.address.street} · ${slot?.label}` : `Személyes átvétel · ${slot?.label}`;
+function requestTime() {
+  return Date.now();
+}
+
+export default async function ProfilePage() {
+  const live = await liveCustomer();
+  const [person, p, diet] = live
+    ? await Promise.all([
+        getMyAccount(live.db, live.user),
+        getMyDeliveryProfile(live.db, live.user),
+        getMyActiveDiet(live.db, live.user, todayIso(requestTime())),
+      ])
+    : [{ ...customer }, savedDeliveryPreferences, currentDiet];
+  const fullName = live ? `${person.lastName} ${person.firstName}` : customerFullName;
+  const slot = p && [...DELIVERY_TIME_SLOTS, ...PICKUP_TIME_SLOTS].find((s) => s.id === p.timeSlotId);
+  const deliveryDetail = !p
+    ? "Még nincs megadva"
+    : p.mode === "kiszallitas"
+      ? `Kiszállítás · ${p.address.street} · ${slot?.label}`
+      : `Személyes átvétel · ${slot?.label}`;
 
   return (
     <Screen className="max-w-2xl">
@@ -21,21 +40,21 @@ export default function ProfilePage() {
 
       <div className="mb-9 flex items-center gap-4">
         <span className="type-title flex size-16 shrink-0 items-center justify-center rounded-full bg-forest-800 text-cream">
-          {customer.lastName[0]}
-          {customer.firstName[0]}
+          {person.lastName[0]}
+          {person.firstName[0]}
         </span>
         <div className="min-w-0">
-          <p className="type-title text-ink">{customerFullName}</p>
-          <p className="truncate type-small text-muted">{customer.email}</p>
-          <p className="type-small text-muted">Ügyfél {formatDateLong(customer.memberSince)} óta</p>
+          <p className="type-title text-ink">{fullName}</p>
+          <p className="truncate type-small text-muted">{person.email}</p>
+          <p className="type-small text-muted">Ügyfél {formatDateLong(person.memberSince)} óta</p>
         </div>
       </div>
 
       <div className="flex flex-col gap-7">
         <SettingsGroup title="Beállítások">
-          <SettingsRow href="/profil/adatok" icon={UserRound} title="Személyes adatok" detail={`${customer.email} · ${customer.phone}`} />
+          <SettingsRow href="/profil/adatok" icon={UserRound} title="Személyes adatok" detail={`${person.email} · ${person.phone}`} />
           <SettingsRow href="/szallitas" icon={Truck} title="Szállítás" detail={deliveryDetail} />
-          <SettingsRow href="/etrend-feltoltes" icon={FileText} title="Étrend és feltöltés" detail={`Aktív: ${currentDiet.title}`} />
+          <SettingsRow href="/etrend-feltoltes" icon={FileText} title="Étrend és feltöltés" detail={diet ? `Aktív: ${diet.title}` : "Még nincs jóváhagyott étrend"} />
           <SettingsRow href="/rendeleseim" icon={ReceiptText} title="Rendelések és fizetések" detail="Korábbi rendelések, fizetési állapot" />
         </SettingsGroup>
 
@@ -45,7 +64,11 @@ export default function ProfilePage() {
         </SettingsGroup>
 
         <SettingsGroup>
-          <SettingsRow href="/belepes" icon={LogOut} title="Kijelentkezés" tone="danger" />
+          {live ? (
+            <SettingsRow action={logoutAction} icon={LogOut} title="Kijelentkezés" tone="danger" />
+          ) : (
+            <SettingsRow href="/belepes" icon={LogOut} title="Kijelentkezés" tone="danger" />
+          )}
         </SettingsGroup>
       </div>
     </Screen>

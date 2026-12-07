@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // PGlite (the embedded development database) loads its WebAssembly files from its own package folder.
+  serverExternalPackages: ["@electric-sql/pglite"],
   async headers() {
     return [
       {
