@@ -7,11 +7,13 @@ import type { MealSlot } from "@/lib/types";
  *
  *   ingredient cost = Σ (prescribed amount ÷ yield) × net purchase price
  *   cost            = ingredient cost + labour(meal type) + overhead
- *   net price       = cost × markup
+ *   net price       = cost × (1 + markup rate)      profit mode "haszonkulcs" (markup on cost)
+ *                   = cost ÷ (1 − margin rate)      profit mode "arres" (margin on the net selling price)
  *   gross price     = round up to `roundTo` (net × (1 + VAT)), at least the meal type's minimum
  */
 
 export type SlotMoney = Record<MealSlot, number>;
+export type ProfitMode = "haszonkulcs" | "arres";
 
 export interface PricingParameters {
   /** Labour per portion, net HUF, per meal type. */
@@ -22,8 +24,14 @@ export interface PricingParameters {
   overheadPerPortion: number;
   /** Overhead as a share of the ingredient cost (0.1 = 10%). */
   overheadRate: number;
-  /** Net price = cost × markup. */
-  markup: number;
+  /**
+   * "haszonkulcs" – markup: profit as a share of the cost.     0.5 → net = cost × 1.5
+   * "arres"       – margin: profit as a share of the net price. 0.4 → net = cost ÷ 0.6
+   * Both give the same price when margin = markup ÷ (1 + markup); see profitRates().
+   */
+  profitMode: ProfitMode;
+  /** 0.5 = 50%. With "arres" it must stay below 1. */
+  profitRate: number;
   /** VAT rate (0.27 = 27%). Null until it is set with the accountant (decision D3). */
   vatRate: number | null;
   /** Round the gross price up to this many forints (10 → 2 341 becomes 2 350). */
@@ -53,6 +61,8 @@ export interface MealPriceBreakdown {
   labour: number;
   overhead: number;
   cost: number;
+  /** Profit = net − cost. */
+  profit: number;
   net: number;
   vat: number;
   /** Gross before the minimum price was applied. */
@@ -74,10 +84,27 @@ const roundUp = (value: number, step: number) => {
   return units * step;
 };
 
+/** Net selling price from the cost, by markup ("haszonkulcs") or by margin ("arres"). */
+export function netFromCost(cost: number, mode: ProfitMode, rate: number): number {
+  return mode === "arres" ? cost / (1 - rate) : cost * (1 + rate);
+}
+
+/**
+ * Both readings of one price, for the admin screen: whichever is set, the other is shown too.
+ *   margin = markup ÷ (1 + markup)      markup = margin ÷ (1 − margin)
+ */
+export function profitRates(mode: ProfitMode, rate: number): { haszonkulcs: number; arres: number } {
+  return mode === "arres"
+    ? { arres: rate, haszonkulcs: rate / (1 - rate) }
+    : { haszonkulcs: rate, arres: rate / (1 + rate) };
+}
+
 /** Validates the parameters an admin can edit. Returns Hungarian messages, empty when fine. */
 export function validatePricingParameters(p: PricingParameters): string[] {
   const errors: string[] = [];
-  if (!(p.markup > 0)) errors.push("Az árrés-szorzó legyen pozitív.");
+  if (p.profitMode !== "haszonkulcs" && p.profitMode !== "arres") errors.push("Ismeretlen haszonszámítási mód.");
+  if (!(p.profitRate >= 0)) errors.push("A haszonkulcs / árrés nem lehet negatív.");
+  if (p.profitMode === "arres" && !(p.profitRate < 1)) errors.push("Az árrés 100% alatt legyen.");
   if (p.vatRate !== null && !(p.vatRate >= 0 && p.vatRate < 1)) errors.push("Az ÁFA-kulcs 0 és 100% között legyen.");
   if (!(p.overheadRate >= 0)) errors.push("A rezsi aránya nem lehet negatív.");
   if (!(p.overheadPerPortion >= 0)) errors.push("Az adagonkénti rezsi nem lehet negatív.");
@@ -117,7 +144,7 @@ export function priceMeal(slot: MealSlot, lines: MealLine[], p: PricingParameter
   const labour = p.labourPerSlot[slot];
   const overhead = p.overheadPerPortion + ingredientCost * p.overheadRate;
   const cost = ingredientCost + labour + overhead;
-  const net = cost * p.markup;
+  const net = netFromCost(cost, p.profitMode, p.profitRate);
   const vat = net * p.vatRate;
   const calculatedGross = roundUp(net + vat, p.roundTo);
   const minimum = p.minPricePerSlot[slot];
@@ -131,6 +158,7 @@ export function priceMeal(slot: MealSlot, lines: MealLine[], p: PricingParameter
       labour,
       overhead,
       cost,
+      profit: net - cost,
       net,
       vat,
       calculatedGross,

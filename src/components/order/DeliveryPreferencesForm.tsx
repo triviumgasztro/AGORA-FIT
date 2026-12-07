@@ -172,11 +172,4 @@ export function DeliveryPreferencesForm({
   );
 }
 
-export function validateDeliveryPreferences(value: DeliveryPreferences) {
-  const errors: Partial<Record<"postalCode" | "city" | "street", string>> = {};
-  if (value.mode !== "kiszallitas") return errors;
-  if (!/^\d{4}$/.test(value.address.postalCode)) errors.postalCode = "4 számjegy.";
-  if (!value.address.city.trim()) errors.city = "Add meg a települést.";
-  if (!value.address.street.trim()) errors.street = "Add meg a pontos címet.";
-  return errors;
-}
+export { validateDeliveryPreferences } from "@/lib/delivery-rules";

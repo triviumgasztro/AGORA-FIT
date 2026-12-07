@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canEnableIngredientPricing,
+  netFromCost,
+  profitRates,
   priceMeal,
   validatePricingParameters,
   type PricedIngredient,
@@ -14,7 +16,8 @@ const params: PricingParameters = {
   minPricePerSlot: slots(0),
   overheadPerPortion: 100,
   overheadRate: 0,
-  markup: 1.5,
+  profitMode: "haszonkulcs",
+  profitRate: 0.5,
   vatRate: 0.27,
   roundTo: 10,
 };
@@ -49,7 +52,7 @@ describe("priceMeal", () => {
       ...params,
       overheadPerPortion: 0,
       overheadRate: 0.1,
-      markup: 1,
+      profitRate: 0,
       vatRate: 0,
       roundTo: 1,
     });
@@ -75,7 +78,7 @@ describe("priceMeal", () => {
       ...params,
       labourPerSlot: slots(300),
       overheadPerPortion: 100,
-      markup: 1,
+      profitRate: 0,
     });
     expect(r.ok && r.price.gross).toBe(1270);
   });
@@ -97,7 +100,7 @@ describe("priceMeal", () => {
   });
 
   it("rejects invalid parameters and quantities", () => {
-    expect(priceMeal("ebed", [], { ...params, markup: 0 }).ok).toBe(false);
+    expect(priceMeal("ebed", [], { ...params, profitMode: "arres", profitRate: 1 }).ok).toBe(false);
     expect(priceMeal("ebed", [{ ingredient: ing("x", 100), amount: 0 }], params).ok).toBe(false);
     expect(priceMeal("ebed", [{ ingredient: ing("x", 100, 0), amount: 10 }], params).ok).toBe(false);
   });
@@ -120,5 +123,43 @@ describe("canEnableIngredientPricing", () => {
     ]);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.reasons).toEqual(["Az ÁFA-kulcs még nincs beállítva.", "Ár nélküli alapanyag: Alma."]);
+  });
+});
+
+describe("markup (haszonkulcs) and margin (árrés)", () => {
+  it("are different things for the same number", () => {
+    // 1 000 Ft cost, 40%:
+    expect(netFromCost(1000, "haszonkulcs", 0.4)).toBeCloseTo(1400); // 40% on top of the cost
+    expect(netFromCost(1000, "arres", 0.4)).toBeCloseTo(1666.67, 1); // 40% of the selling price is profit
+  });
+
+  it("convert into each other", () => {
+    // 50% markup = 33.3% margin; 40% margin = 66.7% markup
+    expect(profitRates("haszonkulcs", 0.5).arres).toBeCloseTo(1 / 3);
+    expect(profitRates("arres", 0.4).haszonkulcs).toBeCloseTo(2 / 3);
+    const viaMargin = netFromCost(800, "arres", profitRates("haszonkulcs", 0.25).arres);
+    expect(viaMargin).toBeCloseTo(netFromCost(800, "haszonkulcs", 0.25));
+  });
+
+  it("prices a meal by margin", () => {
+    const r = priceMeal("reggeli", [{ ingredient: ing("x", 1000), amount: 300 }], {
+      ...params,
+      labourPerSlot: slots(300),
+      overheadPerPortion: 0,
+      profitMode: "arres",
+      profitRate: 0.4,
+      vatRate: 0,
+      roundTo: 1,
+    });
+    // cost 600 → net 600 ÷ 0.6 = 1 000; profit 400 = 40% of 1 000
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.price.net).toBeCloseTo(1000);
+    expect(r.price.profit / r.price.net).toBeCloseTo(0.4);
+    expect(r.price.gross).toBe(1000);
+  });
+
+  it("rejects a margin of 100% or more", () => {
+    expect(validatePricingParameters({ ...params, profitMode: "arres", profitRate: 1 })).toContain("Az árrés 100% alatt legyen.");
   });
 });

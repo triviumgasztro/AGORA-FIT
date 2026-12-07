@@ -1,0 +1,235 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, eq, gt, sql } from "drizzle-orm";
+import type { Database } from "@/server/db/connect";
+import { asSystem, type DbContext } from "@/server/db/context";
+import * as t from "@/server/db/schema";
+import { EMAIL_RE, MIN_PASSWORD_LENGTH, PHONE_RE, TRAINER_CODE_RE } from "@/lib/auth-rules";
+import { hashPassword, verifyPassword } from "./password";
+
+/*
+ * Registration, login and database sessions – the parts that do not depend on
+ * Next.js (cookies are handled in ./session.ts). Everything here runs in the
+ * "system" database context; the caller never chooses whose data is touched.
+ */
+
+export const SESSION_DAYS = 30;
+const MAX_FAILED_LOGINS = 5;
+const LOCK_MINUTES = 15;
+
+export type Role = "admin" | "ugyfel" | "edzo";
+
+/** The signed-in user as the rest of the server sees it (no password hash, no token). */
+export interface AuthUser {
+  userId: number;
+  role: Role;
+  email: string;
+  firstName: string;
+  lastName: string;
+  customerId: number | null;
+  trainerId: number | null;
+}
+
+/** The database context for this user's requests. */
+export function contextOf(user: AuthUser): DbContext {
+  if (user.role === "admin") return { role: "admin", userId: user.userId };
+  if (user.role === "edzo") {
+    if (user.trainerId === null) throw new Error("Az edzői fiókhoz nem tartozik edzői adatlap.");
+    return { role: "edzo", userId: user.userId, trainerId: user.trainerId };
+  }
+  if (user.customerId === null) throw new Error("Az ügyfélfiókhoz nem tartozik ügyféladatlap.");
+  return { role: "ugyfel", userId: user.userId, customerId: user.customerId };
+}
+
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/* ------------------------------------------------------------ registration */
+
+export interface RegistrationInput {
+  lastName: string;
+  firstName: string;
+  email: string;
+  phone: string;
+  password: string;
+  passwordConfirm: string;
+  trainerCode: string;
+  acceptTerms: boolean;
+  acceptHealthData: boolean;
+}
+
+export type FieldErrors = Partial<Record<keyof RegistrationInput | "form", string>>;
+
+export function validateRegistration(input: RegistrationInput): FieldErrors {
+  const e: FieldErrors = {};
+  if (!input.lastName.trim()) e.lastName = "Add meg a vezetékneved.";
+  if (!input.firstName.trim()) e.firstName = "Add meg a keresztneved.";
+  if (!EMAIL_RE.test(input.email.trim())) e.email = "Adj meg egy érvényes e-mail-címet.";
+  if (!PHONE_RE.test(input.phone.trim())) e.phone = "Adj meg egy érvényes telefonszámot, pl. +36 30 123 4567.";
+  if (input.password.length < MIN_PASSWORD_LENGTH) e.password = `A jelszó legalább ${MIN_PASSWORD_LENGTH} karakter legyen.`;
+  if (input.password !== input.passwordConfirm) e.passwordConfirm = "A két jelszó nem egyezik.";
+  const code = input.trainerCode.trim().toUpperCase();
+  if (code && !TRAINER_CODE_RE.test(code)) e.trainerCode = "Az ajánlói kód formátuma nem megfelelő.";
+  if (!input.acceptTerms) e.acceptTerms = "A regisztrációhoz el kell fogadnod a feltételeket.";
+  if (!input.acceptHealthData) e.acceptHealthData = "Az étrend feldolgozásához szükséges a hozzájárulásod.";
+  return e;
+}
+
+/** Creates a customer account. A valid trainer code links the customer to that trainer for good (D6). */
+export async function registerCustomer(
+  db: Database,
+  input: RegistrationInput,
+  now = new Date(),
+): Promise<{ ok: true; userId: number } | { ok: false; errors: FieldErrors }> {
+  const errors = validateRegistration(input);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const email = normalizeEmail(input.email);
+  const code = input.trainerCode.trim().toUpperCase();
+  const passwordHash = await hashPassword(input.password);
+  const today = now.toISOString().slice(0, 10);
+
+  return asSystem(db, async (tx) => {
+    const [taken] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, email));
+    if (taken) return { ok: false as const, errors: { email: "Ezzel az e-mail-címmel már van fiók. Lépj be, vagy kérj új jelszót." } };
+
+    let trainerCode: { id: number; trainerId: number } | undefined;
+    if (code) {
+      [trainerCode] = await tx
+        .select({ id: t.trainerCodes.id, trainerId: t.trainerCodes.trainerId })
+        .from(t.trainerCodes)
+        .innerJoin(t.trainers, eq(t.trainers.id, t.trainerCodes.trainerId))
+        .where(
+          and(
+            eq(t.trainerCodes.code, code),
+            eq(t.trainerCodes.active, true),
+            eq(t.trainers.active, true),
+            sql`(${t.trainerCodes.validFrom} is null or ${t.trainerCodes.validFrom} <= ${today})`,
+            sql`(${t.trainerCodes.validTo} is null or ${t.trainerCodes.validTo} >= ${today})`,
+          ),
+        );
+      if (!trainerCode) return { ok: false as const, errors: { trainerCode: "Ezt az ajánlói kódot nem ismerjük, vagy már nem érvényes." } };
+    }
+
+    const [user] = await tx
+      .insert(t.users)
+      .values({ email, passwordHash, role: "ugyfel", lastName: input.lastName.trim(), firstName: input.firstName.trim() })
+      .returning();
+    const [customer] = await tx
+      .insert(t.customers)
+      .values({
+        userId: user.id,
+        phone: input.phone.trim(),
+        acceptedTermsAt: now,
+        acceptedPrivacyAt: now,
+        healthDataConsentAt: now,
+        trainerId: trainerCode?.trainerId ?? null,
+        trainerCodeId: trainerCode?.id ?? null,
+        trainerLinkedAt: trainerCode ? now : null,
+      })
+      .returning();
+    if (trainerCode) {
+      await tx.insert(t.customerTrainerHistory).values({
+        customerId: customer.id,
+        toTrainerId: trainerCode.trainerId,
+        source: "kod",
+        reason: "Regisztráció ajánlói kóddal",
+        changedBy: user.id,
+      });
+    }
+    return { ok: true as const, userId: user.id };
+  });
+}
+
+/* ------------------------------------------------------------------ login */
+
+export type LoginResult =
+  | { ok: true; userId: number }
+  | { ok: false; reason: "hibas" | "zarolva"; until?: Date };
+
+// Verifying against a throw-away hash keeps the timing the same for unknown e-mail addresses.
+let dummyHash: Promise<string> | null = null;
+
+/** Checks the password; after 5 failures in a row the account is locked for 15 minutes. */
+export async function authenticate(db: Database, emailInput: string, password: string, now = new Date()): Promise<LoginResult> {
+  const email = normalizeEmail(emailInput);
+  const [user] = await asSystem(db, (tx) =>
+    tx
+      .select({
+        id: t.users.id,
+        passwordHash: t.users.passwordHash,
+        active: t.users.active,
+        failedLogins: t.users.failedLogins,
+        lockedUntil: t.users.lockedUntil,
+      })
+      .from(t.users)
+      .where(eq(t.users.email, email)),
+  );
+
+  if (!user) {
+    dummyHash ??= hashPassword(randomBytes(16).toString("hex"));
+    await verifyPassword(password, await dummyHash);
+    return { ok: false, reason: "hibas" };
+  }
+  if (user.lockedUntil && user.lockedUntil > now) return { ok: false, reason: "zarolva", until: user.lockedUntil };
+
+  const valid = await verifyPassword(password, user.passwordHash);
+  if (!valid || !user.active) {
+    const failed = user.failedLogins + 1;
+    const lock = failed >= MAX_FAILED_LOGINS;
+    await asSystem(db, (tx) =>
+      tx
+        .update(t.users)
+        .set({ failedLogins: lock ? 0 : failed, lockedUntil: lock ? new Date(now.getTime() + LOCK_MINUTES * 60_000) : null })
+        .where(eq(t.users.id, user.id)),
+    );
+    return { ok: false, reason: "hibas" };
+  }
+
+  await asSystem(db, (tx) =>
+    tx.update(t.users).set({ failedLogins: 0, lockedUntil: null, lastLoginAt: now }).where(eq(t.users.id, user.id)),
+  );
+  return { ok: true, userId: user.id };
+}
+
+/* --------------------------------------------------------------- sessions */
+
+/** Creates a session; returns the raw token for the cookie. Only its SHA-256 hash is stored. */
+export async function createSession(db: Database, userId: number, now = new Date()) {
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(now.getTime() + SESSION_DAYS * 86_400_000);
+  await asSystem(db, (tx) => tx.insert(t.sessions).values({ id: hashToken(token), userId, expiresAt }));
+  return { token, expiresAt };
+}
+
+/** The user behind a session token, or null when it is unknown, expired or the account is disabled. */
+export async function resolveSession(db: Database, token: string | undefined, now = new Date()): Promise<AuthUser | null> {
+  if (!token || token.length > 200) return null;
+  const [row] = await asSystem(db, (tx) =>
+    tx
+      .select({
+        userId: t.users.id,
+        role: t.users.role,
+        email: t.users.email,
+        firstName: t.users.firstName,
+        lastName: t.users.lastName,
+        customerId: t.customers.id,
+        trainerId: t.trainers.id,
+      })
+      .from(t.sessions)
+      .innerJoin(t.users, eq(t.users.id, t.sessions.userId))
+      .leftJoin(t.customers, eq(t.customers.userId, t.users.id))
+      .leftJoin(t.trainers, and(eq(t.trainers.userId, t.users.id), eq(t.trainers.active, true)))
+      .where(and(eq(t.sessions.id, hashToken(token)), gt(t.sessions.expiresAt, now), eq(t.users.active, true))),
+  );
+  return row ?? null;
+}
+
+export async function deleteSession(db: Database, token: string | undefined) {
+  if (!token) return;
+  await asSystem(db, (tx) => tx.delete(t.sessions).where(eq(t.sessions.id, hashToken(token))));
+}
+
+/** Signs the user out everywhere (e.g. after a password change or when an admin disables the account). */
+export async function deleteUserSessions(db: Database, userId: number) {
+  await asSystem(db, (tx) => tx.delete(t.sessions).where(eq(t.sessions.userId, userId)));
+}

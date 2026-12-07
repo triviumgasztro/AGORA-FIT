@@ -5,8 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1796678568406,
+      "when": 1796679128590,
       "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796679129413,
+      "tag": "0001_jogosultsagok",
       "breakpoints": true
     }
   ]

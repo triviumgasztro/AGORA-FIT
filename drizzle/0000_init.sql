@@ -9,6 +9,7 @@ CREATE TYPE "public"."order_status" AS ENUM('leadva', 'visszaigazolva', 'teljesi
 CREATE TYPE "public"."packaging" AS ENUM('komposztalhato', 'visszavalthato');--> statement-breakpoint
 CREATE TYPE "public"."payment_status" AS ENUM('fizetesre_var', 'fizetve', 'visszateritve');--> statement-breakpoint
 CREATE TYPE "public"."pricing_mode" AS ENUM('mintaar', 'alapanyag');--> statement-breakpoint
+CREATE TYPE "public"."profit_mode" AS ENUM('haszonkulcs', 'arres');--> statement-breakpoint
 CREATE TYPE "public"."role" AS ENUM('admin', 'ugyfel', 'edzo');--> statement-breakpoint
 CREATE TYPE "public"."trainer_link_source" AS ENUM('kod', 'admin');--> statement-breakpoint
 CREATE TYPE "public"."unit" AS ENUM('g', 'ml');--> statement-breakpoint
@@ -220,7 +221,8 @@ CREATE TABLE "pricing_settings" (
 	"min_price_per_slot" jsonb NOT NULL,
 	"overhead_per_portion" integer DEFAULT 0 NOT NULL,
 	"overhead_rate" numeric(5, 4) DEFAULT 0 NOT NULL,
-	"markup" numeric(6, 3) DEFAULT 1 NOT NULL,
+	"profit_mode" "profit_mode" DEFAULT 'haszonkulcs' NOT NULL,
+	"profit_rate" numeric(6, 4) DEFAULT 0 NOT NULL,
 	"vat_rate" numeric(5, 4),
 	"round_to" integer DEFAULT 10 NOT NULL,
 	"packaging_per_meal" jsonb NOT NULL,
@@ -231,7 +233,8 @@ CREATE TABLE "pricing_settings" (
 	"created_by" integer,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "pricing_settings_vat_range" CHECK ("pricing_settings"."vat_rate" is null or ("pricing_settings"."vat_rate" >= 0 and "pricing_settings"."vat_rate" < 1)),
-	CONSTRAINT "pricing_settings_markup_pos" CHECK ("pricing_settings"."markup" > 0)
+	CONSTRAINT "pricing_settings_profit_nonneg" CHECK ("pricing_settings"."profit_rate" >= 0),
+	CONSTRAINT "pricing_settings_margin_lt1" CHECK ("pricing_settings"."profit_mode" <> 'arres' or "pricing_settings"."profit_rate" < 1)
 );
 --> statement-breakpoint
 CREATE TABLE "recipe_items" (

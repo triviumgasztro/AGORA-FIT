@@ -1,5 +1,5 @@
 {
-  "id": "64fd33b9-248e-48c4-b191-9f7e8c6ef312",
+  "id": "cf09adfb-2e71-4cc1-b357-20bab0fc2281",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1832,12 +1832,20 @@
           "notNull": true,
           "default": 0
         },
-        "markup": {
-          "name": "markup",
-          "type": "numeric(6, 3)",
+        "profit_mode": {
+          "name": "profit_mode",
+          "type": "profit_mode",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": 1
+          "default": "'haszonkulcs'"
+        },
+        "profit_rate": {
+          "name": "profit_rate",
+          "type": "numeric(6, 4)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "vat_rate": {
           "name": "vat_rate",
@@ -1939,9 +1947,13 @@
           "name": "pricing_settings_vat_range",
           "value": "\"pricing_settings\".\"vat_rate\" is null or (\"pricing_settings\".\"vat_rate\" >= 0 and \"pricing_settings\".\"vat_rate\" < 1)"
         },
-        "pricing_settings_markup_pos": {
-          "name": "pricing_settings_markup_pos",
-          "value": "\"pricing_settings\".\"markup\" > 0"
+        "pricing_settings_profit_nonneg": {
+          "name": "pricing_settings_profit_nonneg",
+          "value": "\"pricing_settings\".\"profit_rate\" >= 0"
+        },
+        "pricing_settings_margin_lt1": {
+          "name": "pricing_settings_margin_lt1",
+          "value": "\"pricing_settings\".\"profit_mode\" <> 'arres' or \"pricing_settings\".\"profit_rate\" < 1"
         }
       },
       "isRLSEnabled": false
@@ -2524,6 +2536,14 @@
       "values": [
         "mintaar",
         "alapanyag"
+      ]
+    },
+    "public.profit_mode": {
+      "name": "profit_mode",
+      "schema": "public",
+      "values": [
+        "haszonkulcs",
+        "arres"
       ]
     },
     "public.role": {

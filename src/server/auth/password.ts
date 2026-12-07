@@ -17,7 +17,7 @@ function scrypt(password: string, salt: Buffer, options: ScryptOptions): Promise
   );
 }
 
-export const MIN_PASSWORD_LENGTH = 10;
+export { MIN_PASSWORD_LENGTH } from "@/lib/auth-rules";
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);

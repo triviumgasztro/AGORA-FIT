@@ -77,6 +77,7 @@ export const discountTypeEnum = pgEnum("discount_type", [
 ]);
 export const discountKindEnum = pgEnum("discount_kind", ["szazalek", "fix"]);
 export const pricingModeEnum = pgEnum("pricing_mode", ["mintaar", "alapanyag"]);
+export const profitModeEnum = pgEnum("profit_mode", ["haszonkulcs", "arres"]);
 export const trainerLinkSourceEnum = pgEnum("trainer_link_source", [
   "kod",
   "admin",
@@ -414,10 +415,13 @@ export const pricingSettings = pgTable(
     })
       .notNull()
       .default(0),
-    /** Net price = cost × markup. */
-    markup: numeric("markup", { precision: 6, scale: 3, mode: "number" })
-      .notNull()
-      .default(1),
+    /**
+     * How the profit is set (see src/lib/ordering/ingredient-pricing.ts):
+     *   "haszonkulcs" (markup on cost):   net = cost × (1 + rate)   – 0.5 → +50% on top of the cost
+     *   "arres" (margin on the net price): net = cost ÷ (1 − rate)   – 0.4 → 40% of the net price is profit
+     */
+    profitMode: profitModeEnum("profit_mode").notNull().default("haszonkulcs"),
+    profitRate: numeric("profit_rate", { precision: 6, scale: 4, mode: "number" }).notNull().default(0),
     /** VAT rate (0.27 = 27%). Null = to be set with the accountant (D3). */
     vatRate: numeric("vat_rate", { precision: 5, scale: 4, mode: "number" }),
     roundTo: integer("round_to").notNull().default(10),
@@ -442,7 +446,9 @@ export const pricingSettings = pgTable(
       "pricing_settings_vat_range",
       sql`${t.vatRate} is null or (${t.vatRate} >= 0 and ${t.vatRate} < 1)`,
     ),
-    check("pricing_settings_markup_pos", sql`${t.markup} > 0`),
+    check("pricing_settings_profit_nonneg", sql`${t.profitRate} >= 0`),
+    // A margin of 100% or more is impossible (division by zero / negative price).
+    check("pricing_settings_margin_lt1", sql`${t.profitMode} <> 'arres' or ${t.profitRate} < 1`),
   ],
 );
 
