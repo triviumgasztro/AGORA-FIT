@@ -43,7 +43,7 @@ export function DaySheet({
       footer={
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[13px] text-muted">{kept.length} / 5 étkezés</p>
+            <p className="type-small text-muted">{kept.length} / 5 étkezés</p>
             <p className="type-title text-ink tabular">{formatFt(subtotal)}</p>
           </div>
           <Button onClick={onClose} className="min-w-28">
@@ -74,21 +74,21 @@ export function DaySheet({
                     alt=""
                     slot={line.slot}
                     sizes="56px"
-                    className={cn("size-14 shrink-0 rounded-xl transition-opacity duration-150", !on && "opacity-45")}
+                    className={cn("size-16 shrink-0 rounded-2xl transition-opacity duration-150", !on && "opacity-45")}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[12.5px] text-muted">
+                    <span className="type-small block text-muted">
                       {time} · {MEAL_SLOTS.find((s) => s.id === line.slot)?.label}
                     </span>
                     <span
                       className={cn(
-                        "mt-0.5 block text-[14.5px] font-medium leading-snug transition-colors duration-150",
+                        "type-body mt-0.5 block font-medium leading-snug transition-colors duration-150",
                         on ? "text-ink" : "text-muted line-through decoration-sand-300",
                       )}
                     >
                       {line.meal?.name ?? "Nincs előírt étkezés"}
                     </span>
-                    <span className="mt-0.5 block text-[13px] text-ink-soft tabular">{formatFt(line.unitPrice)}</span>
+                    <span className="type-small mt-0.5 block text-ink-soft tabular">{formatFt(line.unitPrice)}</span>
                   </span>
                   <span
                     aria-hidden
@@ -105,14 +105,14 @@ export function DaySheet({
           })}
         </ul>
       </fieldset>
-      <p className="mt-4 text-[13px] text-muted">
+      <p className="type-small mt-4 text-muted">
         Az ételeket és a mennyiségeket az edződ étrendje adja, ezeken nem lehet változtatni – csak azt, mely étkezéseket
         kéred.
       </p>
       <button
         type="button"
         onClick={onRemove}
-        className="press mt-5 text-[14px] font-medium text-danger hover:underline"
+        className="press type-body mt-5 font-medium text-danger hover:underline"
       >
         Nap eltávolítása a rendelésből
       </button>

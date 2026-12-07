@@ -4,6 +4,7 @@ import { ViewTransition, addTransitionType, startTransition, useMemo, useState, 
 import { Check, ChevronLeft, ChevronRight, ShieldCheck, Store, Truck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/app/Sheet";
+import { MealImage, mealTone } from "@/components/meals/MealImage";
 import { MealSheet } from "@/components/meals/MealSheet";
 import { MEAL_SLOTS, currentDiet, dayLabel } from "@/data/meal-plan";
 import {
@@ -81,43 +82,38 @@ function describePeriod(dates: string[]): string {
   return `${dates.length} nap · ${formatDateRange(first, last)}`;
 }
 
-/** Thin three-part progress with step names; finished steps can be revisited. */
+/** "1 / 3 · Napok" over a three-part bar; finished steps can be revisited. */
 function StepProgress({ step, onSelect }: { step: number; onSelect: (i: number) => void }) {
   return (
-    <ol className="grid grid-cols-3 gap-2" aria-label="Rendelés lépései">
-      {STEPS.map((s, i) => {
-        const done = i < step;
-        const current = i === step;
-        return (
+    <nav aria-label="Rendelés lépései">
+      <p className="type-small text-muted" aria-live="polite">
+        <b className="font-semibold text-ink">{step + 1}</b> / {STEPS.length} · {STEPS[step].label}
+      </p>
+      <ol className="mt-3 grid grid-cols-3 gap-1.5">
+        {STEPS.map((s, i) => (
           <li key={s.label}>
             <button
               type="button"
               disabled={i > step}
               onClick={() => onSelect(i)}
-              aria-current={current ? "step" : undefined}
-              className="group flex w-full flex-col gap-2 text-left disabled:cursor-default"
+              aria-current={i === step ? "step" : undefined}
+              aria-label={`${i + 1}. ${s.label}`}
+              className="group block w-full py-2 disabled:cursor-default"
             >
-              <span className="h-[3px] w-full overflow-hidden rounded-full bg-sand-200">
+              <span className="block h-[3px] w-full overflow-hidden rounded-full bg-sand-200">
                 <span
                   className={cn(
                     "block h-full origin-left rounded-full bg-forest-800 transition-transform duration-300 ease-[var(--ease-out-soft)]",
                     i <= step ? "scale-x-100" : "scale-x-0",
+                    i < step && "group-hover:bg-forest-600",
                   )}
                 />
               </span>
-              <span
-                className={cn(
-                  "text-[12.5px] font-medium transition-colors",
-                  current ? "text-ink" : done ? "text-forest-800 group-hover:underline" : "text-muted",
-                )}
-              >
-                {i + 1}. {s.label}
-              </span>
             </button>
           </li>
-        );
-      })}
-    </ol>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
@@ -148,6 +144,7 @@ function DayCell({
           : chosen
             ? `${mealCount} étkezés kiválasztva, koppints a szerkesztéshez`
             : "nincs kiválasztva";
+  const filled = open && chosen ? mealCount : 0;
   return (
     <button
       type="button"
@@ -155,26 +152,32 @@ function DayCell({
       data-state={open ? (chosen ? "chosen" : "open") : day.status}
       disabled={!open}
       onClick={onPress}
-      aria-label={`${name}: ${state}`}
+      aria-label={`${name}${isToday ? " (ma)" : ""}: ${state}`}
       title={open ? `Rendelési határidő: ${deadlineText(day.date)}` : undefined}
-      className={cn(
-        "relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-full text-[15px] tabular transition-[background-color,color,transform] duration-150 ease-[var(--ease-out-soft)]",
-        open && "press cursor-pointer",
-        open && chosen && "bg-forest-800 font-semibold text-cream",
-        open && !chosen && "bg-white font-medium text-ink shadow-[inset_0_0_0_1px_var(--color-sand-200)] hover:shadow-[inset_0_0_0_1px_var(--color-sand-300)]",
-        day.status === "lezarult" && "text-sand-300 line-through decoration-1",
-        (day.status === "kesobb" || day.status === "nincs_etrend") && "text-sand-300",
-      )}
+      className={cn("group flex w-full flex-col items-center gap-[5px]", open && "press cursor-pointer")}
     >
-      {dayOfMonth(day.date)}
-      {open && chosen && mealCount < 5 && (
-        <span className="absolute -right-0.5 -top-0.5 flex size-[18px] items-center justify-center rounded-full bg-brass text-[10px] font-bold text-white">
-          {mealCount}
-        </span>
-      )}
-      {isToday && (
-        <span aria-hidden className={cn("absolute bottom-1.5 size-1 rounded-full", chosen ? "bg-cream" : "bg-forest-800")} />
-      )}
+      <span
+        className={cn(
+          "flex aspect-square w-full max-w-11 items-center justify-center rounded-full font-display text-[1.0625rem] font-medium tabular transition-[background-color,color,box-shadow] duration-200 ease-[var(--ease-out-soft)]",
+          open && chosen && "animate-pop bg-forest-800 text-cream shadow-[0_8px_16px_-10px_rgb(26_73_63/0.8)]",
+          open && !chosen && "bg-white text-ink shadow-[inset_0_0_0_1px_var(--color-sand-200)] group-hover:shadow-[inset_0_0_0_1px_var(--color-sand-300)]",
+          open && !chosen && isToday && "shadow-[inset_0_0_0_1.5px_var(--color-brass)]",
+          day.status === "lezarult" && "text-sand-300 line-through decoration-1",
+          (day.status === "kesobb" || day.status === "nincs_etrend") && "text-sand-300",
+        )}
+      >
+        {dayOfMonth(day.date)}
+      </span>
+      {/* One dot per meal of the day; filled ones are ordered. */}
+      <span aria-hidden className={cn("flex h-1 gap-[2.5px]", !open && "invisible")}>
+        {MEAL_SLOTS.map((slot, i) => (
+          <i
+            key={slot.id}
+            className={cn("size-1 rounded-full", i < filled ? "animate-pop bg-forest-800" : "bg-sand-200")}
+            style={i < filled ? { animationDelay: `${i * 40}ms` } : undefined}
+          />
+        ))}
+      </span>
     </button>
   );
 }
@@ -338,7 +341,7 @@ export function OrderFlow() {
 
         <ViewTransition key={step} enter={stepMap} exit={stepMap} default="none">
           <div className="pt-8">
-            <div className="mb-6 flex items-center gap-1">
+            <div className="mb-7 flex items-center gap-1">
               {step > 0 && (
                 <button
                   type="button"
@@ -365,7 +368,7 @@ export function OrderFlow() {
                   <section aria-label="Naptár">
                     <div className="grid grid-cols-7 gap-1.5 pb-1 sm:gap-2.5" aria-hidden>
                       {WEEKDAY_HEADS.map((h) => (
-                        <span key={h} className="text-center text-[12px] font-medium text-muted">
+                        <span key={h} className="eyebrow text-center">
                           {h}
                         </span>
                       ))}
@@ -374,36 +377,36 @@ export function OrderFlow() {
                       const open = openDates(w);
                       const inWeek = open.filter((d) => d in chosen).length;
                       return (
-                        <div key={w.id} className="mt-3" data-week={w.id}>
-                          <div className="mb-2 flex items-baseline justify-between gap-3">
-                            <p className="text-[12.5px] text-muted">
-                              <span className="font-semibold text-ink-soft">{w.weekNumber}. hét</span> ·{" "}
+                        <div key={w.id} className="mt-4" data-week={w.id}>
+                          <div className="mb-2.5 flex items-baseline justify-between gap-3">
+                            <p className="type-small text-muted">
+                              <span className="font-medium text-ink-soft">{w.weekNumber}. hét</span> ·{" "}
                               {weekRange(w.from, w.to)}
                             </p>
                             {open.length > 0 && (
-                              <div className="flex shrink-0 gap-3 text-[12.5px] font-medium text-forest-800">
+                              <div className="flex shrink-0 gap-1.5">
                                 {inWeek > 0 ? (
-                                  <button type="button" className="press hover:underline" onClick={() => setWeekDays(w, () => false)}>
+                                  <button type="button" className={"press h-7 rounded-full bg-white px-3 text-[12.5px] font-medium text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)] transition-colors hover:text-ink"} onClick={() => setWeekDays(w, () => false)}>
                                     Hét törlése
                                   </button>
                                 ) : (
                                   <button
                                     type="button"
-                                    className="press hover:underline"
+                                    className={"press h-7 rounded-full bg-white px-3 text-[12.5px] font-medium text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)] transition-colors hover:text-ink"}
                                     onClick={() => setWeekDays(w, (d) => !["szombat", "vasarnap"].includes(dayKeyOf(d)))}
                                   >
                                     Hétköznapok
                                   </button>
                                 )}
                                 {inWeek < open.length && (
-                                  <button type="button" className="press hover:underline" onClick={() => setWeekDays(w, () => true)}>
+                                  <button type="button" className="press h-7 rounded-full bg-forest-800 px-3 text-[12.5px] font-medium text-cream" onClick={() => setWeekDays(w, () => true)}>
                                     Teljes hét
                                   </button>
                                 )}
                               </div>
                             )}
                           </div>
-                          <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+                          <div className="grid grid-cols-7 justify-items-center gap-1.5 sm:gap-2.5">
                             {w.days.map((d) => (
                               <DayCell
                                 key={d.date}
@@ -418,9 +421,9 @@ export function OrderFlow() {
                         </div>
                       );
                     })}
-                    {errors.dates && <p className="mt-3 text-[13px] text-danger">{errors.dates}</p>}
+                    {errors.dates && <p className="type-small mt-3 text-danger">{errors.dates}</p>}
 
-                    <p className="mt-5 text-[13px] leading-relaxed text-muted">
+                    <p className="type-small mt-5 leading-relaxed text-muted">
                       {earliest ? (
                         <>
                           <span className="font-medium text-ink-soft">
@@ -429,39 +432,61 @@ export function OrderFlow() {
                           </span>{" "}
                         </>
                       ) : null}
-                      {ORDER_DEADLINE_RULE} Egy napra koppintva kiválasztod, a kijelölt napra újra koppintva
-                      étkezésenként szabhatod.
+                      {ORDER_DEADLINE_RULE} Koppints egy napra a kiválasztáshoz – a pontok mutatják, hány étkezést kérsz
+                      aznap. A kijelölt napra újra koppintva étkezésenként szabhatod.
                     </p>
                   </section>
                 )}
 
                 {closedChosen.length > 0 && (
-                  <p role="status" className="rounded-[var(--radius-control)] bg-brass-light px-4 py-3 text-[13.5px] text-[#5f4718]">
+                  <p role="status" className="rounded-[var(--radius-control)] bg-brass-light px-4 py-3 text-[13px] text-[#5f4718]">
                     <span className="font-semibold">Lejárt a határidő.</span> Erre a napra már nem lehet rendelni, ezért
                     kikerült a rendelésből: {closedChosen.map(dateWithDay).join(", ")}.
                   </p>
                 )}
 
                 <fieldset>
-                  <legend className="type-title text-ink">Étkezések minden napra</legend>
-                  <p className="mt-1 text-[13.5px] text-muted">
+                  <legend className="type-title flex w-full items-baseline justify-between gap-3 text-ink">
+                    Étkezések minden napra
+                    <span className="type-small font-sans text-muted tabular">{defaultSlots.length} / 5</span>
+                  </legend>
+                  <p className="type-small mt-1 text-muted">
                     Minden kiválasztott napra érvényes; napokra lebontva a napra koppintva állíthatod.
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-4 grid grid-cols-5 gap-2 sm:flex sm:gap-5">
                     {MEAL_SLOTS.map((s) => {
                       const on = defaultSlots.includes(s.id);
+                      const meal = currentDiet.days[0]?.meals.find((m) => m.slot === s.id);
                       return (
                         <label
                           key={s.id}
-                          className={cn(
-                            "press flex h-10 cursor-pointer items-center gap-1.5 rounded-full pl-3 pr-4 text-[14px] font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-forest-700",
-                            on ? "bg-forest-800 text-cream" : "bg-white text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)]",
-                          )}
+                          className="press flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-forest-700 sm:w-16"
                         >
                           <input type="checkbox" name="slots" value={s.id} checked={on} onChange={() => toggleDefaultSlot(s.id)} className="sr-only" />
-                          <Check className={cn("size-4 transition-opacity", on ? "opacity-100" : "opacity-30")} strokeWidth={2} aria-hidden />
-                          {s.label}
-                          <span className={cn("text-[12.5px] tabular", on ? "text-cream/70" : "text-muted")}>{formatFt(mealPrice(s.id))}</span>
+                          <span className="relative">
+                            <MealImage
+                              src={meal?.image}
+                              alt=""
+                              slot={s.id}
+                              sizes="60px"
+                              className={cn(
+                                "size-[52px] rounded-full transition-[opacity,box-shadow] duration-200 sm:size-[58px]",
+                                on
+                                  ? "shadow-[0_0_0_2px_var(--color-cream),0_0_0_3.5px_var(--color-forest-800)]"
+                                  : "opacity-50 shadow-[0_0_0_2px_var(--color-cream),0_0_0_3px_var(--color-sand-200)]",
+                              )}
+                            />
+                            {on && (
+                              <span
+                                aria-hidden
+                                className="absolute -bottom-px -right-px flex size-5 animate-pop items-center justify-center rounded-full bg-forest-800 text-cream shadow-[0_0_0_2px_var(--color-cream)]"
+                              >
+                                <Check className="size-3" strokeWidth={2.6} />
+                              </span>
+                            )}
+                          </span>
+                          <span className={cn("text-[12.5px] font-medium leading-tight", on ? "text-ink" : "text-muted")}>{s.label}</span>
+                          <span className="-mt-1 text-[11px] text-muted tabular">{formatFt(mealPrice(s.id))}</span>
                         </label>
                       );
                     })}
@@ -474,7 +499,7 @@ export function OrderFlow() {
                       <h3 id="basket-title" className="type-title text-ink">
                         Kiválasztva · {orderedDates.length} nap, {quote.mealCount} adag
                       </h3>
-                      <button type="button" onClick={() => update(() => ({}))} className="press text-[13px] font-medium text-forest-800 hover:underline">
+                      <button type="button" onClick={() => update(() => ({}))} className="press type-small font-medium text-forest-800 hover:underline">
                         Ürítés
                       </button>
                     </div>
@@ -483,17 +508,17 @@ export function OrderFlow() {
                         const slots = chosen[date];
                         const sum = slots.reduce((s, slot) => s + mealPrice(slot), 0);
                         return (
-                          <li key={date} className="border-b border-sand-200 last:border-0">
+                          <li key={date} className="border-b border-sand-200/70 last:border-0">
                             <button
                               type="button"
                               onClick={() => setOpenDay(date)}
-                              className="press flex w-full items-center gap-3 py-3.5 text-left"
+                              className="press flex w-full items-center gap-3 py-3 text-left"
                             >
                               <span className="min-w-0 flex-1">
-                                <span className="block text-[15px] font-medium text-ink">
+                                <span className="type-body block font-medium text-ink">
                                   {dayLabel(dayKeyOf(date))}, {formatDateShort(date)}
                                 </span>
-                                <span className={cn("block text-[13px]", slots.length === 0 ? "text-danger" : "text-muted")}>
+                                <span className={cn("type-small block", slots.length === 0 ? "text-danger" : "text-muted")}>
                                   {slots.length === 0
                                     ? "Nincs kiválasztott étkezés"
                                     : slots.length === 5
@@ -501,7 +526,7 @@ export function OrderFlow() {
                                       : MEAL_SLOTS.filter((s) => slots.includes(s.id)).map((s) => s.label).join(", ")}
                                 </span>
                               </span>
-                              <span className="shrink-0 text-[14px] font-semibold text-ink tabular">{formatFt(sum)}</span>
+                              <span className="type-small shrink-0 font-medium text-ink tabular">{formatFt(sum)}</span>
                               <ChevronRight className="size-4 shrink-0 text-sand-300" aria-hidden />
                             </button>
                           </li>
@@ -511,10 +536,10 @@ export function OrderFlow() {
                   </section>
                 )}
                 {(errors.slots || errors.minimum) && (
-                  <p className="-mt-6 text-[13px] text-danger">{errors.slots ?? errors.minimum}</p>
+                  <p className="type-small -mt-6 text-danger">{errors.slots ?? errors.minimum}</p>
                 )}
 
-                <p className="text-[13px] leading-relaxed text-muted">
+                <p className="type-small leading-relaxed text-muted">
                   <span className="font-medium text-ink-soft">{currentDiet.title}:</span> minden étkezést az edződ
                   előírása szerint, csere és mennyiségi módosítás nélkül készítünk el. A minimális rendelési érték{" "}
                   {formatFt(MIN_ORDER_VALUE)}.
@@ -526,38 +551,39 @@ export function OrderFlow() {
             {step === 1 && (
               <div className="flex flex-col gap-10">
                 <section aria-labelledby="fulfilment-title">
-                  <h3 id="fulfilment-title" className="eyebrow mb-2">
+                  <h3 id="fulfilment-title" className="eyebrow mb-2.5">
                     Átvétel
                   </h3>
                   <button
                     type="button"
                     onClick={() => setDeliveryOpen(true)}
-                    className="press flex w-full items-center gap-4 rounded-[var(--radius-photo)] bg-white p-4 text-left shadow-[0_1px_2px_rgb(16_22_20/0.04),0_8px_24px_-16px_rgb(16_22_20/0.16)]"
+                    className="press surface flex w-full items-center gap-4 p-[18px] text-left"
                   >
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-forest-50 text-forest-800">
                       {isDelivery ? <Truck className="size-5" strokeWidth={1.5} aria-hidden /> : <Store className="size-5" strokeWidth={1.5} aria-hidden />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-ink">
-                        {isDelivery ? "Kiszállítás" : "Személyes átvétel"} · {timeSlot?.label ?? "nincs idősáv"}
+                      <span className="type-body block font-medium text-ink">
+                        {isDelivery ? "Kiszállítás" : "Személyes átvétel"}{" "}
+                        <span className="whitespace-nowrap tabular">· {timeSlot?.label ?? "nincs idősáv"}</span>
                       </span>
-                      <span className="mt-0.5 block truncate text-[13px] text-muted">{place}</span>
-                      <span className="block text-[13px] text-muted">
+                      <span className="type-small mt-0.5 block truncate text-muted">{place}</span>
+                      <span className="type-small block text-muted">
                         {packaging?.label}
                         {orderedDates.length > 1 && frequency ? ` · ${frequency.label.toLowerCase()}` : ""}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[14px] font-medium text-forest-800">Módosítás</span>
+                    <span className="type-small shrink-0 font-medium text-forest-800">Módosítás</span>
                   </button>
                   {deliveryErrors.length > 0 && (
-                    <p className="mt-2 text-[13px] text-danger">{deliveryErrors.join(" ")}</p>
+                    <p className="type-small mt-2 text-danger">{deliveryErrors.join(" ")}</p>
                   )}
-                  <p className="mt-2 text-[13px] text-muted">A mentett beállításaidat töltöttük be; itt csak erre a rendelésre módosítod.</p>
+                  <p className="type-small mt-2.5 text-muted">A mentett beállításaidat töltöttük be; itt csak erre a rendelésre módosítod.</p>
                 </section>
 
                 <section aria-labelledby="discount-title">
-                  <h3 id="discount-title" className="eyebrow mb-1">
-                    Kedvezmény
+                  <h3 id="discount-title" className="eyebrow mb-2">
+                    Kedvezmény · egy választható
                   </h3>
                   <DiscountSelector
                     value={effectiveDiscount}
@@ -571,7 +597,7 @@ export function OrderFlow() {
                     amounts={amounts}
                     prepaidAvailable={prepaidAvailable}
                   />
-                  {errors.discount && <p className="mt-3 text-[13px] text-danger">{errors.discount}</p>}
+                  {errors.discount && <p className="type-small mt-3 text-danger">{errors.discount}</p>}
                 </section>
               </div>
             )}
@@ -579,6 +605,21 @@ export function OrderFlow() {
             {/* --------------------------------------------------- 3. Áttekintés */}
             {step === 2 && (
               <div className="flex flex-col gap-9">
+                {/* The total first – large, characterful. */}
+                <div>
+                  <p className="eyebrow">{periodLabel}</p>
+                  <p key={quote.total} className="animate-fade mt-2.5 tabular">
+                    <span className="type-display text-[2.75rem] leading-none text-ink">
+                      {formatFt(quote.total).replace(/\s*Ft$/, "")}
+                    </span>{" "}
+                    <span className="type-title text-muted">Ft</span>
+                  </p>
+                  <p className="type-small mt-2 text-muted">
+                    {quote.mealCount} adag · {orderedDates.length} nap ·{" "}
+                    {isDelivery ? "kiszállítás" : "személyes átvétel"} {timeSlot?.label ?? ""}
+                  </p>
+                </div>
+
                 <dl>
                   {[
                     { label: "Rendelés", value: periodLabel, edit: 0 },
@@ -596,12 +637,12 @@ export function OrderFlow() {
                       edit: 1,
                     },
                   ].map((row) => (
-                    <div key={row.label} className="flex items-start gap-4 border-b border-sand-200 py-3.5 first:pt-0">
+                    <div key={row.label} className="flex items-start gap-4 border-b border-sand-200/70 py-3 first:pt-0 last:border-0">
                       <div className="min-w-0 flex-1">
-                        <dt className="text-[13px] text-muted">{row.label}</dt>
-                        <dd className="mt-0.5 text-[15px] text-ink">{row.value}</dd>
+                        <dt className="type-small text-muted">{row.label}</dt>
+                        <dd className="type-body mt-0.5 text-ink">{row.value}</dd>
                       </div>
-                      <button type="button" onClick={() => goTo(row.edit)} className="press shrink-0 pt-0.5 text-[13.5px] font-medium text-forest-800 hover:underline">
+                      <button type="button" onClick={() => goTo(row.edit)} className="press type-small shrink-0 pt-0.5 font-medium text-forest-800 hover:underline">
                         Módosítás
                       </button>
                     </div>
@@ -612,15 +653,15 @@ export function OrderFlow() {
                   <h3 id="lines-title" className="type-title text-ink">
                     Étkezések · {quote.mealCount} adag
                   </h3>
-                  <p className="mt-1 text-[13.5px] text-muted">Pontosan az előírt összetevőkből és mennyiségekben. Koppints egy étkezésre a részletekért.</p>
+                  <p className="type-small mt-1 text-muted">Pontosan az előírt összetevőkből és mennyiségekben. Koppints egy étkezésre a részletekért.</p>
                   {quote.lines.length > 0 ? (
                     <ReviewDays lines={quote.lines} onMeal={(meal, when) => setMealDetail({ meal, when })} />
                   ) : (
-                    <p className="mt-3 text-sm text-muted">Nincs kiválasztott étkezés.</p>
+                    <p className="type-small mt-3 text-muted">Nincs kiválasztott étkezés.</p>
                   )}
                 </section>
 
-                <dl className="text-[14.5px]">
+                <dl className="type-body border-t border-sand-200 pt-3">
                   {[
                     ["Részösszeg (ételek)", formatFt(quote.mealsSubtotal)],
                     ...(quote.packagingTotal > 0 ? [["Csomagolás", formatFt(quote.packagingTotal)]] : []),
@@ -632,20 +673,20 @@ export function OrderFlow() {
                       ? quote.discounts.map((d) => [discountLabel(d, quote.mealsSubtotal), `−${formatFt(d.amount)}`])
                       : [["Kedvezmény", "—"]]),
                   ].map(([label, value]) => (
-                    <div key={label} className="flex items-baseline justify-between gap-4 py-1.5">
+                    <div key={label} className="flex items-baseline justify-between gap-4 py-[7px]">
                       <dt className="text-ink-soft">{label}</dt>
                       <dd className={cn("shrink-0 font-medium tabular", value.startsWith("−") ? "text-brass" : "text-ink")}>{value}</dd>
                     </div>
                   ))}
                   <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-3">
-                    <dt className="font-semibold text-ink">Végösszeg</dt>
+                    <dt className="font-medium text-ink">Végösszeg</dt>
                     <dd className="type-title whitespace-nowrap text-forest-800 tabular">{formatFt(quote.total)}</dd>
                   </div>
-                  <p className="mt-1 text-[12.5px] text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
+                  <p className="type-small mt-1 text-muted">Bruttó árak. A végleges összeget a rendelés véglegesítésekor számoljuk ki.</p>
                 </dl>
 
                 {finalErrors.length > 0 && (
-                  <div role="alert" className="rounded-[var(--radius-control)] bg-brass-light px-4 py-3 text-[13.5px] text-[#5f4718]">
+                  <div role="alert" className="type-small rounded-[1.25rem] bg-brass-light px-4 py-3 text-[#5f4718]">
                     <p className="font-semibold">A rendelés így nem adható le</p>
                     <ul className="mt-1 list-disc pl-4">
                       {finalErrors.map((e) => (
@@ -661,7 +702,7 @@ export function OrderFlow() {
                       role="status"
                       data-check={check.ok ? "ok" : "error"}
                       className={cn(
-                        "animate-rise rounded-[var(--radius-control)] px-4 py-3 text-[13.5px] leading-relaxed",
+                        "animate-rise type-small rounded-[1.25rem] px-4 py-3 leading-relaxed",
                         check.ok ? "bg-forest-50 text-forest-900" : "bg-brass-light text-[#5f4718]",
                       )}
                     >
@@ -682,7 +723,7 @@ export function OrderFlow() {
                       )}
                     </div>
                   )}
-                  <p id="order-check-note" className="text-[12.5px] leading-relaxed text-muted">
+                  <p id="order-check-note" className="type-small leading-relaxed text-muted">
                     A rendelés rögzítése és a fizetés az adatbázis és a fizetési szolgáltató bekötése után lesz elérhető –
                     az ellenőrzés még nem ad le rendelést.
                   </p>
@@ -715,7 +756,7 @@ export function OrderFlow() {
 
       {/* Phones: total and the next step, always within thumb reach. */}
       <div
-        className="fixed inset-x-0 z-30 border-t border-sand-200 bg-cream/95 backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-0 z-30 border-t border-sand-300/50 bg-cream/95 backdrop-blur-xl lg:hidden"
         style={{ bottom: "calc(63px + env(safe-area-inset-bottom))" }}
       >
         <div className="mx-auto flex max-w-[1120px] items-center gap-4 px-5 py-3">
@@ -724,9 +765,9 @@ export function OrderFlow() {
               {formatFt(quote.total)}
             </p>
             {quote.minimumShortfall > 0 ? (
-              <p className="truncate text-[12.5px] font-medium text-brass">Még {formatFt(quote.minimumShortfall)} a minimumig</p>
+              <p className="type-small truncate font-medium text-brass">Még {formatFt(quote.minimumShortfall)} a minimumig</p>
             ) : (
-              <p className="truncate text-[12.5px] text-muted">
+              <p className="type-small truncate text-muted">
                 {quote.mealCount} adag · {orderedDates.length} nap
                 {quote.discountAmount > 0 && <span className="text-brass"> · −{formatFt(quote.discountAmount)}</span>}
               </p>
@@ -771,7 +812,7 @@ export function OrderFlow() {
   );
 }
 
-/** Review: days collapsed to one line each; open a day to see its meals. */
+/** Review: days collapsed to one line each (a coloured dot per meal); open a day to see its meals. */
 function ReviewDays({ lines, onMeal }: { lines: OrderLine[]; onMeal: (meal: Meal, when: string) => void }) {
   const dates = [...new Set(lines.map((l) => l.date))];
   return (
@@ -780,16 +821,19 @@ function ReviewDays({ lines, onMeal }: { lines: OrderLine[]; onMeal: (meal: Meal
         const dayLines = lines.filter((l) => l.date === date);
         const when = `${dayLabel(dayKeyOf(date))}, ${formatDateShort(date)}`;
         return (
-          <li key={date} className="border-b border-sand-200 last:border-0">
+          <li key={date} className="border-b border-sand-200/70 last:border-0">
             <details className="group" open={dates.length === 1}>
-              <summary className="press flex cursor-pointer list-none items-center gap-3 py-3.5 [&::-webkit-details-marker]:hidden">
+              <summary className="press flex cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-medium text-ink">{when}</span>
-                  <span className="block text-[13px] text-muted">
-                    {dayLines.length} adag
-                  </span>
+                  <span className="type-body block font-medium text-ink">{when}</span>
+                  <span className="type-small block text-muted">{dayLines.length} étkezés</span>
                 </span>
-                <span className="shrink-0 text-[14px] font-semibold text-ink tabular">
+                <span aria-hidden className="flex gap-1">
+                  {dayLines.map((l) => (
+                    <i key={l.slot} className="size-[9px] rounded-full" style={{ background: mealTone(l.slot) }} />
+                  ))}
+                </span>
+                <span className="type-small w-[4.75rem] shrink-0 text-right font-medium text-ink tabular">
                   {formatFt(dayLines.reduce((s, l) => s + l.lineTotal, 0))}
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-sand-300 transition-transform duration-200 group-open:rotate-90" aria-hidden />
@@ -801,13 +845,14 @@ function ReviewDays({ lines, onMeal }: { lines: OrderLine[]; onMeal: (meal: Meal
                       type="button"
                       disabled={!line.meal}
                       onClick={() => line.meal && onMeal(line.meal, when)}
-                      className="press flex w-full items-baseline gap-3 rounded-lg py-2 pl-3 pr-1 text-left hover:bg-sand-100/60"
+                      className="press flex w-full items-center gap-3 rounded-2xl py-1.5 pl-1 pr-1 text-left hover:bg-sand-100/60"
                     >
-                      <span className="w-[4.5rem] shrink-0 text-[12.5px] text-muted">
-                        {MEAL_SLOTS.find((s) => s.id === line.slot)?.label}
+                      <MealImage src={line.meal?.image} alt="" slot={line.slot} sizes="40px" className="size-10 shrink-0 rounded-xl" />
+                      <span className="min-w-0 flex-1">
+                        <span className="type-small block text-muted">{MEAL_SLOTS.find((s) => s.id === line.slot)?.label}</span>
+                        <span className="block text-[15px] leading-snug text-ink">{line.meal?.name ?? "Nincs előírt étkezés"}</span>
                       </span>
-                      <span className="min-w-0 flex-1 text-[14px] text-ink">{line.meal?.name ?? "Nincs előírt étkezés"}</span>
-                      <span className="shrink-0 text-[13px] text-ink-soft tabular">
+                      <span className="type-small shrink-0 text-ink-soft tabular">
                         {line.quantity > 1 ? `${line.quantity} × ` : ""}
                         {formatFt(line.unitPrice)}
                       </span>

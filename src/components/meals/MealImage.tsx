@@ -16,6 +16,9 @@ const PLACEHOLDER: Record<MealSlot, { bg: string; a: string; b: string; c: strin
   vacsora: { bg: "#e3e1dd", a: "#dd9a70", b: "#86a061", c: "#ecc79a" },
 };
 
+/** The meal's main placeholder tone – small colour marks (e.g. the order review) use it. */
+export const mealTone = (slot: MealSlot) => PLACEHOLDER[slot].b;
+
 /**
  * Dish photo. Shows AGORA's own photo when one is set (src/data/meal-photos.ts);
  * otherwise a quiet tonal placeholder with a thin meal icon – no stock or
