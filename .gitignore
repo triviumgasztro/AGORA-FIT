@@ -21,3 +21,6 @@ next-env.d.ts
 
 # vercel
 .vercel
+
+# local embedded database (pglite)
+/.data/

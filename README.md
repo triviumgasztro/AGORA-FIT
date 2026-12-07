@@ -58,6 +58,22 @@ npm run lint        # ESLint
 npm run build       # éles build
 ```
 
+## Adatbázis (fejlesztés alatt)
+
+Az adatbázisréteg elkészült, de az alkalmazás még nem használja: amíg nincs `DATABASE_URL`, minden képernyő
+a mintaadatokkal, „Előnézet” módban fut. Terv: [docs/adatbazis-admin-terv.md](docs/adatbazis-admin-terv.md).
+
+- Séma: `src/server/db/schema.ts` (Drizzle, PostgreSQL), migrációk: `drizzle/`.
+- Kapcsolat: egyetlen `DATABASE_URL` változó – `postgres://…` (pl. Neon) vagy `pglite:./.data/dev`
+  (beágyazott Postgres, külső szolgáltatás nélkül). Minta: `.env.example`.
+- Parancsok:
+  - `npm run db:migrate` – táblák létrehozása, frissítése;
+  - `npm run db:seed` – alapadatok: alapanyagok (tápértékkel, beszerzési ár nélkül), az első árazási verzió a mostani
+    étkezésárakkal (ÁFA beállítandó), kedvezmények;
+  - `npm run db:seed -- --demo` – csak helyben: minta edző és ügyfél az étrendjével;
+  - `npm run db:create-admin -- <e-mail> <Vezetéknév> <Keresztnév>` – első admin fiók.
+- Tesztek: memóriában futó Postgres-szel (`npm test`).
+
 ## Oldalak
 
 | Útvonal | Tartalom |
