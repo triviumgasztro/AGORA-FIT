@@ -53,10 +53,9 @@ Megmarad: az AGORA kínálatából dolgozunk, a központi konyha és az edzői k
 | Vendég | meglévő oldalak + új bevezető és előfizetés-oldalak | vendég (mindkét útvonal) | a jóváhagyott dizájn marad; új oldalak ugyanabban az arculatban |
 | Edzői | `/edzo/…` | személyi edző | új |
 | Admin | `/admin/…` | AGORA munkatárs | új |
-| Szakmai ellenőrzés | `/admin/ellenorzes` | dietetikus (ha lesz, 11. fejezet, D2) | új, az admin része |
 | Konyha | `/admin/konyha/…` és nyomtatható nézetek | konyha | új |
 
-Szerepkörök: `ugyfel` (vendég), `edzo`, `admin`; javasolt új: `konyha`, `dietetikus`. A vendég „útvonala” nem külön
+Szerepkörök: `ugyfel` (vendég), `edzo`, `admin`; javasolt új: `konyha`. A vendég „útvonala” nem külön
 szerepkör, hanem a vendég adata (`customers.path`). Így ugyanaz a vendégfelület szolgálja ki mindkét csoportot.
 
 ---
@@ -121,22 +120,25 @@ Minden hozzájárulásnál tároljuk: mire szól, a szöveg verziója, mikor adt
 Visszavonás esetén a megfelelő funkció leáll, például az MI nem generál új étrendet.
 
 ### 3.5 Egészségügyi kockázatszűrés
-Rövid, igen/nem kérdések. Egy „igen” **nem tiltás, hanem szakmai ellenőrzést indít** (D3):
+A szolgáltatás **általános fitness célú étkezéstervezés és ételkiszállítás**, nem gyógyászati vagy terápiás étrend.
+Az AGORA dietetikust nem alkalmaz, és nem végez szakmai jóváhagyást. Ezért a szűrés célja annak felismerése, hogy
+egy vendégnek a személyre szabott (MI-) étrend nem megfelelő. Rövid, igen/nem kérdések (D3):
 
 - várandósság, szoptatás;
 - cukorbetegség, vese-, máj- vagy pajzsmirigybetegség, szív- és érrendszeri betegség;
 - étkezési zavar jelenleg vagy a kórelőzményben;
 - orvos által előírt diéta vagy táplálkozást befolyásoló gyógyszer;
 - közelmúltbeli műtét, súlyos betegség;
-- súlyos allergiás reakció (anafilaxia) a kórelőzményben – ez a 3.6 szerinti „súlyos allergia” jelölést is beállítja.
+- súlyos allergiás reakció (anafilaxia) a kórelőzményben – ez nem az MI-étrendet zárja ki, hanem a 3.6 szerinti
+  „súlyos allergia” jelölést állítja be.
 
 Automatikus jelzés a számolt értékekből is: BMI < 18,5 vagy ≥ 40, vagy irreális cél (pl. túl gyors fogyás).
 
 | Eredmény | Mi történik |
 | --- | --- |
 | nincs kockázat | az étrend azonnal elkészül |
-| szakmai ellenőrzés szükséges | az étrend elkészül, de **ellenőrzésre vár**. A vendég üzenetet kap, és csak a jóváhagyás után látja és rendelheti |
-| súlyos allergia | kockázati figyelmeztetés; étrendbe és rendelésbe csak a 3.6 szerint vállalt ételek kerülhetnek. Ha egyetlen étel sem vállalható, sem étrend, sem rendelés nem készül, és a vendég erről tájékoztatást kap |
+| kockázati jelzés (bármely „igen” a fenti egészségi kérdésekre, vagy a számolt értékekből) | **nem készül automatikus MI-étrend.** A vendég érthető tájékoztatást kap: állapota miatt a személyre szabott általános étrend nem megfelelő számára, és javasoljuk, hogy étrendjéről saját orvosával vagy egy szakemberrel egyeztessen. Az AGORA nem végez szakmai felülvizsgálatot. Ha később edzője lesz, az edzői útvonal nyitva áll (D3) |
+| súlyos allergia | kockázati figyelmeztetés; étrendbe és rendelésbe csak a 3.6 szerint engedélyezett ételek kerülhetnek. Ha egyetlen étel sem vállalható, sem étrend, sem rendelés nem készül, és a vendég erről tájékoztatást kap |
 
 Minden képernyőn és a dokumentumokban: **az étrend nem orvosi kezelés, és nem helyettesíti az orvost vagy a
 dietetikust.**
@@ -258,7 +260,10 @@ Ez megfelel a korábbi kérésének is: nem tettetünk működő MI-t. Ami „MI
 személyre szabott, ellenőrzött számításon alapul. Hogy a 3. rétegben legyen-e külső nyelvi modell, az külön döntés
 (D1), adatvédelmi következményekkel (9. fejezet).
 
-### 4.2 Célszámítás (ellenőrzött szabályok, induló javaslat – dietetikusi jóváhagyásra, D2)
+### 4.2 Célszámítás (ellenőrzött szabályok)
+A szabályok általánosan használt, publikált számítási módszerekre épülnek. Rögzítettek és verziózottak, a
+dokumentációban nyilvánosak. Az AGORA (admin) hagyja jóvá a verziót, módosítani csak tesztelt fejlesztéssel lehet.
+Egyedi, kézi célfelülírás nincs.
 - **Alapanyagcsere** (Mifflin–St Jeor):
   - férfi: 10 × testsúly + 6,25 × magasság − 5 × életkor + 5;
   - nő: … − 161;
@@ -275,11 +280,11 @@ személyre szabott, ellenőrzött számításon alapul. Hogy a 3. rétegben legy
   - 30 feletti BMI-nél korrigált testsúllyal;
   - legfeljebb 2,2 g/ttkg.
 - **Zsír:** az energia 25–30%-a, legalább 0,6 g/ttkg.
-- **Szénhidrát:** a maradék, legalább 100 g/nap; ha ez nem jön ki, szakmai ellenőrzés.
+- **Szénhidrát:** a maradék, legalább 100 g/nap. Ha ez a szabályokon belül nem jön ki, nem készül étrend, és a
+  vendég tájékoztatást kap.
 - **Elosztás étkezésenként:** reggeli 25%, tízórai 10%, ebéd 30%, uzsonna 10%, vacsora 25%. A kevesebb étkezést
   kérő vendégnél arányosan.
-- **Tárolás:** a számítás bemenete, eredménye és a képletek verziója megmarad. Egy dietetikus felülírhatja
-  (indoklással).
+- **Tárolás:** a számítás bemenete, eredménye és a képletek verziója megmarad.
 
 ### 4.3 Összeállítás lépései
 1. **Jelöltek szűrése** (kemény szabályok, kivétel nélkül):
@@ -296,8 +301,9 @@ személyre szabott, ellenőrzött számításon alapul. Hogy a 3. rétegben legy
    - az eredmény ugyanarra a bemenetre megismételhető.
 3. **Grammok:** a hozzávalók grammjait a recept tartományán belül hangolja úgy, hogy a nap a célhoz kerüljön.
    Tűrés: kalória ±5%, fehérje ±10%, zsír és szénhidrát ±15%.
-4. **Ha nem megy:** más ételekkel próbálkozik. Ha így sem éri el a tűrést, az étrendet ellenőrzésre küldi, és nem
-   ad közre pontatlan tervet.
+4. **Ha nem megy:** más ételekkel próbálkozik. Ha így sem éri el a tűrést, **nem ad ki pontatlan tervet**.
+   A vendég tájékoztatást kap, az admin „sikertelen generálás” jelzést lát. Ennek oka jellemzően a szűk
+   kínálat (pl. sok kizárás); megoldás az MI-kínálat bővítése, nem egyedi szakmai jóváhagyás.
 5. **Ár:** a meglévő árazási motor számolja (mintaár, illetve alapanyag-alapú), ugyanúgy, mint bárkinél.
 6. **Független ellenőrzés** (5. réteg): azonosítók, kínálat, allergének, tartományok, tápérték, ár. Csak hibátlan
    eredmény mentődik.
@@ -316,7 +322,7 @@ személyre szabott, ellenőrzött számításon alapul. Hogy a 3. rétegben legy
 - Nem írhatja felül az allergiát vagy a kizárást.
 - Nem léphet ki a recept grammtartományából és a biztonsági kalóriahatárból.
 - Nem adhat orvosi tanácsot, diagnózist vagy kezelési javaslatot; betegségre szabott étrendet nem készít.
-- Kockázati jelzésnél nem tesz közzé étrendet szakmai jóváhagyás nélkül.
+- Kockázati jelzésnél (3.5) nem készít étrendet.
 - Minden generálás naplózva: bemenet, motor- és szabályverzió, eredmény, ellenőrzés kimenete.
 
 ---
@@ -374,22 +380,22 @@ Jelölések:
 - „saját” = csak a sajátja; „saját vendégek” = a hozzá rendeltek;
 - E-vendég = edzővel érkező, Ö-vendég = önálló.
 
-| Adat | Admin | Edző | E-vendég | Ö-vendég | Dietetikus | Konyha |
-| --- | --- | --- | --- | --- | --- | --- |
-| Alapanyagok, receptek – tápérték, allergén | O/Í | O (saját kínálat) | O (étrendjében) | O (étrendjében, csereajánlatban) | O | O |
-| Beszerzési ár, kihozatal, receptköltség | O/Í | – | – | – | – | O (kihozatal) |
-| Kínálatok | O/Í | O (sajátja) | – | – | O | – |
-| Edzők | O/Í | O (saját adatlap) | O (az edzője neve) | – | – | – |
-| Vendég személyes adatai | O/Í | O (saját vendégek, cím nélkül) | O/Í (saját) | O/Í (saját) | O (ellenőrzött esetek) | – (címkén kód vagy név, D15) |
-| Allergia, érzékenység | O/Í | O (saját vendégek) | O/Í (saját) | O/Í (saját) | O | csak az étel allergénjei a címkén |
-| Testadatok, cél, szűrés, célszámítás | O (naplózva) | – (az edzői vendégtől nem kérjük; D18) | – | O/Í (saját) | O/Í (felülírás) | – |
-| Szállítási cím | O/Í | – | O/Í (saját) | O/Í (saját) | – | O (szállítási lista, ha lesz) |
-| Étrend | O/Í | O/Í (saját vendégek) | O (saját) | O (saját), csere és frissítés MI-n át | O/Í (ellenőrzés) | – |
-| MI-futások naplója | O | – | – | – | O | – |
-| Előfizetés | O/Í | – | – | O (saját), lemondás | – | – |
-| Rendelések | O/Í | O (saját vendégek) | O (saját), új rendelés | O (saját), új rendelés | – | O (visszaigazolt tételek) |
-| Kuponok | O/Í | O (saját kód és felhasználás) | beváltás | beváltás (általános kupon) | – | – |
-| Termelés, címkék | O/Í | – | – | – | – | O |
+| Adat | Admin | Edző | E-vendég | Ö-vendég | Konyha |
+| --- | --- | --- | --- | --- | --- |
+| Alapanyagok, receptek – tápérték, allergén | O/Í | O (saját kínálat) | O (étrendjében) | O (étrendjében, csereajánlatban) | O |
+| Beszerzési ár, kihozatal, receptköltség | O/Í | – | – | – | O (kihozatal) |
+| Kínálatok | O/Í | O (sajátja) | – | – | – |
+| Edzők | O/Í | O (saját adatlap) | O (az edzője neve) | – | – |
+| Vendég személyes adatai | O/Í | O (saját vendégek, cím nélkül) | O/Í (saját) | O/Í (saját) | – (címkén kód vagy név, D15) |
+| Allergia, érzékenység | O/Í | O (saját vendégek) | O/Í (saját) | O/Í (saját) | csak az étel allergénjei a címkén |
+| Testadatok, cél, szűrés, célszámítás | O (naplózva) | – (az edzői vendégtől nem kérjük; D18) | – | O/Í (saját) | – |
+| Szállítási cím | O/Í | – | O/Í (saját) | O/Í (saját) | O (szállítási lista, ha lesz) |
+| Étrend | O/Í | O/Í (saját vendégek) | O (saját) | O (saját), csere és frissítés MI-n át | – |
+| MI-futások naplója | O | – | – | – | – |
+| Előfizetés | O/Í | – | – | O (saját), lemondás | – |
+| Rendelések | O/Í | O (saját vendégek) | O (saját), új rendelés | O (saját), új rendelés | O (visszaigazolt tételek) |
+| Kuponok | O/Í | O (saját kód és felhasználás) | beváltás | beváltás (általános kupon) | – |
+| Termelés, címkék | O/Í | – | – | – | O |
 
 ### 6.2 Kupon-szabályok (szerveroldali ellenőrzés)
 - **Edzői kupon:** csak az a vendég válthatja be, akinek `trainer_id`-ja megegyezik a kupon edzőjével. Önálló vendég
@@ -416,7 +422,6 @@ Mindegyik szerepkört és tulajdonjogot ellenőriz. Előfizetéshez kötött mű
   - Az egészségügyi táblákat (testadatok, szűrés, célszámítás, hozzájárulás) csak a vendég maga éri el; az edző nem.
   - Az allergiát a saját edző olvashatja.
 - `agora_kitchen`: csak gyártási adatok, egészségügyi adat nélkül.
-- `agora_dietitian`: csak az ellenőrzésre küldött esetek.
 - `agora_staff` (admin): minden. Egészségügyi adat olvasásakor naplóbejegyzés.
 - **Triggerek:**
   - étrendbe vagy rendelésbe a vendég allergénjét, intoleranciáját vagy kerülendő alapanyagát összetevőként
@@ -438,11 +443,10 @@ Asztali nézet a meglévő dizájnelemekkel. Menü:
 
 | Menüpont | Tartalom |
 | --- | --- |
-| **Áttekintés** | mai és holnapi adagszám, vissza nem igazolt rendelések, ellenőrzésre váró MI-étrendek, lejáró előfizetések, hiányzó adatok (pl. allergén nélküli alapanyag) |
+| **Áttekintés** | mai és holnapi adagszám, vissza nem igazolt rendelések, sikertelen MI-generálások, lejáró előfizetések, hiányzó adatok (pl. allergén nélküli alapanyag) |
 | **Vendégek** | szűrők: edzői / önálló / útvonal nélküli, előfizetés állapota, kockázati jelzés, edző. Vendéglap: adatok, hozzájárulások, étrendek, rendelések, előfizetés, napló. Műveletek: edzőhöz rendelés, leválasztás, letiltás, adatexport, törlési kérelem végrehajtása |
 | **Edzők** | lista, vendégszám, rendelési forgalom, kínálatok, kupon. Új edző (ideiglenes jelszó, D10), letiltás |
-| **MI-étrendek** | generálások listája, állapot (közzétéve / ellenőrzésre vár / sikertelen), a futás részletei (bemenet, célok, ellenőrzés), kézi újragenerálás, jóváhagyás vagy elutasítás |
-| **Szakmai ellenőrzés** | a dietetikus munkalistája: kockázati jelzéses esetek, célfelülírás indoklással, jóváhagyás |
+| **MI-étrendek** | generálások listája, állapot (közzétéve / kockázati jelzés miatt nem készült / sikertelen), a futás részletei (bemenet, célok, ellenőrzés), kézi újragenerálás |
 | **Előfizetések** | csomagok és verzióik, előfizetők, állapotok, kézi aktiválás és meghosszabbítás, lemondás, események |
 | **Rendelések** | minden rendelés; edző vagy önálló forrás szerint szűrhető; visszaigazolás (egyenként és naponta egyben), lemondás (tételenként is), teljesítés |
 | **Kuponok** | edzői és általános kuponok, felhasználás |
@@ -491,11 +495,12 @@ Jogi szakember jóváhagyása szükséges. A műszaki megvalósítás ezt követ
 3. **Hozzáférés:**
    - Az edző csak a saját vendégei allergiáját és étrendjét látja, testadatot és szűrést nem.
    - A konyha semmilyen egészségügyi adatot nem lát.
-   - Az admin és a dietetikus hozzáférése naplózott.
+   - Az admin hozzáférése naplózott.
    - Mindezt az adatbázis-szabályok is kikényszerítik (6.3).
 4. **Automatizált döntés, átláthatóság:**
    - A vendég tájékoztatást kap, hogy az étrendet automatizált rendszer állítja össze, és milyen logika alapján
-     (4.2 közérthetően); kérheti emberi felülvizsgálatát.
+     (4.2 közérthetően); kérheti, hogy az AGORA munkatársa ellenőrizze a megadott adatokat és a számítás
+     helyességét (nem szakmai-dietetikai felülvizsgálat).
    - A „Céljaim” oldal megmutatja a számítást.
    - Az EU MI-rendelet átláthatósági elvárásai szerint jelöljük, hogy az étrend gépi előállítású.
 5. **Külső MI-szolgáltató (csak ha D1 szerint lesz):**
@@ -539,7 +544,7 @@ Jogi szakember jóváhagyása szükséges. A műszaki megvalósítás ezt követ
 | `health_profiles` | új, verziózott | születési év és hónap, nem, magasság, aktivitás, cél, ütem, étrendtípus, étkezésszám |
 | `weight_entries` | új | testsúly-előzmény |
 | `health_screenings` | új | válaszok, kockázati szint, okok, ki ellenőrizte, mikor, megjegyzés |
-| `nutrition_targets` | új | kcal és makrók, képletverzió, bemenet-pillanatkép, felülírás (ki, miért) |
+| `nutrition_targets` | új | kcal és makrók, képletverzió, bemenet-pillanatkép |
 | `ai_plan_runs` | új | generálás: bemenet, motor- és szabályverzió, eredmény, ellenőrzés, hibák, (modell esetén) modell és költség |
 | `diets` | mód. | `source` (`edzo` / `ai` / `admin` / `feltoltes`), verzió, előző verzió, közzététel, `ai_plan_run_id`, ellenőrzési állapot |
 | `diet_meals`, `diet_meal_items` | mód. | recept vagy összeállított étel, adagszorzó, a recept összetevőjére hivatkozás |
@@ -549,7 +554,7 @@ Jogi szakember jóváhagyása szükséges. A műszaki megvalósítás ezt követ
 | `orders`, `order_items` | mód. | visszaigazolás; kupon; gyártási és szállítási nap, recept, adagszorzó, tápérték-pillanatkép, címkekód, tételenkénti állapot |
 | `production_days` | új | napzárás |
 | `audit_log` | új | egészségügyi adat megtekintése, admin-műveletek |
-| `role` | mód. | + `konyha`, `dietetikus` |
+| `role` | mód. | + `konyha` |
 
 ---
 
@@ -560,8 +565,8 @@ Mindegyiknél a javaslatom; a **félkövér** tételek nélkül a megfelelő ré
 | # | Döntés | Javaslatom |
 | --- | --- | --- |
 | **D1** | MI-motor: saját szabályalapú optimalizáló, vagy külső nyelvi modell is? | Induláskor **saját, szabályalapú** (külső adatátadás és költség nélkül, teljesen ellenőrizhető). Nyelvi modell később, csak választásra és magyarázatra, álnevesített adattal, külön hozzájárulással |
-| **D2** | Ki hagyja jóvá a számítási szabályokat (4.2), és ki ellenőrzi a kockázatos eseteket? | Az AGORA által megbízott **dietetikus**: indulás előtt jóváhagyja a szabályokat, utána a jelzett eseteket. Enélkül az MI-útvonal nem indítható felelősen |
-| **D3** | Kockázati kérdések és következményeik (3.5) | A felsoroltak; „igen” = szakmai ellenőrzés, nem automatikus elutasítás |
+| D2 | *(törölve)* – dietetikus bevonása nem indulási feltétel; a szolgáltatás általános fitness célú, nem gyógyászati | – |
+| **D3** | Kockázati kérdések és következményeik (3.5) | A felsoroltak; „igen” = nem készül automatikus MI-étrend, a vendég tájékoztatást és szakemberhez fordulási javaslatot kap. Alternatíva: a vendég nyilatkozhat, hogy orvosával egyeztetett, és ezután kap étrendet – ezt nem javaslom, mert a felelősség így sem hárul át |
 | D4 | Korhatár | 18 év |
 | D5 | Ha a vendég nem adja meg a nemét | a két képlet átlaga, tájékoztatással |
 | **D6** | Előfizetés: havi díj, ÁFA, próbaidőszak, lemondás (időszak végén), mi van benne (frissítési keret) | díjat Ön határozza meg; 7 napos próbaidőszak kézi aktiválással; lemondás az időszak végével |
@@ -596,8 +601,8 @@ Minden részszakasz végén teszt, build és ellenőrzés; a meglévő vendégfe
 | 4d | Vendég: bevezető (útvonalválasztás), allergia-adatfelvétel, rendelés leadása az adatbázisba étkezésenként, kupon-ellenőrzéssel | 4a |
 | 4e | Admin: rendelések visszaigazolása, lemondás; árazás | 4d |
 | 4f | Konyha: összesítő, alapanyagigény nyers mennyiséggel, adagolási lista, címkék, napzárás | 4d |
-| 4g | Önálló útvonal I.: teljes adatfelvétel, kockázatszűrés, célszámítás, „Céljaim” oldal | 4a, **D2, D3** |
-| 4h | Önálló útvonal II.: étrendgenerálás (szabályalapú), független ellenőrzés, csere és frissítés, MI-étrendek az adminban, szakmai ellenőrzés | 4g, **D1** |
+| 4g | Önálló útvonal I.: teljes adatfelvétel, kockázatszűrés, célszámítás, „Céljaim” oldal | 4a, **D3** |
+| 4h | Önálló útvonal II.: étrendgenerálás (szabályalapú), független ellenőrzés, csere és frissítés, MI-étrendek az adminban | 4g, **D1** |
 | 4i | Előfizetés: csomagok, előfizetések, állapotok, jogosultságok, kézi aktiválás (fizetés nélkül) | 4a, **D6, D7** |
 | 4j | Teljes ellenőrzés, adatvédelmi műszaki átnézés, összefoglaló | mind |
 
@@ -605,7 +610,8 @@ Minden részszakasz végén teszt, build és ellenőrzés; a meglévő vendégfe
 push-értesítés, több étterem felülete, edzői jutalék.
 
 Javaslat a sorrendre: az **edzői útvonal és a konyha (4a–4f)** a döntések többsége nélkül is elindulhat. Az **önálló
-MI-útvonal (4g–4i)** a dietetikus (D2) és az előfizetési feltételek (D6, D7) eldöntése után következik.
+MI-útvonal (4g–4i)** a kockázati szabályok (D3), az MI-motor (D1) és az előfizetési feltételek (D6, D7)
+eldöntése után következik.
 
 ## 13. Amit az AGORA-tól kérünk
 - Alapanyaglista: tápérték, **allergének**, kihozatal, beszerzési ár, kész vagy nyers súly.
@@ -613,5 +619,5 @@ MI-útvonal (4g–4i)** a dietetikus (D2) és az előfizetési feltételek (D6, 
   alapján); a súlyos allergiásnak szánt ételek kockázatértékelése és a felelős személyek; a keresztszennyeződési kockázati tájékoztató szövege (jogásszal).
 - Receptek: alapgrammok, edzőknek és MI-nek engedett tartományok, étrendtípus-címkék, eltarthatóság, tárolás.
 - Az „MI-kínálat” és az edzői kínálatok összetétele.
-- Dietetikus megbízása (D2), az előfizetés feltételei (D6), ÁFA-kulcsok.
+- Az előfizetés feltételei (D6), ÁFA-kulcsok.
 - Jogász: ÁSZF, adatkezelési tájékoztató, adatvédelmi hatásvizsgálat.
