@@ -1,22 +1,44 @@
-import { Badge } from "@/components/ui/Badge";
-import type { OrderStatus, PaymentStatus } from "@/data/customer";
+import type { OrderStatus, PastOrder, PaymentStatus } from "@/data/customer";
+import { formatDateRange, formatDateShort } from "@/lib/format";
+import { cn } from "@/lib/cn";
 
-const ORDER: Record<OrderStatus, { label: string; tone: "forest" | "neutral" | "outline" }> = {
-  folyamatban: { label: "Folyamatban", tone: "forest" },
-  teljesitve: { label: "Teljesítve", tone: "neutral" },
-  lemondva: { label: "Lemondva", tone: "outline" },
+export const ORDER_STATUS: Record<OrderStatus, string> = {
+  folyamatban: "Folyamatban",
+  teljesitve: "Teljesítve",
+  lemondva: "Lemondva",
 };
 
-const PAYMENT: Record<PaymentStatus, { label: string; tone: "forest" | "brass" | "outline" }> = {
-  fizetve: { label: "Fizetve", tone: "forest" },
-  fizetesre_var: { label: "Fizetésre vár", tone: "brass" },
-  visszateritve: { label: "Visszatérítve", tone: "outline" },
+export const PAYMENT_STATUS: Record<PaymentStatus, string> = {
+  fizetve: "Fizetve",
+  fizetesre_var: "Fizetésre vár",
+  visszateritve: "Visszatérítve",
 };
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
-  return <Badge tone={ORDER[status].tone}>{ORDER[status].label}</Badge>;
+/** A small, quiet status label: a coloured dot and a word, no box. */
+export function OrderStatusLabel({ status, className }: { status: OrderStatus; className?: string }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-[12.5px] font-medium", status === "folyamatban" ? "text-forest-800" : "text-muted", className)}>
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 rounded-full",
+          status === "folyamatban" ? "bg-forest-700" : status === "teljesitve" ? "bg-sand-300" : "border border-sand-300",
+        )}
+      />
+      {ORDER_STATUS[status]}
+    </span>
+  );
 }
 
-export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  return <Badge tone={PAYMENT[status].tone}>{PAYMENT[status].label}</Badge>;
+export function PaymentStatusLabel({ status, className }: { status: PaymentStatus; className?: string }) {
+  return (
+    <span className={cn("text-[12.5px] font-medium", status === "fizetesre_var" ? "text-brass" : "text-muted", className)}>
+      {PAYMENT_STATUS[status]}
+    </span>
+  );
+}
+
+/** "december 7. – december 13." for a weekly order, "december 5." for a daily one. */
+export function orderPeriod(o: PastOrder) {
+  return o.type === "heti" ? formatDateRange(o.from, o.to) : formatDateShort(o.from);
 }
