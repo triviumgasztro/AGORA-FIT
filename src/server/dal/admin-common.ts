@@ -62,6 +62,7 @@ const UNIQUES: Record<string, string> = {
   recipe_cross_contact_uq: "Erre az allergénre már van bejegyzés.",
   catalogs_special_uq: "Ebből a kínálattípusból csak egy lehet aktív.",
   risk_notices_version_uq: "Ilyen verziójú tájékoztató már van.",
+  diet_meals_day_slot_uq: "Erre a napra és étkezésre már van étel; előbb töröld."
 };
 
 /** The database's refusal in words, or null if the error is not a refusal (then it is a real fault). */

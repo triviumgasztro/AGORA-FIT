@@ -26,5 +26,6 @@ export const config = {
     "/kezelofelulet",
     "/jelszo-csere",
     "/admin/:path*",
+    "/edzo/:path*",
   ],
 };

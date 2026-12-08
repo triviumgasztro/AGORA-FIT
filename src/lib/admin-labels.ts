@@ -36,3 +36,15 @@ export const dec = (n: number | null | undefined, digits = 1) =>
   n === null || n === undefined ? "" : n.toLocaleString("hu-HU", { maximumFractionDigits: digits, useGrouping: false });
 export const day = (d: Date | string | null | undefined) =>
   d ? new Date(d).toLocaleDateString("hu-HU", { year: "numeric", month: "2-digit", day: "2-digit" }) : "–";
+
+/* Stage 4c: the trainer's screens. */
+export const SEVERITY_LABEL = { intolerancia: "intolerancia", allergia: "allergia", sulyos: "súlyos allergia" } as const;
+export const DIET_STATUS: Record<string, { label: string; tone: "neutral" | "good" | "warn" | "bad" }> = {
+  piszkozat: { label: "Piszkozat – a vendég nem látja", tone: "warn" },
+  jovahagyva: { label: "Közzétéve", tone: "good" },
+  lejart: { label: "Archivált", tone: "neutral" },
+  ellenorzes_alatt: { label: "Ellenőrzés alatt", tone: "warn" },
+  feldolgozasra_var: { label: "Feldolgozásra vár", tone: "warn" },
+};
+export const DIET_SOURCE = { edzo: "edző", ai: "MI", admin: "AGORA", feltoltes: "feltöltött" } as const;
+export const ORDER_STATUS_LABEL = { leadva: "Leadva", visszaigazolva: "Visszaigazolva", teljesitve: "Teljesítve", lemondva: "Lemondva" } as const;

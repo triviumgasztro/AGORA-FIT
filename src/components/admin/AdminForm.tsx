@@ -2,7 +2,7 @@
 
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
-import { adminAction } from "@/app/actions/admin";
+import { adminAction, type AdminFormState } from "@/app/actions/admin";
 import { cn } from "@/lib/cn";
 import { buttonStyle } from "./button-style";
 
@@ -12,6 +12,8 @@ import { buttonStyle } from "./button-style";
  * button. A one-time secret (a temporary password) is shown in a box to copy.
  */
 export function AdminForm({
+  action = adminAction,
+  id,
   op,
   hidden = {},
   children,
@@ -22,6 +24,10 @@ export function AdminForm({
   resetOnSuccess = false,
   className,
 }: {
+  /** The server action to post to; the trainer's screens pass their own. */
+  action?: (prev: AdminFormState, data: FormData) => Promise<AdminFormState>;
+  /** Lets inputs elsewhere on the page belong to this form (their `form` attribute). */
+  id?: string;
   op: string;
   hidden?: Record<string, string | number | boolean>;
   children?: ReactNode;
@@ -33,12 +39,13 @@ export function AdminForm({
   resetOnSuccess?: boolean;
   className?: string;
 }) {
-  const [state, formAction, pending] = useActionState(adminAction, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const resetKey = resetOnSuccess && state?.ok ? state.at : 0;
 
   return (
     <form
       key={resetKey}
+      id={id}
       // Submitted by hand, not through the `action` prop: React resets a form after an action
       // even when the server refused it, which would wipe what the admin typed.
       onSubmit={(e: FormEvent<HTMLFormElement>) => {

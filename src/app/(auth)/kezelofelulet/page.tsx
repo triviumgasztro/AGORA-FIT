@@ -9,10 +9,10 @@ import { requireUser } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Kezelőfelület" };
 
-/** Trainers and admins land here until their own screens are built (stage 4). */
+/** The kitchen lands here until its own screens are built (stage 4f); admins and trainers have theirs. */
 export default async function StaffHomePage() {
   if (!isDatabaseConfigured()) notFound();
-  const user = await requireUser("edzo", "admin", "konyha");
+  const user = await requireUser("konyha");
   return (
     <div>
       <p className="eyebrow">{user.role === "admin" ? "Adminisztrátor" : user.role === "konyha" ? "Konyha" : "Személyi edző"}</p>

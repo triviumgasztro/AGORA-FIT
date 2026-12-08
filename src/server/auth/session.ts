@@ -15,7 +15,7 @@ export const SESSION_COOKIE = "agora_session";
 /** Where each role lands after signing in. Trainer and admin screens come in stage 4. */
 export const HOME_OF: Record<Role, string> = {
   ugyfel: "/vezerlopult",
-  edzo: "/kezelofelulet",
+  edzo: "/edzo",
   admin: "/admin",
   konyha: "/kezelofelulet",
 };
@@ -82,5 +82,12 @@ export async function liveCustomer() {
 export async function liveAdmin() {
   if (!isDatabaseConfigured()) notFound();
   const user = await requireUser("admin");
+  return { db: getDb()!, user };
+}
+
+/** For the trainer's pages: the signed-in trainer (or a redirect); 404 without a database. */
+export async function liveTrainer() {
+  if (!isDatabaseConfigured()) notFound();
+  const user = await requireUser("edzo");
   return { db: getDb()!, user };
 }
