@@ -49,6 +49,22 @@ async function main() {
     } finally {
       await conn.close();
     }
+    // What the Preview database holds now, readable in the build log.
+    const s = (
+      await lock.query(`select
+        (select count(*) from users where role = 'admin')::int as admin,
+        (select count(*) from users where role = 'edzo')::int as edzo,
+        (select count(*) from users where role = 'ugyfel')::int as vendeg,
+        (select count(*) from ingredients)::int as alapanyag,
+        (select count(*) from recipes)::int as recept,
+        (select count(*) from recipes where status = 'jovahagyva')::int as jovahagyott,
+        (select count(*) from diets)::int as etrend,
+        (select count(*) from orders)::int as rendeles`)
+    ).rows[0];
+    console.log(
+      `[preview-db] Tartalom: ${s.admin} admin, ${s.edzo} edző, ${s.vendeg} vendég, ${s.alapanyag} alapanyag, ` +
+        `${s.recept} recept (${s.jovahagyott} jóváhagyott), ${s.etrend} étrend, ${s.rendeles} rendelés.`,
+    );
   } finally {
     await lock.query("select pg_advisory_unlock($1)", [LOCK]).catch(() => {});
     await lock.end();
