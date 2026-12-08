@@ -37,6 +37,8 @@ export interface PrescribedItem {
   amount: number; // in the food's unit (g / ml)
   pieces?: number; // when prescribed by piece
   preparation?: string;
+  /** Name and values from the database (diets stored there); without it the sample catalogue is used. */
+  food?: Food;
 }
 
 export interface Meal {

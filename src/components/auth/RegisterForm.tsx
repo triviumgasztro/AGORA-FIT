@@ -8,8 +8,11 @@ import { registerAction } from "@/app/actions/auth";
 import { EMAIL_RE, MIN_PASSWORD_LENGTH, PHONE_RE } from "@/lib/auth-rules";
 import { AuthPreviewResult } from "./AuthResult";
 
-/** `live`: a database is configured and the server creates the account. Otherwise: the preview. */
-export function RegisterForm({ live = false }: { live?: boolean }) {
+/**
+ * `live`: a database is configured and the server creates the account. Otherwise: the preview.
+ * `trainerCode`: from a trainer's invitation link; only a starting value – the server checks it as before.
+ */
+export function RegisterForm({ live = false, trainerCode = "" }: { live?: boolean; trainerCode?: string }) {
   const [clientErrors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
   const [state, formAction, pending] = useActionState(registerAction, null);
@@ -64,6 +67,7 @@ export function RegisterForm({ live = false }: { live?: boolean }) {
         <TextField
           label="Személyi edzői ajánlói kód (nem kötelező)"
           name="trainerCode"
+          defaultValue={trainerCode}
           placeholder="pl. SZABO-D-24"
           hint="Ha edződ ajánlására érkeztél, rendeléskor 10% kedvezményt választhatsz."
           error={errors.trainerCode}

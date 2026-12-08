@@ -1,4 +1,4 @@
-import { getFood } from "@/data/foods";
+import { foodOf } from "@/data/foods";
 import type { DayPlan, Meal, Nutrition, PrescribedItem } from "@/lib/types";
 
 export const EMPTY_NUTRITION: Nutrition = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
@@ -14,7 +14,7 @@ export function addNutrition(a: Nutrition, b: Nutrition): Nutrition {
 
 /** Nutrition of one prescribed line, derived from the exact prescribed quantity. */
 export function itemNutrition(item: PrescribedItem): Nutrition {
-  const { per100 } = getFood(item.foodId);
+  const { per100 } = foodOf(item);
   const factor = item.amount / 100;
   return {
     kcal: per100.kcal * factor,
@@ -34,7 +34,7 @@ export function dayNutrition(day: DayPlan): Nutrition {
 
 /** Human-readable quantity exactly as prescribed, e.g. "150 g" or "2 db (110 g)". */
 export function formatQuantity(item: PrescribedItem): string {
-  const food = getFood(item.foodId);
+  const food = foodOf(item);
   const base = `${item.amount} ${food.unit}`;
   return item.pieces ? `${item.pieces} db (${base})` : base;
 }

@@ -149,6 +149,13 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
       slot: t.dietMeals.slot,
       name: t.dietMeals.name,
       foodId: t.ingredients.slug,
+      foodName: t.ingredients.name,
+      unit: t.ingredients.unit,
+      kcal: t.ingredients.kcal,
+      protein: t.ingredients.protein,
+      carbs: t.ingredients.carbs,
+      fat: t.ingredients.fat,
+      pieceWeight: t.ingredients.pieceWeight,
       amount: t.dietMealItems.amount,
       pieces: t.dietMealItems.pieces,
       preparation: t.dietMealItems.preparation,
@@ -167,6 +174,14 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
     day.set(r.slot, meal);
     meal.items.push({
       foodId: r.foodId,
+      // From the database, so ingredients added later by AGORA show with their own name and values.
+      food: {
+        id: r.foodId,
+        name: r.foodName,
+        unit: r.unit,
+        per100: { kcal: r.kcal, protein: r.protein, carbs: r.carbs, fat: r.fat },
+        ...(r.pieceWeight ? { pieceWeight: r.pieceWeight } : {}),
+      },
       amount: r.amount,
       ...(r.pieces ? { pieces: r.pieces } : {}),
       ...(r.preparation ? { preparation: r.preparation } : {}),

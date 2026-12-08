@@ -2,7 +2,7 @@
 
 import { Sheet } from "@/components/app/Sheet";
 import { MEAL_SLOTS, slotLabel } from "@/data/meal-plan";
-import { getFood } from "@/data/foods";
+import { foodOf } from "@/data/foods";
 import { formatQuantity, mealNutrition } from "@/lib/nutrition";
 import { formatNumber } from "@/lib/format";
 import type { Meal } from "@/lib/types";
@@ -44,7 +44,7 @@ export function MealDetails({ meal, when, compact = false }: { meal: Meal; when?
         <ul className="mt-1">
           {meal.items.map((item) => (
             <li key={item.foodId} className="type-body flex items-baseline justify-between gap-4 border-b border-sand-100 py-3 last:border-0">
-              <span className="text-ink">{getFood(item.foodId).name}</span>
+              <span className="text-ink">{foodOf(item).name}</span>
               <span className="shrink-0 font-medium tabular text-ink">{formatQuantity(item)}</span>
             </li>
           ))}

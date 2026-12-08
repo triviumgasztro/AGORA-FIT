@@ -66,3 +66,8 @@ export function getFood(id: string): Food {
   if (!food) throw new Error(`Ismeretlen élelmiszer: ${id}`);
   return food;
 }
+
+/** The food of a prescribed line: the database's data when the diet came from there, else the catalogue. */
+export function foodOf(item: { foodId: string; food?: Food }): Food {
+  return item.food ?? getFood(item.foodId);
+}

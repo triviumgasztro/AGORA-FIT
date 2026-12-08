@@ -13,6 +13,7 @@ import * as trainer from "../trainer";
 import * as diets from "../trainer-diets";
 import { getMyActiveDiet } from "../customer";
 import type { IngredientInput } from "../admin-kinalat";
+import { formatQuantity, mealNutrition } from "@/lib/nutrition";
 
 /*
  * Stage 4c: the trainer's screens. A trainer works only with their own guests and their
@@ -271,6 +272,11 @@ describe("the diet editor", () => {
     expect(seen?.title).toBe(week.title);
     expect(seen?.trainerName).toBe("Edző Ede");
     expect(seen?.days.find((d) => d.day === "hetfo")?.meals.map((m) => m.name)).toEqual(["Csirke barna rizzsel", "Alma rizzsel"]);
+    // Ingredients AGORA added later (not in the sample catalogue) come with their own name and values.
+    const lunch = seen!.days.find((d) => d.day === "hetfo")!.meals.find((m) => m.slot === "ebed")!;
+    expect(lunch.items.map((i) => i.food?.name)).toEqual(["Csirkemell (teszt)", "Barna rizs (teszt)"]);
+    expect(Math.round(mealNutrition(lunch).kcal)).toBe(Math.round(1.5 * 165 + 1.5 * 123));
+    expect(formatQuantity(lunch.items[0])).toBe("150 g");
 
     const copy = expectOk(await diets.copyDiet(conn.db, ede, diet, { title: "2. hét", validFrom: "2026-12-10", validTo: "2026-12-16" }));
     expect((await diets.getDietEditor(conn.db, ede, copy)).meals).toHaveLength(6);
