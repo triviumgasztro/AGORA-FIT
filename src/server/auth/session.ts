@@ -16,7 +16,7 @@ export const SESSION_COOKIE = "agora_session";
 export const HOME_OF: Record<Role, string> = {
   ugyfel: "/vezerlopult",
   edzo: "/kezelofelulet",
-  admin: "/kezelofelulet",
+  admin: "/admin",
   konyha: "/kezelofelulet",
 };
 
@@ -38,9 +38,16 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
 export async function requireUser(...roles: Role[]): Promise<AuthUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/belepes");
+  // A temporary password set by an admin must be replaced before anything else (D10).
+  if (user.mustChangePassword) redirect(PASSWORD_CHANGE_PATH);
   if (roles.length > 0 && !roles.includes(user.role)) redirect(HOME_OF[user.role]);
   return user;
 }
+
+export const PASSWORD_CHANGE_PATH = "/jelszo-csere";
+
+/** Where a user goes after signing in. */
+export const landingOf = (user: AuthUser) => (user.mustChangePassword ? PASSWORD_CHANGE_PATH : HOME_OF[user.role]);
 
 /** Only from a server action. `remember`: keep the cookie for 30 days, otherwise until the browser closes. */
 export async function setSessionCookie(token: string, expiresAt: Date, remember: boolean) {

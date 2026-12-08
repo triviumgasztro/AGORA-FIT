@@ -175,6 +175,8 @@ export const users = pgTable(
     createdAt: created(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     failedLogins: integer("failed_logins").notNull().default(0),
+    /** Set when an admin creates the account or resets its password (D10): changed at first login. */
+    mustChangePassword: boolean("must_change_password").notNull().default(false),
     lockedUntil: timestamp("locked_until", { withTimezone: true }),
   },
   (t) => [

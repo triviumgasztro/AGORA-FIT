@@ -27,6 +27,8 @@ export interface AuthUser {
   lastName: string;
   customerId: number | null;
   trainerId: number | null;
+  /** A temporary password set by an admin: nothing else is shown until it is changed (D10). */
+  mustChangePassword: boolean;
 }
 
 /** The database context for this user's requests. */
@@ -229,6 +231,7 @@ export async function resolveSession(db: Database, token: string | undefined, no
         lastName: t.users.lastName,
         customerId: t.customers.id,
         trainerId: t.trainers.id,
+        mustChangePassword: t.users.mustChangePassword,
       })
       .from(t.sessions)
       .innerJoin(t.users, eq(t.users.id, t.sessions.userId))
@@ -247,4 +250,45 @@ export async function deleteSession(db: Database, token: string | undefined) {
 /** Signs the user out everywhere (e.g. after a password change or when an admin disables the account). */
 export async function deleteUserSessions(db: Database, userId: number) {
   await asSystem(db, (tx) => tx.delete(t.sessions).where(eq(t.sessions.userId, userId)));
+}
+
+/* -------------------------------------------------------- password change */
+
+/** A random temporary password an admin hands over in person (no e-mail service yet, D10). */
+export function temporaryPassword(): string {
+  // No look-alike characters (0/O, 1/l/I); 14 characters ≈ 80 bits.
+  const alphabet = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(14);
+  return [...bytes].map((b) => alphabet[b % alphabet.length]).join("");
+}
+
+export type PasswordErrors = Partial<Record<"current" | "next" | "confirm" | "form", string>>;
+
+/**
+ * Changes the user's own password after checking the current one. Clears the "must change"
+ * flag and signs the user out everywhere; the caller opens a new session.
+ */
+export async function changePassword(
+  db: Database,
+  userId: number,
+  input: { current: string; next: string; confirm: string },
+): Promise<{ ok: true } | { ok: false; errors: PasswordErrors }> {
+  const errors: PasswordErrors = {};
+  if (input.next.length < MIN_PASSWORD_LENGTH) errors.next = `Az új jelszó legalább ${MIN_PASSWORD_LENGTH} karakter legyen.`;
+  else if (input.next !== input.confirm) errors.confirm = "A két jelszó nem egyezik.";
+  else if (input.next === input.current) errors.next = "Az új jelszó nem lehet azonos a régivel.";
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+
+  const [user] = await asSystem(db, (tx) =>
+    tx.select({ passwordHash: t.users.passwordHash }).from(t.users).where(and(eq(t.users.id, userId), eq(t.users.active, true))),
+  );
+  if (!user || !(await verifyPassword(input.current, user.passwordHash))) {
+    return { ok: false, errors: { current: "A jelenlegi jelszó nem megfelelő." } };
+  }
+  const passwordHash = await hashPassword(input.next);
+  await asSystem(db, async (tx) => {
+    await tx.update(t.users).set({ passwordHash, mustChangePassword: false }).where(eq(t.users.id, userId));
+    await tx.delete(t.sessions).where(eq(t.sessions.userId, userId));
+  });
+  return { ok: true };
 }

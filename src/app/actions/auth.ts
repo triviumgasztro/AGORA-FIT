@@ -4,13 +4,22 @@ import { redirect } from "next/navigation";
 import { getDb } from "@/server/db";
 import {
   authenticate,
+  changePassword,
   createSession,
   deleteSession,
   registerCustomer,
   resolveSession,
   type FieldErrors,
+  type PasswordErrors,
 } from "@/server/auth/core";
-import { HOME_OF, clearSessionCookie, readSessionToken, setSessionCookie } from "@/server/auth/session";
+import {
+  HOME_OF,
+  clearSessionCookie,
+  getCurrentUser,
+  landingOf,
+  readSessionToken,
+  setSessionCookie,
+} from "@/server/auth/session";
 
 /*
  * Server actions are public POST endpoints: each one validates its input on the
@@ -47,7 +56,7 @@ export async function loginAction(_prev: AuthFormState, data: FormData): Promise
   const { token, expiresAt } = await createSession(db, result.userId);
   await setSessionCookie(token, expiresAt, data.get("remember") === "on");
   const user = await resolveSession(db, token);
-  redirect(user ? HOME_OF[user.role] : "/belepes");
+  redirect(user ? landingOf(user) : "/belepes");
 }
 
 export async function registerAction(_prev: AuthFormState, data: FormData): Promise<AuthFormState> {
@@ -75,4 +84,23 @@ export async function logoutAction(): Promise<void> {
   if (db) await deleteSession(db, await readSessionToken());
   await clearSessionCookie();
   redirect("/belepes");
+}
+
+export type PasswordFormState = { errors: PasswordErrors } | null;
+
+/** The signed-in user's own password. Afterwards every other session is closed and a new one opened. */
+export async function changePasswordAction(_prev: PasswordFormState, data: FormData): Promise<PasswordFormState> {
+  const db = getDb();
+  if (!db) return { errors: { form: "Az adatbázis nincs beállítva." } };
+  const user = await getCurrentUser();
+  if (!user) redirect("/belepes");
+  const result = await changePassword(db, user.userId, {
+    current: text(data, "current"),
+    next: text(data, "next"),
+    confirm: text(data, "confirm"),
+  });
+  if (!result.ok) return { errors: result.errors };
+  const { token, expiresAt } = await createSession(db, user.userId);
+  await setSessionCookie(token, expiresAt, false);
+  redirect(HOME_OF[user.role]);
 }

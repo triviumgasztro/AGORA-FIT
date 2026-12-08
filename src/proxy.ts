@@ -24,5 +24,7 @@ export const config = {
     "/szallitas",
     "/etrend-feltoltes",
     "/kezelofelulet",
+    "/jelszo-csere",
+    "/admin/:path*",
   ],
 };
