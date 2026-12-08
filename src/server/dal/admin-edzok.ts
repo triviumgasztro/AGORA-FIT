@@ -5,6 +5,7 @@ import { deleteUserSessions, temporaryPassword, type AuthUser } from "@/server/a
 import { hashPassword } from "@/server/auth/password";
 import { EMAIL_RE, TRAINER_CODE_RE } from "@/lib/auth-rules";
 import { adminRead, adminWrite, fail, ok, type Result } from "./admin-common";
+import { DEMO_EMAIL_RESERVED, isDemoEmail } from "@/server/db/demo-accounts";
 
 /*
  * Admin: trainers, their referral codes, catalogs and coupons, and the guest list
@@ -110,6 +111,7 @@ export interface TrainerInput {
 
 function validateTrainer(input: TrainerInput, withEmail: boolean): string | null {
   if (withEmail && !EMAIL_RE.test(input.email.trim())) return "Adj meg egy érvényes e-mail-címet.";
+  if (withEmail && isDemoEmail(input.email)) return DEMO_EMAIL_RESERVED;
   if (!input.lastName.trim() || !input.firstName.trim()) return "Add meg a vezeték- és keresztnevet.";
   if (!input.displayName.trim()) return "Add meg a megjelenített nevet (ezt látják a vendégek).";
   return null;

@@ -77,10 +77,18 @@ describe("Preview database without demo data", () => {
     expect(user?.role).toBe("ugyfel");
   }, 30_000);
 
-  it("refuses the demo while a real account holds a demo address – nothing changes", async () => {
-    const r = await register("nagy.reka@example.hu", "Réka");
-    if (!r.ok) throw new Error(JSON.stringify(r.errors));
-    taken = r.userId;
+  it("does not let a real account register with a demo address", async () => {
+    const r = await register("Nagy.Reka@example.hu", "Réka");
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.email).toMatch(/demó/);
+  }, 30_000);
+
+  it("refuses the demo while an older account holds a demo address – nothing changes", async () => {
+    // An account from before the addresses were reserved (e.g. registered on an earlier Preview build).
+    const [row] = await asSystem(conn.db, (tx) =>
+      tx.insert(t.users).values({ email: "nagy.reka@example.hu", passwordHash: "x", role: "ugyfel", lastName: "Teszt", firstName: "Réka" }).returning({ id: t.users.id }),
+    );
+    taken = row.id;
     const before = await snapshot([real, taken]);
     const ingredientsBefore = await asSystem(conn.db, (tx) => tx.select().from(t.ingredients).orderBy(t.ingredients.id));
 

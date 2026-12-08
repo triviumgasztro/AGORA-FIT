@@ -28,7 +28,10 @@ describe("Preview demo data", () => {
     expect(await seedPreviewDemo(conn.db, "demo-jelszo-123", "2026-12-08")).toEqual({ created: true });
     expect(await seedPreviewDemo(conn.db, "demo-jelszo-123", "2026-12-08")).toEqual({ created: false });
 
-    expect(await count(sql`select count(*) as n from users`)).toBe(7);
+    expect(await count(sql`select count(*) as n from users`)).toBe(8);
+    expect(await count(sql`select count(*) as n from users where role = 'admin'`)).toBe(3);
+    expect(await count(sql`select count(*) as n from users where role = 'edzo'`)).toBe(2);
+    expect(await count(sql`select count(*) as n from users where role = 'ugyfel'`)).toBe(3);
     expect(await count(sql`select count(*) as n from recipes where status = 'jovahagyva'`)).toBe(12);
     expect(await count(sql`select count(*) as n from ingredients where allergens is null`)).toBe(0);
     expect(await count(sql`select count(*) as n from orders`)).toBe(4);
@@ -40,6 +43,9 @@ describe("Preview demo data", () => {
   it("signs every role in with its real role from the session, onto its own start page", async () => {
     const cases = [
       ["admin@example.hu", "admin", "/admin"],
+      ["admin2@example.hu", "admin", "/admin"],
+      ["admin3@example.hu", "admin", "/admin"],
+      ["molnar.kata@example.hu", "edzo", "/edzo"],
       ["szabo.daniel@example.hu", "edzo", "/edzo"],
       ["kovacs.eszter@example.hu", "ugyfel", "/vezerlopult"],
       ["nagy.reka@example.hu", "ugyfel", "/vezerlopult"],

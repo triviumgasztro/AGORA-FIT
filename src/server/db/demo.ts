@@ -7,6 +7,7 @@ import { CONSENT_VERSION } from "@/server/auth/core";
 import type { Database } from "./connect";
 import { asSystem, withContext, type Tx } from "./context";
 import { seedDemo, seedReference } from "./seed";
+import { DEMO_ADMIN_EMAIL, DEMO_EMAILS } from "./demo-accounts";
 import * as t from "./schema";
 import type { Allergen } from "./schema";
 
@@ -16,7 +17,8 @@ import type { Allergen } from "./schema";
  * risk notice are illustrative and must be checked and replaced by AGORA before any real use.
  *
  * Accounts (all with the one demo password):
- *   admin@example.hu, admin2@example.hu        admins (two people, for the four-eyes approvals)
+ *   admin@example.hu, admin2@example.hu,       admins (the four-eyes approvals need two people)
+ *   admin3@example.hu
  *   szabo.daniel@example.hu (code SZABO-D-24)   trainer with three guests and his own catalogue
  *   molnar.kata@example.hu (code MOLNAR-K-25)   trainer without guests yet
  *   kovacs.eszter@example.hu                    guest with the published sample diet and orders
@@ -27,18 +29,8 @@ import type { Allergen } from "./schema";
 type Slot = (typeof t.mealSlotEnum.enumValues)[number];
 type Day = (typeof t.dayKeyEnum.enumValues)[number];
 
-export const DEMO_ADMIN_EMAIL = "admin@example.hu";
-
-/** Every account the demo creates. None of them may belong to a real (test) user before loading. */
-export const DEMO_EMAILS = [
-  DEMO_ADMIN_EMAIL,
-  "admin2@example.hu",
-  "szabo.daniel@example.hu",
-  "molnar.kata@example.hu",
-  "kovacs.eszter@example.hu",
-  "toth.bence@example.hu",
-  "nagy.reka@example.hu",
-] as const;
+// Every account the demo creates (reserved addresses: no real account may use them).
+export { DEMO_ADMIN_EMAIL, DEMO_EMAILS } from "./demo-accounts";
 
 /** The demo would touch accounts or data that are not its own: nothing was loaded and nothing changed. */
 export class DemoSeedRefused extends Error {}
@@ -273,6 +265,7 @@ async function load(db: Database, password: string, today: string) {
   const base = await asSystem(db, async (tx) => {
     const admin = await user(tx, DEMO_ADMIN_EMAIL, "Varga", "Judit", "admin", passwordHash);
     const admin2 = await user(tx, "admin2@example.hu", "Horváth", "Péter", "admin", passwordHash);
+    await user(tx, "admin3@example.hu", "Kiss", "Gábor", "admin", passwordHash);
 
     const ids = new Map((await tx.select({ id: t.ingredients.id, slug: t.ingredients.slug }).from(t.ingredients)).map((r) => [r.slug, r.id]));
     const ing = (slug: string) => {

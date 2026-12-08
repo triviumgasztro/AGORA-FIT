@@ -5,6 +5,7 @@ import { asSystem, type DbContext } from "@/server/db/context";
 import * as t from "@/server/db/schema";
 import { EMAIL_RE, MIN_PASSWORD_LENGTH, PHONE_RE, TRAINER_CODE_RE } from "@/lib/auth-rules";
 import { hashPassword, verifyPassword } from "./password";
+import { DEMO_EMAIL_RESERVED, isDemoEmail } from "@/server/db/demo-accounts";
 
 /*
  * Registration, login and database sessions – the parts that do not depend on
@@ -68,6 +69,7 @@ export function validateRegistration(input: RegistrationInput): FieldErrors {
   if (!input.lastName.trim()) e.lastName = "Add meg a vezetékneved.";
   if (!input.firstName.trim()) e.firstName = "Add meg a keresztneved.";
   if (!EMAIL_RE.test(input.email.trim())) e.email = "Adj meg egy érvényes e-mail-címet.";
+  else if (isDemoEmail(input.email)) e.email = DEMO_EMAIL_RESERVED;
   if (!PHONE_RE.test(input.phone.trim())) e.phone = "Adj meg egy érvényes telefonszámot, pl. +36 30 123 4567.";
   if (input.password.length < MIN_PASSWORD_LENGTH) e.password = `A jelszó legalább ${MIN_PASSWORD_LENGTH} karakter legyen.`;
   if (input.password !== input.passwordConfirm) e.passwordConfirm = "A két jelszó nem egyezik.";
