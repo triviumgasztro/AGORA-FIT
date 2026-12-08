@@ -3,7 +3,8 @@
  * once the demo data (src/server/db/demo.ts). It runs only when all of these hold:
  *   VERCEL_ENV=preview          set by Vercel on Preview deployments (never on Production)
  *   AGORA_DEMO_SEED=1           set by hand on the Preview environment only
- *   DATABASE_URL                the Preview database (the Neon integration also sets DATABASE_URL_UNPOOLED)
+ *   DATABASE_URL                the Preview database, required: the app reads it (DATABASE_URL_UNPOOLED,
+ *                               if the Neon integration sets it, is used for the migration)
  *   DEMO_PASSWORD               the password of every demo account, at least 10 characters
  * Anywhere else – local builds, Production – it does nothing. A database that already holds other
  * accounts is never touched: the build stops instead.
@@ -22,9 +23,16 @@ async function main() {
     console.log("[preview-db] Kihagyva: csak Vercel Preview-ban, AGORA_DEMO_SEED=1 mellett fut.");
     return;
   }
-  // Schema changes and the lock need a direct (not pooled) connection.
-  const url = env.DATABASE_URL_UNPOOLED || env.POSTGRES_URL_NON_POOLING || env.DATABASE_URL;
-  if (!url || !/^postgres(ql)?:\/\//.test(url)) throw new Error("AGORA_DEMO_SEED=1, de nincs PostgreSQL DATABASE_URL a Preview környezetben.");
+  // The app reads only DATABASE_URL: without it the deployment would run in preview mode, where the
+  // login form opens the sample customer for any e-mail and password. Stop the build instead.
+  const isPostgres = (u?: string) => Boolean(u && /^postgres(ql)?:\/\//.test(u));
+  if (!isPostgres(env.DATABASE_URL)) {
+    throw new Error(
+      "AGORA_DEMO_SEED=1, de a Preview környezetben nincs PostgreSQL DATABASE_URL – az alkalmazás Előnézet módban futna, valódi belépés nélkül.",
+    );
+  }
+  // Schema changes and the lock need a direct (not pooled) connection when there is one.
+  const url = [env.DATABASE_URL_UNPOOLED, env.POSTGRES_URL_NON_POOLING].find(isPostgres) ?? env.DATABASE_URL!;
   const password = env.DEMO_PASSWORD ?? "";
   if (password.length < MIN_PASSWORD_LENGTH) throw new Error(`A DEMO_PASSWORD legalább ${MIN_PASSWORD_LENGTH} karakter legyen.`);
 

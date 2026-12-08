@@ -1,9 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { connect, migrate, type Connection } from "../connect";
 import { asSystem } from "../context";
 import { seedPreviewDemo } from "../demo";
-import { authenticate } from "@/server/auth/core";
+import { authenticate, createSession, resolveSession } from "@/server/auth/core";
+
+vi.mock("server-only", () => ({}));
+const { landingOf } = await import("@/server/auth/session");
 
 // The Preview database's demo data (scripts/preview-db.ts) must keep loading under every database rule.
 let conn: Connection;
@@ -34,10 +37,20 @@ describe("Preview demo data", () => {
     expect(await count(sql`select count(*) as n from risk_notices where active`)).toBe(1);
   }, 60_000);
 
-  it("lets every role sign in with the demo password", async () => {
-    for (const email of ["admin@example.hu", "szabo.daniel@example.hu", "kovacs.eszter@example.hu", "nagy.reka@example.hu"]) {
+  it("signs every role in with its real role from the session, onto its own start page", async () => {
+    const cases = [
+      ["admin@example.hu", "admin", "/admin"],
+      ["szabo.daniel@example.hu", "edzo", "/edzo"],
+      ["kovacs.eszter@example.hu", "ugyfel", "/vezerlopult"],
+      ["nagy.reka@example.hu", "ugyfel", "/vezerlopult"],
+    ] as const;
+    for (const [email, role, home] of cases) {
       const r = await authenticate(conn.db, email, "demo-jelszo-123");
-      expect(r.ok, email).toBe(true);
+      if (!r.ok) throw new Error(`${email}: a belépés nem sikerült`);
+      const { token } = await createSession(conn.db, r.userId);
+      const user = await resolveSession(conn.db, token);
+      expect(user?.role, email).toBe(role);
+      expect(user && landingOf(user), email).toBe(home);
     }
   }, 30_000);
 });
