@@ -86,7 +86,7 @@ const customerOf = (email: string) =>
 const week = { title: "Szálkásító 1. hét", validFrom: TODAY, validTo: "2026-12-13", targetKcal: 2200, targetProtein: 160, targetCarbs: 220, targetFat: 70 };
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
   await seedReference(conn.db);
   await createAdmin(conn.db, { email: "admin@pelda.hu", lastName: "Admin", firstName: "Anikó", password: PASSWORD });

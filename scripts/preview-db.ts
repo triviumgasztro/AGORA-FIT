@@ -1,0 +1,61 @@
+/*
+ * Vercel Preview only: prepares the SEPARATE Preview database before `next build` – the schema, and
+ * once the demo data (src/server/db/demo.ts). It runs only when all of these hold:
+ *   VERCEL_ENV=preview          set by Vercel on Preview deployments (never on Production)
+ *   AGORA_DEMO_SEED=1           set by hand on the Preview environment only
+ *   DATABASE_URL                the Preview database (the Neon integration also sets DATABASE_URL_UNPOOLED)
+ *   DEMO_PASSWORD               the password of every demo account, at least 10 characters
+ * Anywhere else – local builds, Production – it does nothing. A database that already holds other
+ * accounts is never touched: the build stops instead.
+ */
+import { Client } from "pg";
+import { connect, migrate } from "../src/server/db/connect";
+import { DEMO_ADMIN_EMAIL, seedPreviewDemo } from "../src/server/db/demo";
+import { MIN_PASSWORD_LENGTH } from "../src/lib/auth-rules";
+import { todayIso } from "../src/lib/ordering/calendar";
+
+const LOCK = 727_001; // advisory lock: two Preview builds at once must not set up the database together
+
+async function main() {
+  const env = process.env;
+  if (env.VERCEL_ENV !== "preview" || env.AGORA_DEMO_SEED !== "1") {
+    console.log("[preview-db] Kihagyva: csak Vercel Preview-ban, AGORA_DEMO_SEED=1 mellett fut.");
+    return;
+  }
+  // Schema changes and the lock need a direct (not pooled) connection.
+  const url = env.DATABASE_URL_UNPOOLED || env.POSTGRES_URL_NON_POOLING || env.DATABASE_URL;
+  if (!url || !/^postgres(ql)?:\/\//.test(url)) throw new Error("AGORA_DEMO_SEED=1, de nincs PostgreSQL DATABASE_URL a Preview környezetben.");
+  const password = env.DEMO_PASSWORD ?? "";
+  if (password.length < MIN_PASSWORD_LENGTH) throw new Error(`A DEMO_PASSWORD legalább ${MIN_PASSWORD_LENGTH} karakter legyen.`);
+
+  const lock = new Client({ connectionString: url });
+  await lock.connect();
+  try {
+    await lock.query("select pg_advisory_lock($1)", [LOCK]);
+    // Only an empty database or this demo database: never one that holds other people's accounts.
+    const { rows } = await lock.query("select to_regclass('public.users') is not null as has_users");
+    if (rows[0].has_users) {
+      const r = await lock.query("select count(*)::int as total, count(*) filter (where email = $1)::int as demo from users", [DEMO_ADMIN_EMAIL]);
+      if (r.rows[0].total > 0 && r.rows[0].demo === 0) {
+        throw new Error("Ez az adatbázis már más fiókokat tartalmaz, nem a demó-adatbázis. A beállítás leállt, semmi nem változott.");
+      }
+    }
+    const conn = connect(url);
+    try {
+      await migrate(conn);
+      console.log("[preview-db] A séma naprakész.");
+      const result = await seedPreviewDemo(conn.db, password, todayIso(new Date()));
+      console.log(result.created ? "[preview-db] Demóadatok betöltve." : "[preview-db] A demóadatok már megvannak.");
+    } finally {
+      await conn.close();
+    }
+  } finally {
+    await lock.query("select pg_advisory_unlock($1)", [LOCK]).catch(() => {});
+    await lock.end();
+  }
+}
+
+main().catch((e: unknown) => {
+  console.error("[preview-db] Hiba:", e instanceof Error ? e.message : e);
+  process.exit(1);
+});

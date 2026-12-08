@@ -57,7 +57,7 @@ function expectOk<T>(r: { ok: true; value: T } | { ok: false; error: string }): 
 }
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
   await seedReference(conn.db);
   await createAdmin(conn.db, { email: "admin@pelda.hu", lastName: "Admin", firstName: "Anikó", password: PASSWORD });

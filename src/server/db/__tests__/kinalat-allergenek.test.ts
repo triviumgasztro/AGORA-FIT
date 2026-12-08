@@ -108,7 +108,7 @@ const addItem = (orderId: number, source: "terv" | "etlap", recipeId: number | n
   );
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
   await seedReference(conn.db);
   await makeTrainer("t1@pelda.hu", "ELSO-24");

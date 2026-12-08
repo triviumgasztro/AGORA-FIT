@@ -117,7 +117,7 @@ const raw = (ctx: DbContext, query: SQL) =>
 const ctxOf = (user: AuthUser): DbContext => contextOf(user);
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
   await seedReference(conn.db);
   await makeTrainer("t1@pelda.hu", "Első", "ELSO-24");

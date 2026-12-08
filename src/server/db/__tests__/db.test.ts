@@ -16,7 +16,7 @@ const rows = async (table: any) =>
   (await conn.db.select({ n: count() }).from(table))[0].n;
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
 }, 30_000);
 
