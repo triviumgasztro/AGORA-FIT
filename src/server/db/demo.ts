@@ -29,6 +29,20 @@ type Day = (typeof t.dayKeyEnum.enumValues)[number];
 
 export const DEMO_ADMIN_EMAIL = "admin@example.hu";
 
+/** Every account the demo creates. None of them may belong to a real (test) user before loading. */
+export const DEMO_EMAILS = [
+  DEMO_ADMIN_EMAIL,
+  "admin2@example.hu",
+  "szabo.daniel@example.hu",
+  "molnar.kata@example.hu",
+  "kovacs.eszter@example.hu",
+  "toth.bence@example.hu",
+  "nagy.reka@example.hu",
+] as const;
+
+/** The demo would touch accounts or data that are not its own: nothing was loaded and nothing changed. */
+export class DemoSeedRefused extends Error {}
+
 /** Allergens of every reference ingredient (illustrative), purchase price per kg, and whether trainers may use it on its own. */
 const INGREDIENT_DATA: Record<string, { allergens: Allergen[]; price: number; standalone?: [number, number]; category: string }> = {
   zabpehely: { allergens: ["gluten"], price: 900, standalone: [30, 100], category: "Gabona" },
@@ -221,8 +235,13 @@ const DAY_KEYS: Day[] = ["vasarnap", "hetfo", "kedd", "szerda", "csutortok", "pe
 const dayKey = (iso: string) => DAY_KEYS[new Date(`${iso}T12:00:00Z`).getUTCDay()];
 
 /**
- * Loads the reference data, the base demo accounts and everything else a walk-through needs.
- * Runs once: when the demo admin already exists it changes nothing.
+ * Loads the reference data, the base demo accounts and everything else a walk-through needs, next to
+ * any real test accounts, which it never changes. Runs once: when the demo admin already exists it
+ * changes nothing. It refuses (DemoSeedRefused, nothing changed) when
+ *   - a demo e-mail address already belongs to someone else: the demo diet and orders would land on
+ *     that account;
+ *   - the database has a real admin: then it is not a Preview test database, and demo accounts with
+ *     a shared password do not belong there.
  */
 export async function seedPreviewDemo(database: Database, password: string, today: string) {
   await seedReference(database);
@@ -231,6 +250,16 @@ export async function seedPreviewDemo(database: Database, password: string, toda
   return asSystem(database, async (tx) => {
     const [done] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, DEMO_ADMIN_EMAIL));
     if (done) return { created: false as const };
+    const taken = await tx.select({ email: t.users.email }).from(t.users).where(inArray(t.users.email, [...DEMO_EMAILS]));
+    if (taken.length > 0) {
+      throw new DemoSeedRefused(
+        `A demóadatok nem tölthetők be: ezekkel a demó-e-mail-címekkel már van fiók: ${taken.map((r) => r.email).join(", ")}. Semmi nem változott.`,
+      );
+    }
+    const [admin] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.role, "admin")).limit(1);
+    if (admin) {
+      throw new DemoSeedRefused("A demóadatok nem tölthetők be: az adatbázisban már van valódi admin, ez nem Preview-tesztadatbázis. Semmi nem változott.");
+    }
     await load(tx as unknown as Database, password, today);
     return { created: true as const };
   });
