@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getDb, isDatabaseConfigured } from "@/server/db";
 import { resolveSession, type AuthUser, type Role } from "./core";
 
@@ -75,5 +75,12 @@ export async function clearSessionCookie() {
 export async function liveCustomer() {
   if (!isDatabaseConfigured()) return null;
   const user = await requireUser("ugyfel");
+  return { db: getDb()!, user };
+}
+
+/** For the admin pages: the signed-in admin (or a redirect); 404 without a database. */
+export async function liveAdmin() {
+  if (!isDatabaseConfigured()) notFound();
+  const user = await requireUser("admin");
   return { db: getDb()!, user };
 }

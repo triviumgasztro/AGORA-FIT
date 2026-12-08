@@ -1,0 +1,268 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getDb } from "@/server/db";
+import { requireUser } from "@/server/auth/session";
+import { ALLERGENS, type Allergen } from "@/server/db/schema";
+import { assignTrainer } from "@/server/dal/admin";
+import type { Result } from "@/server/dal/admin-common";
+import * as K from "@/server/dal/admin-kinalat";
+import * as E from "@/server/dal/admin-edzok";
+import * as A from "@/server/dal/admin-arak";
+
+/*
+ * The admin screens' single server action (stage 4b). It is a public POST endpoint like
+ * every server action: it signs nothing in, it checks the admin role on every call
+ * (requireUser, and the data functions check again), accepts only the operations listed
+ * below, and builds the input from known fields only. The database enforces the rules a
+ * third time. Results come back as a short message for the form.
+ */
+
+export type AdminFormState = {
+  ok: boolean;
+  message: string;
+  /** Shown once, e.g. a temporary password. Never stored in readable form. */
+  secret?: string;
+  /** Changes on every reply, so the form can react to repeated results. */
+  at: number;
+} | null;
+
+/* ----------------------------------------------------------- parsing */
+
+const str = (d: FormData, k: string) => {
+  const v = d.get(k);
+  return typeof v === "string" ? v.slice(0, 10_000) : "";
+};
+/** "1 234,5" → 1234.5; empty → NaN (refused by the data functions). */
+const num = (d: FormData, k: string) => {
+  const s = str(d, k).replace(/\s/g, "").replace(",", ".");
+  return s === "" ? Number.NaN : Number(s);
+};
+const optNum = (d: FormData, k: string) => (str(d, k).trim() === "" ? null : num(d, k));
+const int = (d: FormData, k: string) => {
+  const n = num(d, k);
+  return Number.isInteger(n) ? n : Number.NaN;
+};
+const optInt = (d: FormData, k: string) => (str(d, k).trim() === "" ? null : int(d, k));
+const bool = (d: FormData, k: string) => d.get(k) === "on" || d.get(k) === "true";
+const id = (d: FormData, k = "id") => {
+  const n = Number(str(d, k));
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+const optDate = (d: FormData, k: string) => (str(d, k).trim() === "" ? null : str(d, k).trim());
+const list = (d: FormData, k: string) => str(d, k).split(",");
+/** Percent field ("10" or "10,5") → fraction. */
+const pct = (d: FormData, k: string) => num(d, k) / 100;
+const optPct = (d: FormData, k: string) => (str(d, k).trim() === "" ? null : pct(d, k));
+const allergens = (d: FormData): Allergen[] | null =>
+  bool(d, "allergensFilled") ? ALLERGENS.filter((a) => d.getAll("allergens").includes(a)) : null;
+const slotMoney = (d: FormData, prefix: string) => ({
+  reggeli: int(d, `${prefix}.reggeli`),
+  tizorai: int(d, `${prefix}.tizorai`),
+  ebed: int(d, `${prefix}.ebed`),
+  uzsonna: int(d, `${prefix}.uzsonna`),
+  vacsora: int(d, `${prefix}.vacsora`),
+});
+
+const ingredientInput = (d: FormData): K.IngredientInput => ({
+  slug: str(d, "slug").trim() || K.slugify(str(d, "name")),
+  name: str(d, "name"),
+  unit: str(d, "unit") === "ml" ? "ml" : "g",
+  category: str(d, "category"),
+  kcal: num(d, "kcal"),
+  protein: num(d, "protein"),
+  carbs: num(d, "carbs"),
+  fat: num(d, "fat"),
+  pieceWeight: optNum(d, "pieceWeight"),
+  purchasePricePerKg: optNum(d, "purchasePricePerKg"),
+  yieldFactor: num(d, "yieldFactor"),
+  allergens: allergens(d),
+  amountBasis: str(d, "amountBasis") === "nyers" ? "nyers" : "kesz",
+  standalone: bool(d, "standalone"),
+  dietTags: list(d, "dietTags"),
+  active: bool(d, "active"),
+});
+
+const recipeInput = (d: FormData): K.RecipeInput => ({
+  name: str(d, "name"),
+  slot: str(d, "slot") as K.Slot,
+  description: str(d, "description"),
+  preparation: str(d, "preparation"),
+  shelfLifeDays: optInt(d, "shelfLifeDays"),
+  storageNote: str(d, "storageNote"),
+  dietTags: list(d, "dietTags"),
+  active: bool(d, "active"),
+});
+
+const pricingInput = (d: FormData): A.PricingInput => ({
+  mode: str(d, "mode") === "alapanyag" ? "alapanyag" : "mintaar",
+  samplePrices: slotMoney(d, "samplePrices"),
+  labourPerSlot: slotMoney(d, "labourPerSlot"),
+  minPricePerSlot: slotMoney(d, "minPricePerSlot"),
+  overheadPerPortion: int(d, "overheadPerPortion"),
+  overheadRate: pct(d, "overheadRate"),
+  profitMode: str(d, "profitMode") === "arres" ? "arres" : "haszonkulcs",
+  profitRate: pct(d, "profitRate"),
+  vatRate: optPct(d, "vatRate"),
+  roundTo: int(d, "roundTo"),
+  packagingPerMeal: { komposztalhato: int(d, "packaging.komposztalhato"), visszavalthato: int(d, "packaging.visszavalthato") },
+  deliveryFeePerDrop: int(d, "deliveryFeePerDrop"),
+  minOrderValue: int(d, "minOrderValue"),
+  note: str(d, "note"),
+});
+
+/* ----------------------------------------------------------- operations */
+
+type Db = NonNullable<ReturnType<typeof getDb>>;
+type User = Awaited<ReturnType<typeof requireUser>>;
+type Reply = { result: Result<unknown>; message: string; goTo?: (value: unknown) => string; secret?: (value: unknown) => string };
+type Op = (db: Db, user: User, d: FormData) => Promise<Reply>;
+
+const saved = (result: Result<unknown>, message = "Mentve."): Reply => ({ result, message });
+
+const OPS: Record<string, Op> = {
+  // ingredients
+  "ingredient.save": async (db, user, d) => {
+    const existing = id(d) || null;
+    const result = await K.saveIngredient(db, user, existing, ingredientInput(d));
+    return { result, message: "Az alapanyag mentve.", goTo: existing ? undefined : (v) => `/admin/alapanyagok/${v}` };
+  },
+  // recipes
+  "recipe.save": async (db, user, d) => {
+    const existing = id(d) || null;
+    const result = await K.saveRecipe(db, user, existing, recipeInput(d));
+    return { result, message: "A recept mentve.", goTo: existing ? undefined : (v) => `/admin/receptek/${v}` };
+  },
+  "recipe.status": async (db, user, d) => {
+    const status = str(d, "status") as "piszkozat" | "jovahagyva" | "archivalt";
+    const words = { piszkozat: "Visszaállítva piszkozatba.", jovahagyva: "A recept jóváhagyva.", archivalt: "A recept archiválva." };
+    return saved(await K.setRecipeStatus(db, user, id(d), status), words[status] ?? "Mentve.");
+  },
+  "recipe.item.add": async (db, user, d) =>
+    saved(
+      await K.addRecipeItem(db, user, id(d, "recipeId"), {
+        ingredientId: id(d, "ingredientId"),
+        amount: num(d, "amount"),
+        minAmount: optNum(d, "minAmount"),
+        maxAmount: optNum(d, "maxAmount"),
+      }),
+      "Összetevő hozzáadva.",
+    ),
+  "recipe.item.update": async (db, user, d) =>
+    saved(await K.updateRecipeItem(db, user, id(d), { amount: num(d, "amount"), minAmount: optNum(d, "minAmount"), maxAmount: optNum(d, "maxAmount") })),
+  "recipe.item.remove": async (db, user, d) => saved(await K.removeRecipeItem(db, user, id(d)), "Összetevő törölve."),
+  "crossContact.save": async (db, user, d) =>
+    saved(
+      await K.saveCrossContact(db, user, id(d, "recipeId"), {
+        allergen: str(d, "allergen") as Allergen,
+        risk: str(d, "risk") as K.CrossContactInput["risk"],
+        source: str(d, "source") as K.CrossContactInput["source"],
+        reason: str(d, "reason"),
+      }),
+      "Keresztszennyeződési bejegyzés mentve.",
+    ),
+  "crossContact.delete": async (db, user, d) => saved(await K.deleteCrossContact(db, user, id(d)), "Bejegyzés törölve."),
+  "assessment.create": async (db, user, d) =>
+    saved(
+      await K.createAssessment(db, user, id(d, "recipeId"), {
+        allergen: str(d, "allergen") as Allergen,
+        hazards: str(d, "hazards"),
+        measures: str(d, "measures"),
+        residualRisk: str(d, "residualRisk"),
+        documents: str(d, "documents")
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => ({ name: line.slice(0, 200), ref: "" })),
+      }),
+      "Az értékelés elkészült. Egy másik adminnak kell jóváhagynia.",
+    ),
+  "assessment.approve": async (db, user, d) =>
+    saved(await K.approveAssessment(db, user, id(d), { orderable: bool(d, "orderable"), validUntil: str(d, "validUntil") }), "Az értékelés jóváhagyva."),
+  "assessment.revoke": async (db, user, d) => saved(await K.revokeAssessment(db, user, id(d), str(d, "reason")), "Az értékelés visszavonva."),
+  // catalogs
+  "catalog.save": async (db, user, d) => {
+    const existing = id(d) || null;
+    const result = await K.saveCatalog(db, user, existing, { name: str(d, "name"), description: str(d, "description"), active: bool(d, "active") });
+    return { result, message: "A kínálat mentve.", goTo: existing ? undefined : (v) => `/admin/kinalatok/${v}` };
+  },
+  "catalog.recipe.add": async (db, user, d) => saved(await K.addCatalogRecipe(db, user, id(d, "catalogId"), id(d, "recipeId"), optInt(d, "price")), "Recept hozzáadva."),
+  "catalog.recipe.price": async (db, user, d) => saved(await K.setCatalogRecipePrice(db, user, id(d, "catalogId"), id(d, "recipeId"), optInt(d, "price")), "Ár mentve."),
+  "catalog.recipe.remove": async (db, user, d) => saved(await K.removeCatalogRecipe(db, user, id(d, "catalogId"), id(d, "recipeId")), "Recept eltávolítva."),
+  "catalog.ingredient.add": async (db, user, d) =>
+    saved(
+      await K.addCatalogIngredient(db, user, id(d, "catalogId"), { ingredientId: id(d, "ingredientId"), minAmount: num(d, "minAmount"), maxAmount: num(d, "maxAmount") }),
+      "Alapanyag hozzáadva.",
+    ),
+  "catalog.ingredient.remove": async (db, user, d) => saved(await K.removeCatalogIngredient(db, user, id(d, "catalogId"), id(d, "ingredientId")), "Alapanyag eltávolítva."),
+  "catalog.trainer.add": async (db, user, d) => saved(await K.assignCatalogToTrainer(db, user, id(d, "catalogId"), id(d, "trainerId")), "Kínálat kiosztva."),
+  "catalog.trainer.remove": async (db, user, d) => saved(await K.unassignCatalogFromTrainer(db, user, id(d, "catalogId"), id(d, "trainerId")), "Kiosztás visszavonva."),
+  // trainers
+  "trainer.create": async (db, user, d) => ({
+    result: await E.createTrainer(db, user, {
+      email: str(d, "email"),
+      lastName: str(d, "lastName"),
+      firstName: str(d, "firstName"),
+      displayName: str(d, "displayName"),
+      title: str(d, "title"),
+      code: str(d, "code"),
+    }),
+    message: "Az edzői fiók elkészült. Az ideiglenes jelszót most add át személyesen – később nem jelenik meg újra.",
+    secret: (v) => (v as { temporaryPassword: string }).temporaryPassword,
+  }),
+  "trainer.update": async (db, user, d) =>
+    saved(
+      await E.updateTrainer(db, user, id(d), { lastName: str(d, "lastName"), firstName: str(d, "firstName"), displayName: str(d, "displayName"), title: str(d, "title") }),
+    ),
+  "trainer.active": async (db, user, d) =>
+    saved(await E.setTrainerActive(db, user, id(d), bool(d, "active")), bool(d, "active") ? "Az edzői fiók újra aktív." : "Az edzői fiók letiltva, kijelentkeztettük."),
+  "trainer.resetPassword": async (db, user, d) => ({
+    result: await E.resetTrainerPassword(db, user, id(d)),
+    message: "Új ideiglenes jelszó. Az edzőt kijelentkeztettük; első belépéskor újat kell választania.",
+    secret: (v) => (v as { temporaryPassword: string }).temporaryPassword,
+  }),
+  "trainer.code.add": async (db, user, d) => saved(await E.addTrainerCode(db, user, id(d, "trainerId"), str(d, "code")), "Ajánlói kód hozzáadva."),
+  "trainer.code.active": async (db, user, d) => saved(await E.setTrainerCodeActive(db, user, id(d), bool(d, "active"))),
+  "trainer.coupon.create": async (db, user, d) =>
+    saved(
+      await E.createTrainerCoupon(db, user, id(d, "trainerId"), {
+        code: str(d, "code"),
+        label: str(d, "label"),
+        rate: pct(d, "percent"),
+        validFrom: optDate(d, "validFrom"),
+        validTo: optDate(d, "validTo"),
+        maxUses: optInt(d, "maxUses"),
+        maxUsesPerCustomer: optInt(d, "maxUsesPerCustomer"),
+      }),
+      "Kupon létrehozva.",
+    ),
+  "trainer.coupon.active": async (db, user, d) => saved(await E.setCouponActive(db, user, id(d), bool(d, "active"))),
+  // guests
+  "guest.trainer": async (db, user, d) => {
+    const trainerId = id(d, "trainerId") || null;
+    const r = await assignTrainer(db, user, id(d, "customerId"), trainerId, str(d, "reason"));
+    return saved(r.ok ? { ok: true, value: undefined } : { ok: false, error: r.error }, "Az edzőhozzárendelés mentve.");
+  },
+  // pricing and risk notice
+  "pricing.create": async (db, user, d) =>
+    saved(await A.createPricingVersion(db, user, pricingInput(d), bool(d, "activate")), bool(d, "activate") ? "Új árazási verzió mentve és érvénybe léptetve." : "Új árazási verzió mentve."),
+  "pricing.activate": async (db, user, d) => saved(await A.activatePricingVersion(db, user, id(d)), "Ez a verzió van érvényben."),
+  "risk.create": async (db, user, d) =>
+    saved(await A.createRiskNotice(db, user, { version: str(d, "version"), text: str(d, "text"), severeText: str(d, "severeText") }), "A tájékoztató új verziója mentve (még nem érvényes)."),
+  "risk.activate": async (db, user, d) => saved(await A.activateRiskNotice(db, user, id(d)), "A tájékoztató közzétéve: mostantól minden rendelésnél ezt kell elfogadni."),
+};
+
+export async function adminAction(_prev: AdminFormState, data: FormData): Promise<AdminFormState> {
+  const db = getDb();
+  if (!db) return { ok: false, message: "Az adatbázis nincs beállítva.", at: Date.now() };
+  const user = await requireUser("admin");
+  const op = OPS[str(data, "op")];
+  if (!op) return { ok: false, message: "Ismeretlen művelet.", at: Date.now() };
+
+  const reply = await op(db, user, data);
+  if (!reply.result.ok) return { ok: false, message: reply.result.error, at: Date.now() };
+  revalidatePath("/admin", "layout");
+  if (reply.goTo) redirect(reply.goTo(reply.result.value));
+  return { ok: true, message: reply.message, secret: reply.secret?.(reply.result.value), at: Date.now() };
+}
