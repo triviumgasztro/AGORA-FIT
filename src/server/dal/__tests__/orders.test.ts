@@ -71,7 +71,7 @@ async function place(user: AuthUser, req: OrderRequest, over: { acceptRisk?: boo
 }
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
   await seedReference(conn.db);
   await seedPreviewDemo(conn.db, PASSWORD, today);

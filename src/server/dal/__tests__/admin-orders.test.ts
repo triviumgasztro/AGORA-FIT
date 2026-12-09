@@ -36,7 +36,7 @@ const sys = async (q: SQL) => (await asSystem(conn.db, (tx) => tx.execute(q))).r
 const orderId = async (number: string) => (await sys(sql`select id from orders where number = ${number}`))[0].id as number;
 
 beforeAll(async () => {
-  conn = connect("pglite:memory");
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
   await seedReference(conn.db);
   await seedPreviewDemo(conn.db, PASSWORD, today);
