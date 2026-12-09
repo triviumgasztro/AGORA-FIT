@@ -84,7 +84,7 @@ export default async function NotificationsPage({ searchParams }: { searchParams
             <td className="px-3 py-2 text-[12.5px] break-all">{n.email}</td>
             <td className="px-3 py-2">
               <details>
-                <summary className="cursor-pointer font-medium" data-notification-subject>
+                <summary className="-my-1 cursor-pointer py-1 font-medium" data-notification-subject>
                   {n.subject}
                 </summary>
                 <pre className="mt-2 max-w-xl font-sans text-[12.5px] whitespace-pre-wrap text-ink-soft break-words" data-notification-text>

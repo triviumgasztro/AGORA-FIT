@@ -116,7 +116,7 @@ export function DietEditor({
           <TrainerForm op="diet.copyDay" hidden={{ id: dietId, from: day }} submitLabel="Másolás" variant="secondary" layout="inline" className="mt-3">
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {DAYS.filter((d) => d !== day).map((d) => (
-                <label key={d} className="flex items-center gap-1.5 text-[13.5px]">
+                <label key={d} className="flex min-h-6 items-center gap-1.5 text-[13.5px]">
                   <input type="checkbox" name="to" value={d} className="size-4 accent-forest-700" /> {DAY_LABEL[d]}
                 </label>
               ))}
@@ -327,7 +327,7 @@ function Blocked({ items }: { items: { key: number; name: string; reason: string
   if (items.length === 0) return null;
   return (
     <details className="mt-2 text-[12.5px] text-muted">
-      <summary className="cursor-pointer">{items.length} étel nem adható ennek a vendégnek – miért?</summary>
+      <summary className="-my-1.5 cursor-pointer py-1.5">{items.length} étel nem adható ennek a vendégnek – miért?</summary>
       <ul className="mt-1 flex flex-col gap-0.5">
         {items.map((b) => (
           <li key={b.key}>

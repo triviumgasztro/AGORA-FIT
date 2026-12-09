@@ -91,7 +91,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             <dl className="grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1.5 text-[14px]">
               <dt className="text-muted">Név</dt>
               <dd>
-                <Link href={`/admin/vendegek/${o.customerId}`} className="text-forest-800 hover:underline">
+                <Link href={`/admin/vendegek/${o.customerId}`} className="-my-1 inline-block py-1 text-forest-800 hover:underline">
                   {o.lastName} {o.firstName}
                 </Link>
               </dd>

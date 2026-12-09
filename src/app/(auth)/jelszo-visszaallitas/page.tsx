@@ -22,7 +22,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
             Lejárt, már felhasználták, vagy hibás. A hivatkozás egy óráig érvényes, és egyszer használható.
           </Notice>
         </div>
-        <Link href="/elfelejtett-jelszo" className="mt-6 inline-block type-small font-semibold text-forest-800 hover:underline">
+        <Link href="/elfelejtett-jelszo" className="mt-3 -mb-3 inline-block py-3 type-small font-semibold text-forest-800 hover:underline">
           Új hivatkozás kérése
         </Link>
       </div>

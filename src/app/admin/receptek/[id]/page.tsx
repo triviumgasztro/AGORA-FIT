@@ -186,7 +186,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
             })}
           </div>
           <details className="mt-4 rounded-[10px] border border-sand-200 bg-white p-4">
-            <summary className="cursor-pointer text-[13.5px] font-semibold text-forest-800">Új kockázatértékelés</summary>
+            <summary className="-my-2 cursor-pointer py-2 text-[13.5px] font-semibold text-forest-800">Új kockázatértékelés</summary>
             <AdminForm op="assessment.create" hidden={{ recipeId: id }} submitLabel="Értékelés mentése" resetOnSuccess className="mt-4">
               <Select label="Allergén" name="allergen" options={ALLERGEN_OPTIONS} className="max-w-xs" />
               <TextBox label="Veszélyforrások" name="hazards" required hint="összetevők és beszállítói dokumentáció; közös eszközök, felületek, sütőolaj; sorrend, tárolás, adagolás, csomagolás" />

@@ -23,10 +23,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <main className="-mt-6 flex flex-1 flex-col rounded-t-[var(--radius-sheet)] bg-cream lg:mt-0 lg:rounded-none">
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center px-6 py-10 lg:py-16">{children}</div>
         <footer className="flex justify-center gap-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-[12.5px] text-muted">
-          <Link href="/aszf" className="hover:text-forest-800">
+          <Link href="/aszf" className="-my-3 inline-block py-3 hover:text-forest-800">
             ÁSZF
           </Link>
-          <Link href="/adatkezeles" className="hover:text-forest-800">
+          <Link href="/adatkezeles" className="-my-3 inline-block py-3 hover:text-forest-800">
             Adatkezelés
           </Link>
         </footer>

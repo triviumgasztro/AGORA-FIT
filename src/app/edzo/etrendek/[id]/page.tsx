@@ -66,7 +66,7 @@ export default async function DietPage({ params }: { params: Promise<{ id: strin
       </PageTitle>
 
       <div className="mb-5 flex flex-wrap items-center gap-2 text-[13.5px]">
-        <Link href={`/edzo/vendegek/${diet.customerId}`} className="font-semibold text-forest-800 hover:underline">
+        <Link href={`/edzo/vendegek/${diet.customerId}`} className="-my-2 inline-block py-2 font-semibold text-forest-800 hover:underline">
           ← {guest.name}
         </Link>
         <span className="text-muted">

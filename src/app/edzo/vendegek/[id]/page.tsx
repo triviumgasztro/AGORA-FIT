@@ -89,7 +89,7 @@ export default async function GuestPage({ params }: { params: Promise<{ id: stri
           ))}
         </Table>
         <details className="mt-4 rounded-[var(--radius-card)] border border-sand-200 bg-white p-4" open={guest.diets.length === 0}>
-          <summary className="cursor-pointer text-[13.5px] font-semibold text-forest-800">Új étrend</summary>
+          <summary className="-my-2 cursor-pointer py-2 text-[13.5px] font-semibold text-forest-800">Új étrend</summary>
           <TrainerForm op="diet.create" hidden={{ customerId: id }} submitLabel="Létrehozás és szerkesztés" className="mt-4">
             <div className="grid gap-3 sm:grid-cols-3">
               <Input label="Cím" name="title" required defaultValue="Heti étrend" className="sm:col-span-3" />

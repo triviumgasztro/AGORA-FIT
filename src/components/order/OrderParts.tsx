@@ -69,7 +69,7 @@ export function StepProgress({ step, onSelect }: { step: number; onSelect: (i: n
               onClick={() => onSelect(i)}
               aria-current={i === step ? "step" : undefined}
               aria-label={`${i + 1}. ${s.label}`}
-              className="group block w-full py-2 disabled:cursor-default"
+              className="group -my-3 block w-full py-5 disabled:cursor-default"
             >
               <span className="block h-[3px] w-full overflow-hidden rounded-full bg-sand-200">
                 <span

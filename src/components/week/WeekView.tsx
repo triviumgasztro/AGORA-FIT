@@ -319,7 +319,7 @@ export function WeekView({
         <Link
           href="/etrend-feltoltes"
           transitionTypes={["nav-forward"]}
-          className="press type-body mt-3 inline-flex items-center gap-1 font-medium text-forest-800"
+          className="press type-body -mb-3 inline-flex items-center gap-1 py-3 font-medium text-forest-800"
         >
           Új étrend feltöltése <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
         </Link>

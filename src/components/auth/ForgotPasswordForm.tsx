@@ -34,7 +34,7 @@ export function ForgotPasswordForm({ live = false }: { live?: boolean }) {
 
   return (
     <div>
-      <Link href="/belepes" className="inline-flex items-center gap-1 type-small font-semibold text-muted hover:text-forest-800">
+      <Link href="/belepes" className="-my-3 inline-flex items-center gap-1 py-3 type-small font-semibold text-muted hover:text-forest-800">
         <ChevronLeft className="size-4" aria-hidden /> Vissza a belépéshez
       </Link>
       <h1 className="type-display mt-4 text-ink">Elfelejtett jelszó</h1>

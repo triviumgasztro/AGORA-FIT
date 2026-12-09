@@ -59,7 +59,7 @@ export default async function TrainerPage({ params }: { params: Promise<{ id: st
             <ul className="flex flex-col gap-2">
               {catalogs.map((c) => (
                 <li key={c.id} className="flex items-center gap-3 text-[14px]">
-                  <Link href={`/admin/kinalatok/${c.id}`} className="text-forest-800 hover:underline">
+                  <Link href={`/admin/kinalatok/${c.id}`} className="-my-1 inline-block py-1 text-forest-800 hover:underline">
                     {c.name}
                   </Link>
                   <AdminForm op="catalog.trainer.remove" hidden={{ catalogId: c.id, trainerId: id }} submitLabel="Visszavonás" variant="link" layout="inline" />

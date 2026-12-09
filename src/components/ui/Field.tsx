@@ -91,7 +91,7 @@ export function Checkbox({
   ...props
 }: { label: ReactNode; description?: ReactNode } & ComponentProps<"input">) {
   return (
-    <label className={cn("flex cursor-pointer items-start gap-3 type-body text-ink-soft", className)}>
+    <label className={cn("flex min-h-6 cursor-pointer items-start gap-3 type-body text-ink-soft", className)}>
       <input
         type="checkbox"
         className="mt-0.5 size-4.5 shrink-0 cursor-pointer rounded border-sand-300 accent-forest-800"
