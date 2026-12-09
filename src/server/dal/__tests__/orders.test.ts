@@ -277,6 +277,9 @@ describe("placing an order", () => {
     const [o] = await sys(sql`select address_snapshot, diet_id, trainer_id from orders where number = ${r.number}`);
     expect(o).toMatchObject({ diet_id: null, trainer_id: null });
     expect((o.address_snapshot as { street: string }).street).toBe("Teszt utca 1.");
+    // package 6: the order confirmation is in the outbox, written by the same transaction
+    const notes = await sys(sql`select event, payload ->> 'total' as total from notifications where payload ->> 'orderNumber' = ${r.number}`);
+    expect(notes).toEqual([{ event: "rendeles_leadva", total: String(q.quote?.total) }]);
   });
 
   it("marks the guest's future items when a new allergy clashes with them", async () => {

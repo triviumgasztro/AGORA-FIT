@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { EMAIL_RE } from "@/lib/auth-rules";
 import { getDb } from "@/server/db";
 import {
   authenticate,
@@ -20,6 +21,9 @@ import {
   readSessionToken,
   setSessionCookie,
 } from "@/server/auth/session";
+import { requestPasswordReset, resetPassword, type ResetErrors } from "@/server/auth/reset";
+import { scheduleDelivery } from "@/server/notifications/schedule";
+import { siteOrigin } from "@/server/site";
 
 /*
  * Server actions are public POST endpoints: each one validates its input on the
@@ -74,6 +78,7 @@ export async function registerAction(_prev: AuthFormState, data: FormData): Prom
     acceptHealthData: data.get("healthData") === "on",
   });
   if (!result.ok) return { errors: result.errors };
+  scheduleDelivery(db);
   const { token, expiresAt } = await createSession(db, result.userId);
   await setSessionCookie(token, expiresAt, false);
   redirect(HOME_OF.ugyfel);
@@ -103,4 +108,32 @@ export async function changePasswordAction(_prev: PasswordFormState, data: FormD
   const { token, expiresAt } = await createSession(db, user.userId);
   await setSessionCookie(token, expiresAt, false);
   redirect(HOME_OF[user.role]);
+}
+
+export type ForgotState = { sent: true } | { sent: false; error: string } | null;
+
+/**
+ * Asks for a reset link. The answer is the same whether or not the address has an account (no one can
+ * probe which addresses are registered). In Preview mode the message is not sent: it waits in the
+ * admin's notification log.
+ */
+export async function requestPasswordResetAction(_prev: ForgotState, data: FormData): Promise<ForgotState> {
+  const db = getDb();
+  if (!db) return { sent: false, error: "Az adatbázis nincs beállítva – ez az előnézet nem kezel valódi fiókokat." };
+  const email = text(data, "email").trim();
+  if (!EMAIL_RE.test(email)) return { sent: false, error: "Adj meg egy érvényes e-mail-címet." };
+  await requestPasswordReset(db, email, await siteOrigin());
+  scheduleDelivery(db);
+  return { sent: true };
+}
+
+export type ResetState = { errors: ResetErrors } | null;
+
+/** Sets the new password from a reset link, then sends the user to sign in with it. */
+export async function resetPasswordAction(_prev: ResetState, data: FormData): Promise<ResetState> {
+  const db = getDb();
+  if (!db) return { errors: { form: "Az adatbázis nincs beállítva." } };
+  const result = await resetPassword(db, text(data, "token"), { next: text(data, "next"), confirm: text(data, "confirm") });
+  if (!result.ok) return { errors: result.errors };
+  redirect("/belepes?jelszo=uj");
 }

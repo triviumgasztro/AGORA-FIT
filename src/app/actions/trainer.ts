@@ -9,6 +9,9 @@ import type { Database } from "@/server/db/connect";
 import { ForbiddenError } from "@/server/dal/access";
 import type { Result } from "@/server/dal/admin-common";
 import * as D from "@/server/dal/trainer-diets";
+import { sendInvite } from "@/server/dal/trainer";
+import { scheduleDelivery } from "@/server/notifications/schedule";
+import { siteOrigin } from "@/server/site";
 import type { AdminFormState } from "./admin";
 
 /*
@@ -108,6 +111,8 @@ const OPS: Record<string, Op> = {
   "meal.portion": async (db, u, d) => saved(await D.setPortion(db, u, id(d), num(d, "portionFactor"))),
   "meal.remove": async (db, u, d) => saved(await D.removeMeal(db, u, id(d)), "Törölve."),
   "component.add": async (db, u, d) => saved(await D.addComponent(db, u, id(d, "mealId"), { ingredientId: id(d, "ingredientId"), amount: num(d, "amount") }), "Hozzáadva."),
+  "invite.send": async (db, u, d) =>
+    saved(await sendInvite(db, u, str(d, "email"), await siteOrigin()), "Meghívó elküldve (Preview módban az AGORA értesítésnaplójába kerül, valódi levél nem megy ki)."),
   "component.remove": async (db, u, d) => saved(await D.removeComponent(db, u, id(d)), "Törölve."),
 };
 
@@ -126,6 +131,8 @@ export async function trainerAction(_prev: AdminFormState, data: FormData): Prom
     throw e;
   }
   if (!reply.result.ok) return { ok: false, message: reply.result.error, at: Date.now() };
+  // Publishing a diet or inviting someone queues a notification: deliver it after the reply.
+  scheduleDelivery(db);
   revalidatePath("/edzo", "layout");
   if (reply.goTo) redirect(reply.goTo(reply.result.value));
   return { ok: true, message: reply.message, at: Date.now() };

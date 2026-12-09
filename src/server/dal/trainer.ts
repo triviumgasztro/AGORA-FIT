@@ -8,7 +8,7 @@ import type { PastOrder } from "@/data/customer";
 import type { Allergen } from "@/server/db/schema";
 import { ForbiddenError, assertRole } from "./access";
 import { loadDiet, toPastOrders } from "./customer";
-import { dbMessage, fail, type Result } from "./admin-common";
+import { dbMessage, fail, ok, type Result } from "./admin-common";
 
 /*
  * A trainer sees only the customers assigned to them: name, e-mail, phone, diets
@@ -291,5 +291,17 @@ export function myCoupons(db: Database, user: AuthUser) {
         uses: Number(uses.find((u) => u.ruleId === c.rule_id)?.n ?? 0),
       };
     });
+  });
+}
+
+/**
+ * Package 6: an invitation by e-mail with the trainer's own active code. The database writes the
+ * message (the trainer cannot change its text), limits it to 20 a day and one per address a day, and
+ * refuses an address that already has an account. In Preview mode nothing is sent.
+ */
+export function sendInvite(db: Database, user: AuthUser, email: string, site: string): Promise<Result<number>> {
+  return trainerWrite(db, user, async (tx) => {
+    const r = await tx.execute(sql`select app_trainer_invite(${email}, ${site}) as id`);
+    return ok((r.rows[0] as { id: number }).id);
   });
 }

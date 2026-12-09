@@ -1078,3 +1078,57 @@ export const auditLog = pgTable(
   },
   (t) => [index("audit_log_entity_idx").on(t.entity, t.entityId)],
 );
+
+/* ------------------------------------------------------------ notifications (package 6, migration 0009) */
+
+export const notificationEventEnum = pgEnum("notification_event", [
+  "regisztracio",
+  "rendeles_leadva",
+  "rendeles_allapot",
+  "rendeles_lemondva",
+  "edzoi_meghivo",
+  "etrend_kozzeteve",
+  "jelszo_visszaallitas",
+]);
+
+/** varakozik: in the outbox; elfogva: Preview mode kept it here instead of sending; elkuldve: handed to a provider. */
+export const notificationStatusEnum = pgEnum("notification_status", ["varakozik", "elfogva", "elkuldve", "hiba"]);
+
+/**
+ * The outbox: every message the platform would send, written in the same transaction as the event
+ * (order and diet events by database triggers). A provider-independent sender delivers them later.
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: serial("id").primaryKey(),
+    event: notificationEventEnum("event").notNull(),
+    userId: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+    email: text("email").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    status: notificationStatusEnum("status").notNull().default("varakozik"),
+    transport: text("transport").notNull().default(""),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error").notNull().default(""),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (t) => [index("notifications_status_idx").on(t.status, t.id), index("notifications_created_idx").on(t.createdAt)],
+);
+
+/** Self-service password reset: only the token's hash is kept; one hour, one use. */
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: serial("id").primaryKey(),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("password_resets_token_uq").on(t.tokenHash), index("password_resets_user_idx").on(t.userId, t.createdAt)],
+);

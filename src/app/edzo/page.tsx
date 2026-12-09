@@ -1,21 +1,14 @@
 import Link from "next/link";
+import { siteOrigin } from "@/server/site";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { Badge, PageTitle, Section, Table } from "@/components/admin/fields";
+import { Badge, Input, PageTitle, Section, Table } from "@/components/admin/fields";
 import { CopyText } from "@/components/edzo/CopyText";
+import { TrainerForm } from "@/components/edzo/TrainerForm";
 import { liveTrainer } from "@/server/auth/session";
 import { trainerHome } from "@/server/dal/trainer";
 import { day } from "@/lib/admin-labels";
 
 export const metadata: Metadata = { title: "Vendégeim" };
-
-/** The address of this site as the trainer opened it, for the invitation link. */
-async function siteOrigin() {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
 
 export default async function TrainerHomePage() {
   const { db, user } = await liveTrainer();
@@ -74,6 +67,16 @@ export default async function TrainerHomePage() {
           />
         ) : (
           <p className="text-[13.5px] text-muted">Még nincs aktív ajánlói kódod. Kérd az AGORA-tól; addig az AGORA az adminfelületen rendelheti hozzád a vendégeidet.</p>
+        )}
+        {code && (
+          <div className="mt-4 border-t border-sand-200 pt-4" data-invite-email>
+            <p className="mb-2 text-[13px] text-muted">
+              Vagy küldd el e-mailben: az AGORA FIT küldi a meghívót a kódoddal (naponta legfeljebb 20). Preview módban valódi levél nem megy ki.
+            </p>
+            <TrainerForm op="invite.send" layout="inline" submitLabel="Meghívó küldése" resetOnSuccess>
+              <Input label="A vendég e-mail-címe" name="email" type="email" required className="w-64" />
+            </TrainerForm>
+          </div>
         )}
       </Section>
     </>

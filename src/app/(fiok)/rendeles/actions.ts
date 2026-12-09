@@ -7,6 +7,7 @@ import { validateOrder } from "@/lib/ordering/validate";
 import { todayIso } from "@/lib/ordering/calendar";
 import { revalidatePath } from "next/cache";
 import { liveCustomer } from "@/server/auth/session";
+import { scheduleDelivery } from "@/server/notifications/schedule";
 import { placeMyOrder, quoteMyOrder, type PlaceResult, type QuoteResult } from "@/server/dal/orders";
 
 export interface OrderCheckRequest {
@@ -88,6 +89,7 @@ export async function placeMyOrderAction(request: unknown): Promise<PlaceResult>
   if (!live) return { ok: false, errors: [NO_DB], quote: null };
   const result = await placeMyOrder(live.db, live.user, request);
   if (result.ok) {
+    scheduleDelivery(live.db);
     revalidatePath("/rendeleseim");
     revalidatePath("/rendeles");
     revalidatePath("/vezerlopult");

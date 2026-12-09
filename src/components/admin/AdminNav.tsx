@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, Receipt, ShieldCheck, UserRound, Users } from "lucide-react";
+import { BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, Receipt, ShieldCheck, Mail, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const ADMIN_NAV = [
@@ -16,6 +16,7 @@ export const ADMIN_NAV = [
   { href: "/admin/edzok", label: "Edzők és kuponok", icon: UserRound },
   { href: "/admin/vendegek", label: "Vendégek", icon: Users },
   { href: "/admin/tajekoztato", label: "Kockázati tájékoztató", icon: FileWarning },
+  { href: "/admin/ertesitesek", label: "Értesítések", icon: Mail },
   { href: "/admin/fiokok", label: "Adminfiókok", icon: ShieldCheck },
 ] as const;
 

@@ -155,6 +155,17 @@ export async function registerCustomer(
         changedBy: user.id,
       });
     }
+    // The welcome message, in the same transaction (package 6: the outbox; Preview mode sends nothing).
+    const [trainer] = trainerCode
+      ? await tx.select({ name: t.trainers.displayName }).from(t.trainers).where(eq(t.trainers.id, trainerCode.trainerId))
+      : [];
+    await tx.insert(t.notifications).values({
+      event: "regisztracio",
+      userId: user.id,
+      email,
+      payload: { firstName: input.firstName.trim(), trainerName: trainer?.name ?? "" },
+      createdBy: user.id,
+    });
     return { ok: true as const, userId: user.id };
   });
 }

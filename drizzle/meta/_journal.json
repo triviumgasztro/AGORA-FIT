@@ -64,6 +64,13 @@
       "when": 1796780350500,
       "tag": "0008_edzoi_cimvedelem",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796780691090,
+      "tag": "0009_ertesitesek",
+      "breakpoints": true
     }
   ]
 }

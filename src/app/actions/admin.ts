@@ -11,6 +11,8 @@ import * as K from "@/server/dal/admin-kinalat";
 import * as E from "@/server/dal/admin-edzok";
 import * as A from "@/server/dal/admin-arak";
 import * as R from "@/server/dal/admin-orders";
+import * as N from "@/server/dal/notifications";
+import { scheduleDelivery } from "@/server/notifications/schedule";
 
 /*
  * The admin screens' single server action (stage 4b). It is a public POST endpoint like
@@ -259,6 +261,11 @@ const OPS: Record<string, Op> = {
     message: "Új ideiglenes jelszó – add át személyesen; első belépéskor cserélni kell.",
     secret: (v) => (v as { temporaryPassword: string }).temporaryPassword,
   }),
+  // notifications (package 6)
+  "notifications.deliver": async (db, u) => {
+    const r = await N.deliverNow(db, u);
+    return { result: r, message: r.ok ? `${r.value.processed} értesítés feldolgozva${r.value.failed ? `, ${r.value.failed} hibás` : ""}.` : "" };
+  },
   // orders
   "order.status": async (db, user, d) => saved(await R.setOrderStatus(db, user, id(d), str(d, "to"), str(d, "note")), "Az állapot mentve és naplózva."),
   "order.cancel": async (db, user, d) => saved(await R.cancelOrder(db, user, id(d), str(d, "reason")), "A rendelés lemondva; a tételei nem kerülnek gyártásba."),
@@ -281,6 +288,8 @@ export async function adminAction(_prev: AdminFormState, data: FormData): Promis
 
   const reply = await op(db, user, data);
   if (!reply.result.ok) return { ok: false, message: reply.result.error, at: Date.now() };
+  // An order's state change queues the guest's notification (database trigger): deliver it after the reply.
+  scheduleDelivery(db);
   revalidatePath("/admin", "layout");
   if (reply.goTo) redirect(reply.goTo(reply.result.value));
   return { ok: true, message: reply.message, secret: reply.secret?.(reply.result.value), at: Date.now() };
