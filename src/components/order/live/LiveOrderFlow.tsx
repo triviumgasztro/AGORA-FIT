@@ -1,7 +1,9 @@
 "use client";
 
 import { ViewTransition, addTransitionType, startTransition, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { ALLERGEN_LABEL } from "@/lib/admin-labels";
 import { Check, ChevronLeft, ChevronRight, Send, Store, Truck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Sheet } from "@/components/app/Sheet";
@@ -50,6 +52,7 @@ function liveWeeks(today: string, span: { first: string; last: string }): Week[]
   return weeks;
 }
 
+const SEVERITY_LABEL = { intolerancia: "intolerancia", allergia: "allergia", sulyos: "súlyos allergia" } as const;
 const PREPAID = "elore_fizetett";
 const REFERRAL = "edzoi_ajanlas";
 
@@ -340,6 +343,25 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
                   ) : (
                     <>Koppints egy napra, és étkezésenként válassz az étlapról. A ki nem választott étkezés kimarad a rendelésből.</>
                   )}
+                </p>
+                <p className="type-small -mt-6 leading-relaxed text-muted" data-allergy-line>
+                  {ctx.allergies.length + ctx.dislikes.length > 0 ? (
+                    <>
+                      Szűrés a megadott adataid szerint:{" "}
+                      <span className="text-ink-soft">
+                        {[
+                          ...ctx.allergies.map((a) => `${ALLERGEN_LABEL[a.allergen].split(" ")[0].toLowerCase()} (${SEVERITY_LABEL[a.severity]})`),
+                          ...ctx.dislikes,
+                        ].join(", ")}
+                      </span>
+                      .{" "}
+                    </>
+                  ) : (
+                    <>Nem adtál meg allergiát vagy kerülendő alapanyagot. </>
+                  )}
+                  <Link href="/profil/allergiak" className="font-medium text-forest-800 hover:underline">
+                    {ctx.allergies.length + ctx.dislikes.length > 0 ? "Módosítás" : "Megadom"}
+                  </Link>
                 </p>
                 <section aria-label="Naptár">
                   <div className="grid grid-cols-7 gap-1.5 pb-1 sm:gap-2.5" aria-hidden>

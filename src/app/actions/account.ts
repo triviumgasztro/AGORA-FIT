@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { liveCustomer } from "@/server/auth/session";
 import { saveMyDeliveryProfile, updateMyProfile } from "@/server/dal/customer";
+import { saveMyHealthProfile, type SaveHealthResult } from "@/server/dal/allergies";
 import type { DeliveryPreferences } from "@/lib/types";
 
 /*
@@ -46,4 +47,17 @@ export async function saveDeliveryAction(input: unknown): Promise<SaveState> {
   const result = await saveMyDeliveryProfile(live.db, live.user, value);
   if (result.ok) revalidatePath("/", "layout");
   return result.ok ? result : { ok: false, errors: { ...result.errors } };
+}
+
+/** The guest's allergies, intolerances and avoided ingredients (package 2). The database re-checks future orders. */
+export async function saveHealthAction(input: unknown): Promise<SaveHealthResult> {
+  const live = await liveCustomer();
+  if (!live) return { ok: false, errors: [NO_DB.errors.form] };
+  const result = await saveMyHealthProfile(live.db, live.user, input);
+  if (result.ok) {
+    revalidatePath("/profil", "layout");
+    revalidatePath("/rendeles");
+    revalidatePath("/rendeleseim", "layout");
+  }
+  return result;
 }
