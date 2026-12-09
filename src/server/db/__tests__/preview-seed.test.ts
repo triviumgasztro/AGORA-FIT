@@ -3,7 +3,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { connect, migrate, type Connection } from "../connect";
 import { asSystem } from "../context";
 import { seedReference } from "../seed";
-import { DEMO_ADMIN_EMAIL, DEMO_EMAILS, DemoSeedRefused, seedPreviewDemo } from "../demo";
+import { DEMO_ADMIN_EMAIL, DEMO_EMAILS, DemoSeedRefused, ensureDemoKitchen, seedPreviewDemo } from "../demo";
 import { createAdmin } from "../admin";
 import { authenticate, createSession, registerCustomer, resolveSession } from "@/server/auth/core";
 import * as t from "../schema";
@@ -119,6 +119,13 @@ describe("Preview database without demo data", () => {
     expect((await authenticate(conn.db, "valodi.teszt@example.com", PASSWORD)).ok).toBe(true);
     expect((await authenticate(conn.db, "valodi.teszt@example.com", DEMO_PASSWORD)).ok).toBe(false);
     expect((await authenticate(conn.db, DEMO_ADMIN_EMAIL, DEMO_PASSWORD)).ok).toBe(true);
+  }, 60_000);
+
+  it("adds the demo kitchen account to a demo database loaded before it, once", async () => {
+    await asSystem(conn.db, (tx) => tx.delete(t.users).where(eq(t.users.email, "konyha@example.hu")));
+    expect(await ensureDemoKitchen(conn.db, DEMO_PASSWORD)).toBe(true);
+    expect(await ensureDemoKitchen(conn.db, DEMO_PASSWORD)).toBe(false);
+    expect((await authenticate(conn.db, "konyha@example.hu", DEMO_PASSWORD)).ok).toBe(true);
   }, 60_000);
 });
 

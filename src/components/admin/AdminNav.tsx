@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChefHat, ClipboardList, FileWarning, LayoutGrid, Leaf, Receipt, ShieldCheck, UserRound, Users } from "lucide-react";
+import { BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, Receipt, ShieldCheck, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const ADMIN_NAV = [
   { href: "/admin", label: "Áttekintés", icon: LayoutGrid },
   { href: "/admin/rendelesek", label: "Rendelések", icon: ClipboardList },
+  { href: "/konyha", label: "Konyhai nézet", icon: CookingPot },
   { href: "/admin/alapanyagok", label: "Alapanyagok", icon: Leaf },
   { href: "/admin/receptek", label: "Receptek és allergének", icon: ChefHat },
   { href: "/admin/kinalatok", label: "Kínálatok és étlap", icon: BookOpen },

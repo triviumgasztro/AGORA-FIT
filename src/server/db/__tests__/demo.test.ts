@@ -28,7 +28,8 @@ describe("Preview demo data", () => {
     expect(await seedPreviewDemo(conn.db, "demo-jelszo-123", "2026-12-08")).toEqual({ created: true });
     expect(await seedPreviewDemo(conn.db, "demo-jelszo-123", "2026-12-08")).toEqual({ created: false });
 
-    expect(await count(sql`select count(*) as n from users`)).toBe(8);
+    expect(await count(sql`select count(*) as n from users`)).toBe(9);
+    expect(await count(sql`select count(*) as n from users where role = 'konyha'`)).toBe(1);
     expect(await count(sql`select count(*) as n from users where role = 'admin'`)).toBe(3);
     expect(await count(sql`select count(*) as n from users where role = 'edzo'`)).toBe(2);
     expect(await count(sql`select count(*) as n from users where role = 'ugyfel'`)).toBe(3);

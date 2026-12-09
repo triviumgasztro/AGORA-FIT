@@ -17,7 +17,7 @@
 import { Client } from "pg";
 import { connect, migrate } from "../src/server/db/connect";
 import { seedReference } from "../src/server/db/seed";
-import { seedPreviewDemo } from "../src/server/db/demo";
+import { ensureDemoKitchen, seedPreviewDemo } from "../src/server/db/demo";
 import { MIN_PASSWORD_LENGTH } from "../src/lib/auth-rules";
 import { todayIso } from "../src/lib/ordering/calendar";
 
@@ -59,6 +59,7 @@ async function main() {
       if (demo) {
         const result = await seedPreviewDemo(conn.db, password, todayIso(new Date()));
         log(result.created ? "Demóadatok betöltve." : "A demóadatok már megvannak.");
+        if (await ensureDemoKitchen(conn.db, password)) log("Demó konyhai fiók hozzáadva.");
       } else {
         log("Demóadatok nélkül: az AGORA_DEMO_SEED nincs 1-re állítva.");
       }
@@ -71,6 +72,7 @@ async function main() {
         (select count(*) from users where role = 'admin')::int as admin,
         (select count(*) from users where role = 'edzo')::int as edzo,
         (select count(*) from users where role = 'ugyfel')::int as vendeg,
+        (select count(*) from users where role = 'konyha')::int as konyha,
         (select count(*) from ingredients)::int as alapanyag,
         (select count(*) from recipes)::int as recept,
         (select count(*) from recipes where status = 'jovahagyva')::int as jovahagyott,
@@ -78,7 +80,7 @@ async function main() {
         (select count(*) from orders)::int as rendeles`)
     ).rows[0];
     log(
-      `Tartalom: ${s.admin} admin, ${s.edzo} edző, ${s.vendeg} vendég, ${s.alapanyag} alapanyag, ` +
+      `Tartalom: ${s.admin} admin, ${s.edzo} edző, ${s.vendeg} vendég, ${s.konyha} konyhai fiók, ${s.alapanyag} alapanyag, ` +
         `${s.recept} recept (${s.jovahagyott} jóváhagyott), ${s.etrend} étrend, ${s.rendeles} rendelés.`,
     );
   } finally {

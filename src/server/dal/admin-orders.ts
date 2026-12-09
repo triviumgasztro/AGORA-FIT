@@ -2,7 +2,10 @@ import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from 
 import type { Database } from "@/server/db/connect";
 import type { Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
-import { deleteUserSessions, type AuthUser } from "@/server/auth/core";
+import { deleteUserSessions, temporaryPassword, type AuthUser } from "@/server/auth/core";
+import { hashPassword } from "@/server/auth/password";
+import { EMAIL_RE } from "@/lib/auth-rules";
+import { DEMO_EMAIL_RESERVED, isDemoEmail } from "@/server/db/demo-accounts";
 import { SLOT_ORDER } from "@/lib/ordering/live";
 import { ALLERGEN_LABEL, SEVERITY_LABEL } from "@/lib/admin-labels";
 import { todayIso } from "@/lib/ordering/calendar";
@@ -547,4 +550,63 @@ export function listStaffAccounts(db: Database, user: AuthUser) {
       .where(inArray(t.users.role, ["admin", "konyha"]))
       .orderBy(asc(t.users.role), asc(t.users.createdAt), asc(t.users.id)),
   );
+}
+
+/* ------------------------------------------------------------ kitchen accounts */
+
+/**
+ * A kitchen account with a temporary password, shown ONCE (it must be changed at first sign-in, D10).
+ * Only the kitchen role: admin accounts are not created or changed from the screens.
+ */
+export async function createKitchenAccount(
+  db: Database,
+  user: AuthUser,
+  input: { email: string; lastName: string; firstName: string },
+): Promise<Result<{ userId: number; temporaryPassword: string }>> {
+  const email = input.email.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) return fail("Adj meg egy érvényes e-mail-címet.");
+  if (isDemoEmail(email)) return fail(DEMO_EMAIL_RESERVED);
+  if (!input.lastName.trim() || !input.firstName.trim()) return fail("Add meg a vezeték- és keresztnevet.");
+  const password = temporaryPassword();
+  const passwordHash = await hashPassword(password);
+  return adminWrite(db, user, async (tx) => {
+    const [u] = await tx
+      .insert(t.users)
+      .values({ email, passwordHash, role: "konyha", lastName: input.lastName.trim(), firstName: input.firstName.trim(), mustChangePassword: true })
+      .returning({ id: t.users.id });
+    await tx.insert(t.auditLog).values({ userId: user.userId, role: user.role, action: "letrehozas", entity: "users", entityId: u.id, details: { role: "konyha" } });
+    return ok({ userId: u.id, temporaryPassword: password });
+  });
+}
+
+async function kitchenUser(tx: Tx, id: number) {
+  const [u] = await tx.select({ id: t.users.id }).from(t.users).where(and(eq(t.users.id, id), eq(t.users.role, "konyha")));
+  return u ?? null;
+}
+
+/** Disables or re-enables a kitchen account (disabling signs it out everywhere). Never an admin account. */
+export async function setKitchenAccountActive(db: Database, user: AuthUser, id: number, active: boolean): Promise<Result<number>> {
+  const result = await adminWrite(db, user, async (tx) => {
+    if (!(await kitchenUser(tx, id))) return fail("Nincs ilyen konyhai fiók.");
+    await tx.update(t.users).set({ active }).where(eq(t.users.id, id));
+    await tx.insert(t.auditLog).values({ userId: user.userId, role: user.role, action: active ? "aktivalas" : "letiltas", entity: "users", entityId: id, details: { role: "konyha" } });
+    return ok(id);
+  });
+  if (result.ok && !active) await deleteUserSessions(db, id);
+  return result;
+}
+
+/** A new temporary password for a kitchen account (shown once); it is signed out and must change it. */
+export async function resetKitchenPassword(db: Database, user: AuthUser, id: number): Promise<Result<{ temporaryPassword: string }>> {
+  const password = temporaryPassword();
+  const passwordHash = await hashPassword(password);
+  const result = await adminWrite(db, user, async (tx) => {
+    if (!(await kitchenUser(tx, id))) return fail("Nincs ilyen konyhai fiók.");
+    await tx.update(t.users).set({ passwordHash, mustChangePassword: true, failedLogins: 0, lockedUntil: null }).where(eq(t.users.id, id));
+    await tx.insert(t.auditLog).values({ userId: user.userId, role: user.role, action: "jelszo_visszaallitas", entity: "users", entityId: id, details: { role: "konyha" } });
+    return ok(id);
+  });
+  if (!result.ok) return result;
+  await deleteUserSessions(db, id);
+  return ok({ temporaryPassword: password });
 }

@@ -8,12 +8,14 @@ import type { Database, Schema } from "./connect";
  * security policies read (drizzle/0001_jogosultsagok.sql):
  *   ugyfel / edzo  → role agora_app: only their own, or their assigned customers' rows
  *   admin / system → role agora_staff: everything ("system" = login, registration, scripts)
+ *   konyha         → role agora_kitchen: no table at all, only the kitchen's read functions (drizzle/0007)
  */
 export type DbContext =
   | { role: "system" }
   | { role: "admin"; userId: number }
   | { role: "ugyfel"; userId: number; customerId: number }
-  | { role: "edzo"; userId: number; trainerId: number };
+  | { role: "edzo"; userId: number; trainerId: number }
+  | { role: "konyha"; userId: number };
 
 export type Tx = Parameters<Parameters<NodePgDatabase<Schema>["transaction"]>[0]>[0];
 
@@ -29,7 +31,7 @@ export async function withContext<T>(db: Database, ctx: DbContext, fn: (tx: Tx) 
       set_config('app.customer_id', ${customerId}, true),
       set_config('app.trainer_id', ${trainerId}, true)`);
     // Fixed identifiers, never user input.
-    await tx.execute(sql.raw(staff ? "set local role agora_staff" : "set local role agora_app"));
+    await tx.execute(sql.raw(staff ? "set local role agora_staff" : ctx.role === "konyha" ? "set local role agora_kitchen" : "set local role agora_app"));
     return fn(tx);
   });
 }

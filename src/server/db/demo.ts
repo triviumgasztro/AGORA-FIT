@@ -7,7 +7,7 @@ import { CONSENT_VERSION } from "@/server/auth/core";
 import type { Database } from "./connect";
 import { asSystem, withContext, type Tx } from "./context";
 import { seedDemo, seedReference } from "./seed";
-import { DEMO_ADMIN_EMAIL, DEMO_EMAILS } from "./demo-accounts";
+import { DEMO_ADMIN_EMAIL, DEMO_EMAILS, DEMO_KITCHEN_EMAIL } from "./demo-accounts";
 import * as t from "./schema";
 import type { Allergen } from "./schema";
 
@@ -19,6 +19,7 @@ import type { Allergen } from "./schema";
  * Accounts (all with the one demo password):
  *   admin@example.hu, admin2@example.hu,       admins (the four-eyes approvals need two people)
  *   admin3@example.hu
+ *   konyha@example.hu                          the kitchen (production, packing list, labels)
  *   szabo.daniel@example.hu (code SZABO-D-24)   trainer with three guests and his own catalogue
  *   molnar.kata@example.hu (code MOLNAR-K-25)   trainer without guests yet
  *   kovacs.eszter@example.hu                    guest with the published sample diet and orders
@@ -257,6 +258,21 @@ export async function seedPreviewDemo(database: Database, password: string, toda
   });
 }
 
+/**
+ * The demo kitchen account came after the first demo data: a Preview database loaded before it gets the
+ * account on its next build. Only where the demo admin exists (a demo database), and only if missing.
+ */
+export async function ensureDemoKitchen(database: Database, password: string) {
+  return asSystem(database, async (tx) => {
+    const [demo] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, DEMO_ADMIN_EMAIL));
+    if (!demo) return false;
+    const [kitchen] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, DEMO_KITCHEN_EMAIL));
+    if (kitchen) return false;
+    await user(tx, DEMO_KITCHEN_EMAIL, "Fekete", "Anna", "konyha", await hashPassword(password));
+    return true;
+  });
+}
+
 async function load(db: Database, password: string, today: string) {
   await seedDemo(db, password);
   const passwordHash = await hashPassword(password);
@@ -266,6 +282,7 @@ async function load(db: Database, password: string, today: string) {
     const admin = await user(tx, DEMO_ADMIN_EMAIL, "Varga", "Judit", "admin", passwordHash);
     const admin2 = await user(tx, "admin2@example.hu", "Horváth", "Péter", "admin", passwordHash);
     await user(tx, "admin3@example.hu", "Kiss", "Gábor", "admin", passwordHash);
+    await user(tx, DEMO_KITCHEN_EMAIL, "Fekete", "Anna", "konyha", passwordHash);
 
     const ids = new Map((await tx.select({ id: t.ingredients.id, slug: t.ingredients.slug }).from(t.ingredients)).map((r) => [r.slug, r.id]));
     const ing = (slug: string) => {
@@ -571,7 +588,7 @@ async function load(db: Database, password: string, today: string) {
   });
 }
 
-async function user(tx: Tx, email: string, lastName: string, firstName: string, role: "admin" | "edzo" | "ugyfel", passwordHash: string) {
+async function user(tx: Tx, email: string, lastName: string, firstName: string, role: "admin" | "edzo" | "ugyfel" | "konyha", passwordHash: string) {
   const [row] = await tx.insert(t.users).values({ email, passwordHash, role, lastName, firstName }).returning({ id: t.users.id });
   return row.id;
 }

@@ -1,0 +1,112 @@
+import type { Metadata } from "next";
+import { Notice } from "@/components/ui/Notice";
+import { DayNav, kitchenDayTitle } from "@/components/kitchen/DayNav";
+import { PrintButton } from "@/components/kitchen/KitchenNav";
+import { liveKitchen } from "@/server/auth/session";
+import { getKitchenDay, kitchenDate, type Label } from "@/server/dal/kitchen";
+import { ALLERGEN_LABEL, SLOT_LABEL } from "@/lib/admin-labels";
+import { FULFILMENT_LABEL } from "@/lib/order-labels";
+import { cn } from "@/lib/cn";
+
+export const metadata: Metadata = { title: "Címkék" };
+
+/**
+ * One label per portion, ready to print. Only recorded data goes on it: the ingredients and their allergens
+ * from the ingredient data, "may contain" only where AGORA recorded a cross-contact risk, the storage note
+ * only as the admin entered it on the recipe – otherwise a blank line to fill in. No "free from" claim, no
+ * best-before date worked out here.
+ */
+export default async function KitchenLabelsPage({ searchParams }: { searchParams: Promise<{ nap?: string | string[] }> }) {
+  const { db, user } = await liveKitchen();
+  const date = kitchenDate((await searchParams).nap);
+  const day = await getKitchenDay(db, user, date);
+  const missing = day.labels.filter((l) => l.allergenDataMissing).length;
+
+  return (
+    <>
+      <div className="print:hidden">
+        <DayNav date={date} path="/konyha/cimkek" title="Címkék" />
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[14px] text-ink-soft">{day.labels.length} címke (adagonként egy)</p>
+          <PrintButton label="Címkék nyomtatása" />
+        </div>
+        {missing > 0 && (
+          <Notice tone="warning" title="Hiányos allergénadat" className="mb-5">
+            {missing} címkén hiányzik egy összetevő allergénadata. Ezeket ne használd: szólj az adminnak, hogy pótolja.
+          </Notice>
+        )}
+      </div>
+      {day.labels.length === 0 ? (
+        <p className="text-[14px] text-muted" data-kitchen-empty>
+          Erre a napra nincs visszaigazolt rendelés.
+        </p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2 print:gap-2">
+          {day.labels.map((l) => (
+            <FoodLabel key={l.key} label={l} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function FoodLabel({ label: l }: { label: Label }) {
+  return (
+    <article
+      className={cn(
+        "break-inside-avoid rounded-[10px] border bg-white p-3.5 text-[12px] leading-snug text-ink print:rounded-none",
+        l.allergenDataMissing ? "border-danger border-dashed" : "border-ink/40",
+      )}
+      data-label={l.orderNumber}
+    >
+      <header className="flex items-baseline justify-between gap-2 border-b border-ink/15 pb-1.5">
+        <p className="text-[13.5px] font-semibold">{l.guestLabel}</p>
+        <p className="font-mono text-[11px] text-ink-soft">
+          {l.orderNumber}
+          {l.copies > 1 && ` · ${l.copy}/${l.copies}`}
+        </p>
+      </header>
+      <p className="mt-1.5 font-display text-[16px] font-medium leading-tight">{l.name}</p>
+      <p className="mt-0.5 text-ink-soft">
+        {SLOT_LABEL[l.slot]} · {kitchenDayTitle(l.date)}
+      </p>
+      <p className="text-ink-soft">1 adag{l.portionWeight !== null && ` · ${l.portionWeight} g`}</p>
+      <p className="mt-1.5">
+        <span className="font-semibold">Összetevők: </span>
+        {l.ingredients.map((i, n) => (
+          <span key={n}>
+            {n > 0 && ", "}
+            {i.allergen ? <strong>{i.name}</strong> : i.name}
+          </span>
+        ))}
+      </p>
+      {l.allergenDataMissing ? (
+        <p className="mt-1 font-semibold text-danger">Allergénadat hiányos – ez a címke nem használható.</p>
+      ) : (
+        <p className="mt-1" data-label-allergens>
+          <span className="font-semibold">Allergének: </span>
+          {l.allergens.length > 0 ? <strong>{l.allergens.map((a) => ALLERGEN_LABEL[a]).join(", ")}</strong> : "az összetevők alapján nincs"}
+        </p>
+      )}
+      {l.traces.length > 0 && (
+        <p>
+          <span className="font-semibold">Nyomokban tartalmazhat: </span>
+          {l.traces.map((a) => ALLERGEN_LABEL[a]).join(", ")}
+        </p>
+      )}
+      <p className="mt-1 text-[11px] text-ink-soft">Konyhánkban mind a 14 fő allergénnel dolgozunk.</p>
+      <p className="mt-1.5">
+        <span className="font-semibold">Tárolás: </span>
+        {l.storageNote || <span className="inline-block w-40 border-b border-ink/40 align-bottom">&nbsp;</span>}
+      </p>
+      <p className="mt-1">
+        <span className="font-semibold">Fogyasztható: </span>
+        <span className="inline-block w-32 border-b border-ink/40 align-bottom">&nbsp;</span>
+      </p>
+      <p className="mt-1.5 text-[11px] text-ink-soft">
+        {FULFILMENT_LABEL[l.fulfilment]} · {l.timeSlotLabel} · AGORA FIT
+      </p>
+    </article>
+  );
+}

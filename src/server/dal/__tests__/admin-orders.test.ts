@@ -7,6 +7,7 @@ import { seedPreviewDemo } from "@/server/db/demo";
 import { authenticate, contextOf, createSession, resolveSession, type AuthUser } from "@/server/auth/core";
 import * as A from "@/server/dal/admin-orders";
 import { todayIso } from "@/lib/ordering/calendar";
+import { DEMO_EMAIL_RESERVED } from "@/server/db/demo-accounts";
 
 /*
  * Package 3: the admin's order handling – list and filters, one order with its warnings and
@@ -235,5 +236,54 @@ describe("guests", () => {
     const staff = await A.listStaffAccounts(conn.db, u.admin);
     expect(staff.filter((s) => s.role === "admin").map((s) => s.email)).toEqual(["admin@example.hu", "admin2@example.hu", "admin3@example.hu"]);
     expect(JSON.stringify(staff)).not.toMatch(/passwordHash|\$argon|\$scrypt/i);
+  });
+});
+
+describe("kitchen accounts", () => {
+  it("creates a kitchen account with a temporary password that must be changed at first sign-in", async () => {
+    const r = await A.createKitchenAccount(conn.db, u.admin, { email: " Szakacs@Pelda.hu ", lastName: "Szakács", firstName: "Péter" });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.value.temporaryPassword.length).toBeGreaterThanOrEqual(10);
+    const [row] = await sys(sql`select email, role, must_change_password, active from users where id = ${r.value.userId}`);
+    expect(row).toEqual({ email: "szakacs@pelda.hu", role: "konyha", must_change_password: true, active: true });
+    const auth = await authenticate(conn.db, "szakacs@pelda.hu", r.value.temporaryPassword);
+    expect(auth.ok).toBe(true);
+    const cook = await resolveSession(conn.db, (await createSession(conn.db, (auth as { userId: number }).userId)).token);
+    expect(cook?.mustChangePassword).toBe(true);
+    expect(contextOf(cook!)).toEqual({ role: "konyha", userId: r.value.userId });
+    // the same e-mail again, a demo address, a bad address and a missing name are refused
+    expect(await A.createKitchenAccount(conn.db, u.admin, { email: "szakacs@pelda.hu", lastName: "X", firstName: "Y" })).toEqual({ ok: false, error: "Ezzel az e-mail-címmel már van fiók." });
+    expect(await A.createKitchenAccount(conn.db, u.admin, { email: "Konyha@example.hu", lastName: "X", firstName: "Y" })).toEqual({ ok: false, error: DEMO_EMAIL_RESERVED });
+    expect((await A.createKitchenAccount(conn.db, u.admin, { email: "nem-email", lastName: "X", firstName: "Y" })).ok).toBe(false);
+    expect((await A.createKitchenAccount(conn.db, u.admin, { email: "masik@pelda.hu", lastName: " ", firstName: "Y" })).ok).toBe(false);
+    // only an admin may create one
+    await expect(A.createKitchenAccount(conn.db, u.trainer, { email: "edzo-konyha@pelda.hu", lastName: "X", firstName: "Y" })).rejects.toThrow();
+    const staff = await A.listStaffAccounts(conn.db, u.admin);
+    expect(staff.filter((s) => s.role === "konyha").map((s) => s.email)).toEqual(["konyha@example.hu", "szakacs@pelda.hu"]);
+  });
+
+  it("disables (signs out) and re-enables a kitchen account and gives it a new temporary password, but never touches an admin", async () => {
+    const [cook] = await sys(sql`select id from users where email = 'szakacs@pelda.hu'`);
+    const id = cook.id as number;
+    await createSession(conn.db, id);
+    expect(await A.setKitchenAccountActive(conn.db, u.admin, id, false)).toEqual({ ok: true, value: id });
+    expect((await sys(sql`select count(*)::int as n from sessions where user_id = ${id}`))[0].n).toBe(0);
+    expect((await sys(sql`select active from users where id = ${id}`))[0].active).toBe(false);
+    expect((await A.setKitchenAccountActive(conn.db, u.admin, id, true)).ok).toBe(true);
+
+    const reset = await A.resetKitchenPassword(conn.db, u.admin, id);
+    if (!reset.ok) throw new Error(reset.error);
+    expect((await authenticate(conn.db, "szakacs@pelda.hu", reset.value.temporaryPassword)).ok).toBe(true);
+    expect((await sys(sql`select must_change_password from users where id = ${id}`))[0].must_change_password).toBe(true);
+    const actions = await sys(sql`select action from audit_log where entity = 'users' and entity_id = ${id} order by id`);
+    expect(actions.map((a) => a.action)).toEqual(["letrehozas", "letiltas", "aktivalas", "jelszo_visszaallitas"]);
+
+    // an admin account (and a guest) is not a kitchen account: nothing changes
+    const nope = { ok: false, error: "Nincs ilyen konyhai fiók." };
+    expect(await A.setKitchenAccountActive(conn.db, u.admin, u.admin.userId, false)).toEqual(nope);
+    expect(await A.resetKitchenPassword(conn.db, u.admin, u.admin.userId)).toEqual(nope);
+    expect(await A.setKitchenAccountActive(conn.db, u.admin, u.eszter.userId, false)).toEqual(nope);
+    const [adm] = await sys(sql`select active, must_change_password from users where id = ${u.admin.userId}`);
+    expect(adm).toEqual({ active: true, must_change_password: false });
   });
 });

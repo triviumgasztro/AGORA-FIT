@@ -53,7 +53,7 @@ export function HealthForm({ profile }: { profile: HealthProfile }) {
       <Notice tone="rule">
         Az itt megadott adatok alapján szűrjük, mit rendelhetsz: az allergénedet vagy kerülendő alapanyagodat tartalmazó étel nem
         rendelhető. Közös konyhában főzünk, ezért allergénmentességet nem tudunk garantálni – a „nyomokban tartalmazhat” jelölést minden
-        ételnél megmutatjuk. A változtatás után a már leadott, jövőbeli étkezéseidet is újra ellenőrizzük. Az adataidat az AGORA és – ha van – a saját edződ látja, hogy az étrendedet ennek megfelelően állítsa össze; a konyha nem.
+        ételnél megmutatjuk. A változtatás után a már leadott, jövőbeli étkezéseidet is újra ellenőrizzük. Az adataidat az AGORA és – ha van – a saját edződ látja, hogy az étrendedet ennek megfelelően állítsa össze. A konyha csak súlyos allergiánál látja az érintett allergént, hogy az adagodat a külön eljárás szerint készítse el; más egészségügyi adatodat nem.
       </Notice>
 
       {profile.conflicts.length > 0 && (

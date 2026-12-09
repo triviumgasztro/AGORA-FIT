@@ -17,7 +17,7 @@ export const HOME_OF: Record<Role, string> = {
   ugyfel: "/vezerlopult",
   edzo: "/edzo",
   admin: "/admin",
-  konyha: "/kezelofelulet",
+  konyha: "/konyha",
 };
 
 /** The signed-in user of this request, or null. Looked up once per request. */
@@ -82,6 +82,13 @@ export async function liveCustomer() {
 export async function liveAdmin() {
   if (!isDatabaseConfigured()) notFound();
   const user = await requireUser("admin");
+  return { db: getDb()!, user };
+}
+
+/** For the kitchen's pages: the kitchen (or an admin, to check them); 404 without a database. */
+export async function liveKitchen() {
+  if (!isDatabaseConfigured()) notFound();
+  const user = await requireUser("konyha", "admin");
   return { db: getDb()!, user };
 }
 

@@ -247,6 +247,18 @@ const OPS: Record<string, Op> = {
   },
   "guest.active": async (db, user, d) =>
     saved(await R.setGuestActive(db, user, id(d, "customerId"), bool(d, "active")), bool(d, "active") ? "A fiók újra aktív." : "A fiók felfüggesztve; a vendéget kijelentkeztettük."),
+  // kitchen accounts (never admin accounts)
+  "kitchen.create": async (db, user, d) => ({
+    result: await R.createKitchenAccount(db, user, { email: str(d, "email"), lastName: str(d, "lastName"), firstName: str(d, "firstName") }),
+    message: "A konyhai fiók elkészült. Az ideiglenes jelszót most add át személyesen – később nem jelenik meg újra.",
+    secret: (v) => (v as { temporaryPassword: string }).temporaryPassword,
+  }),
+  "kitchen.active": async (db, user, d) => saved(await R.setKitchenAccountActive(db, user, id(d), bool(d, "active")), bool(d, "active") ? "A fiók újra aktív." : "A fiók letiltva; kijelentkeztettük."),
+  "kitchen.resetPassword": async (db, user, d) => ({
+    result: await R.resetKitchenPassword(db, user, id(d)),
+    message: "Új ideiglenes jelszó – add át személyesen; első belépéskor cserélni kell.",
+    secret: (v) => (v as { temporaryPassword: string }).temporaryPassword,
+  }),
   // orders
   "order.status": async (db, user, d) => saved(await R.setOrderStatus(db, user, id(d), str(d, "to"), str(d, "note")), "Az állapot mentve és naplózva."),
   "order.cancel": async (db, user, d) => saved(await R.cancelOrder(db, user, id(d), str(d, "reason")), "A rendelés lemondva; a tételei nem kerülnek gyártásba."),

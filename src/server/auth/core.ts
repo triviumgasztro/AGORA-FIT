@@ -34,8 +34,8 @@ export interface AuthUser {
 
 /** The database context for this user's requests. */
 export function contextOf(user: AuthUser): DbContext {
-  // The kitchen gets its own, narrow database access with its screens (stage 4f); until then none.
-  if (user.role === "konyha") throw new Error("A konyhai fiók adatbázis-hozzáférése a 4f szakaszban készül.");
+  // The kitchen's own, narrow database role: only the production read functions (drizzle/0007).
+  if (user.role === "konyha") return { role: "konyha", userId: user.userId };
   if (user.role === "admin") return { role: "admin", userId: user.userId };
   if (user.role === "edzo") {
     if (user.trainerId === null) throw new Error("Az edzői fiókhoz nem tartozik edzői adatlap.");

@@ -178,8 +178,16 @@ describe("restaurants, roles and registration", () => {
     ]);
   });
 
-  it("gives the kitchen role no database access yet (fails closed)", () => {
-    expect(() => contextOf({ ...u.ADMIN, role: "konyha" })).toThrow(/4f/);
+  it("gives the kitchen role no table at all, only its read functions (fails closed)", async () => {
+    const kitchen = contextOf({ ...u.ADMIN, userId: id.K, role: "konyha" });
+    expect(kitchen).toEqual({ role: "konyha", userId: id.K });
+    for (const table of ["orders", "order_items", "users", "customers", "customer_allergies", "ingredients", "recipes", "audit_log"]) {
+      await expect(raw(kitchen, sql.raw(`select 1 from ${table} limit 1`))).rejects.toThrow(/permission denied/);
+    }
+    await expect(raw(kitchen, sql`update orders set status = 'lemondva'`)).rejects.toThrow(/permission denied/);
+    expect(await raw(kitchen, sql`select * from kitchen_day_items(current_date)`)).toEqual(expect.any(Array));
+    // A guest or a trainer cannot call the kitchen functions.
+    await expect(raw(ctx(u.A), sql`select * from kitchen_day_items(current_date)`)).rejects.toThrow(/permission denied/);
   });
 });
 

@@ -27,5 +27,6 @@ export const config = {
     "/jelszo-csere",
     "/admin/:path*",
     "/edzo/:path*",
+    "/konyha/:path*",
   ],
 };

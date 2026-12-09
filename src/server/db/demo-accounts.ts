@@ -5,6 +5,7 @@
  * registration and the admin code use it too.
  */
 export const DEMO_ADMIN_EMAIL = "admin@example.hu";
+export const DEMO_KITCHEN_EMAIL = "konyha@example.hu";
 
 export const DEMO_EMAILS = [
   DEMO_ADMIN_EMAIL,
@@ -15,6 +16,7 @@ export const DEMO_EMAILS = [
   "kovacs.eszter@example.hu",
   "toth.bence@example.hu",
   "nagy.reka@example.hu",
+  DEMO_KITCHEN_EMAIL,
 ] as const;
 
 export const isDemoEmail = (email: string) => (DEMO_EMAILS as readonly string[]).includes(email.trim().toLowerCase());
