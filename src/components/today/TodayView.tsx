@@ -7,6 +7,7 @@ import { AccountButton, SectionTitle } from "@/components/app/Screen";
 import { MacroBars } from "@/components/app/Progress";
 import { MealImage } from "@/components/meals/MealImage";
 import { MealSheet } from "@/components/meals/MealSheet";
+import { NoDiet } from "@/components/meals/NoDiet";
 import { MEAL_SLOTS, currentDiet, dayLabel, slotLabel } from "@/data/meal-plan";
 import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
 import { DEADLINE_TIME, firstOrderableDate } from "@/lib/ordering/rules";
@@ -160,6 +161,8 @@ export function TodayView({
                 </button>
               </div>
             </>
+          ) : diet === null ? (
+            <NoDiet />
           ) : (
             <p className="type-body text-muted">Erre a napra nincs érvényes étrended.</p>
           )}

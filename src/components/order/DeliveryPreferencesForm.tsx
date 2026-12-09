@@ -12,7 +12,7 @@ import {
   PICKUP_TIME_SLOTS,
   RESTAURANT,
 } from "@/data/ordering";
-import type { DeliveryPreferences } from "@/lib/types";
+import type { DeliveryPreferences, PackagingId } from "@/lib/types";
 import { formatFt } from "@/lib/format";
 import { TimeSlotPicker } from "./TimeSlotPicker";
 
@@ -37,12 +37,15 @@ export function DeliveryPreferencesForm({
   onChange,
   errors = {},
   showFrequency = true,
+  prices,
 }: {
   value: DeliveryPreferences;
   onChange: (next: DeliveryPreferences) => void;
   errors?: Partial<Record<"postalCode" | "city" | "street" | "timeSlot", string>>;
   /** Frequency only matters for multi-day (weekly) orders. */
   showFrequency?: boolean;
+  /** The active pricing version's fees (the real order); without it the preview's sample fees show. */
+  prices?: { deliveryFeePerDrop: number; packagingPerMeal: Record<PackagingId, number> };
 }) {
   const set = <K extends keyof DeliveryPreferences>(key: K, v: DeliveryPreferences[K]) =>
     onChange({ ...value, [key]: v });
@@ -64,7 +67,7 @@ export function DeliveryPreferencesForm({
             icon={<Truck className="size-5" strokeWidth={1.5} />}
             title="Kiszállítás"
             description="Hűtött dobozban, a választott idősávban."
-            meta={`${formatFt(DELIVERY_FEE_PER_DROP)} / alkalom`}
+            meta={`${formatFt(prices?.deliveryFeePerDrop ?? DELIVERY_FEE_PER_DROP)} / alkalom`}
           />
           <ChoiceCard
             name="mode"
@@ -163,7 +166,7 @@ export function DeliveryPreferencesForm({
               onChange={() => set("packaging", p.id)}
               title={p.label}
               description={p.description}
-              meta={p.pricePerMeal ? `+${formatFt(p.pricePerMeal)} / adag` : "Díjmentes"}
+              meta={(prices?.packagingPerMeal[p.id] ?? p.pricePerMeal) ? `+${formatFt(prices?.packagingPerMeal[p.id] ?? p.pricePerMeal)} / adag` : "Díjmentes"}
             />
           ))}
         </div>

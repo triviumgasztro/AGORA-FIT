@@ -174,7 +174,7 @@ export default async function OrdersPage() {
 
       <p className="type-small mt-8 text-muted">
         {live
-          ? "A kiszállításonkénti állapot, a fizetés és az értékelés a rendelés és a fizetési szolgáltató bekötése után jelenik meg itt."
+          ? "A rendelések az adatbázisból jönnek. Az online fizetés és az értékelés a fizetési szolgáltató bekötése után jelenik meg itt."
           : "Mintaadatok. A valódi rendelések, a kiszállításonkénti állapot és az értékelés az adatbázis és a fizetési szolgáltató bekötése után jelennek meg itt."}
       </p>
     </Screen>

@@ -4,8 +4,8 @@ export function PreviewBanner({ live = false }: { live?: boolean }) {
     <p className="screen-x py-2 text-center text-[11.5px] text-muted lg:text-left">
       {live ? (
         <>
-          <span className="font-semibold text-brass">Fejlesztői változat</span> · a fiókod adatai valódiak, a rendelés és
-          a fizetés még nincs bekötve
+          <span className="font-semibold text-brass">Fejlesztői változat</span> · a fiókod és a rendeléseid valódiak, a fizetés
+          még nincs bekötve
         </>
       ) : (
         <>

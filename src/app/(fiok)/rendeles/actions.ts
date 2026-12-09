@@ -5,6 +5,9 @@ import type { DeliveryFrequency, DiscountId, FulfilmentMode, MealSlot, Packaging
 import { quoteOrder, type OrderItem } from "@/lib/pricing";
 import { validateOrder } from "@/lib/ordering/validate";
 import { todayIso } from "@/lib/ordering/calendar";
+import { revalidatePath } from "next/cache";
+import { liveCustomer } from "@/server/auth/session";
+import { placeMyOrder, quoteMyOrder, type PlaceResult, type QuoteResult } from "@/server/dal/orders";
 
 export interface OrderCheckRequest {
   items: OrderItem[];
@@ -62,4 +65,32 @@ export async function checkOrder(request: OrderCheckRequest): Promise<OrderCheck
     total: errors.length === 0 ? quoteOrder(input, todayIso(now)).total : null,
     checkedAt,
   };
+}
+
+/* ------------------------------------------------------------------ stage 4d: the real order */
+
+const NO_DB = "Az adatbázis nincs beállítva – az előnézetben nem lehet rendelést leadni.";
+
+/**
+ * The binding price of the signed-in guest's basket: every rule is checked on the server with the
+ * database's prices and the server's clock. Nothing is recorded. The guest comes from the session
+ * cookie, never from the request.
+ */
+export async function quoteMyOrderAction(request: unknown): Promise<QuoteResult> {
+  const live = await liveCustomer();
+  if (!live) return { ok: false, errors: [NO_DB], quote: null, discountNote: null, checkedAt: new Date().toISOString() };
+  return quoteMyOrder(live.db, live.user, request);
+}
+
+/** Records the order (the database checks it once more and assigns the number). */
+export async function placeMyOrderAction(request: unknown): Promise<PlaceResult> {
+  const live = await liveCustomer();
+  if (!live) return { ok: false, errors: [NO_DB], quote: null };
+  const result = await placeMyOrder(live.db, live.user, request);
+  if (result.ok) {
+    revalidatePath("/rendeleseim");
+    revalidatePath("/rendeles");
+    revalidatePath("/vezerlopult");
+  }
+  return result;
 }

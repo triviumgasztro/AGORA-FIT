@@ -7,18 +7,30 @@ import { orderHistory } from "@/data/customer";
 import { DISCOUNTS, RESTAURANT } from "@/data/ordering";
 import { formatDateShort, formatFt } from "@/lib/format";
 import { liveCustomer } from "@/server/auth/session";
-import { getMyOrder } from "@/server/dal/customer";
+import { getMyOrderDetail } from "@/server/dal/orders";
+import { LiveOrderDetail } from "./LiveOrderDetail";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   return { title: `Rendelés ${id}` };
 }
 
-export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function OrderDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
   const live = await liveCustomer();
-  // Only the signed-in customer's own order: another customer's number is simply "not found".
-  const order = live ? await getMyOrder(live.db, live.user, decodeURIComponent(id)) : orderHistory.find((o) => o.id === id);
+  if (live) {
+    // Only the signed-in customer's own order: another customer's number is simply "not found".
+    const detail = await getMyOrderDetail(live.db, live.user, decodeURIComponent(id));
+    if (!detail) notFound();
+    return <LiveOrderDetail order={detail} justPlaced={(await searchParams).leadva === "1"} />;
+  }
+  const order = orderHistory.find((o) => o.id === id);
   if (!order) notFound();
 
   const discount = DISCOUNTS.find((d) => d.id === order.discount);
@@ -57,9 +69,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       )}
 
       <p className="type-small mt-8 text-muted">
-        {live
-          ? "A rendelés tételei, a kiszállítások és az értékelés a rendelés bekötése után jelennek meg itt."
-          : "Mintaadat. A rendelés tételei, a kiszállítások és az értékelés az adatbázis bekötése után jelennek meg itt."}
+        Mintaadat. A rendelés tételei, a kiszállítások és az értékelés az adatbázis bekötése után jelennek meg itt.
       </p>
     </Screen>
   );
