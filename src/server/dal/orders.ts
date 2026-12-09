@@ -879,7 +879,8 @@ export function getMyOrderDetail(db: Database, user: AuthUser, number: string) {
         status: t.orders.status,
         paymentStatus: t.orders.paymentStatus,
         mode: t.orders.mode,
-        address: t.orders.addressSnapshot,
+        // The address is not readable as a column in the guest's (and trainer's) database role (0008).
+        address: sql<typeof t.orders.$inferSelect.addressSnapshot>`app_my_order_address(${t.orders.id})`,
         timeSlotLabel: t.orders.timeSlotLabel,
         frequency: t.orders.frequency,
         packaging: t.orders.packaging,
