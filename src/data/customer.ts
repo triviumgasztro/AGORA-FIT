@@ -64,7 +64,7 @@ export const uploadedDiets = [
 ];
 
 export type OrderStatus = "folyamatban" | "teljesitve" | "lemondva";
-export type PaymentStatus = "fizetve" | "fizetesre_var" | "visszateritve";
+export type PaymentStatus = "fizetve" | "fizetesre_var" | "visszateritesre_var" | "visszateritve";
 
 export interface PastOrder {
   id: string;

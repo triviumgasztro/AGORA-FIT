@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChefHat, FileWarning, LayoutGrid, Leaf, Receipt, UserRound, Users } from "lucide-react";
+import { BookOpen, ChefHat, ClipboardList, FileWarning, LayoutGrid, Leaf, Receipt, ShieldCheck, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const ADMIN_NAV = [
   { href: "/admin", label: "Áttekintés", icon: LayoutGrid },
+  { href: "/admin/rendelesek", label: "Rendelések", icon: ClipboardList },
   { href: "/admin/alapanyagok", label: "Alapanyagok", icon: Leaf },
   { href: "/admin/receptek", label: "Receptek és allergének", icon: ChefHat },
   { href: "/admin/kinalatok", label: "Kínálatok és étlap", icon: BookOpen },
@@ -14,6 +15,7 @@ export const ADMIN_NAV = [
   { href: "/admin/edzok", label: "Edzők és kuponok", icon: UserRound },
   { href: "/admin/vendegek", label: "Vendégek", icon: Users },
   { href: "/admin/tajekoztato", label: "Kockázati tájékoztató", icon: FileWarning },
+  { href: "/admin/fiokok", label: "Adminfiókok", icon: ShieldCheck },
 ] as const;
 
 const isActive = (pathname: string, href: string) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));

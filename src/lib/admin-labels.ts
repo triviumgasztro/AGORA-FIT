@@ -47,4 +47,4 @@ export const DIET_STATUS: Record<string, { label: string; tone: "neutral" | "goo
   feldolgozasra_var: { label: "Feldolgozásra vár", tone: "warn" },
 };
 export const DIET_SOURCE = { edzo: "edző", ai: "MI", admin: "AGORA", feltoltes: "feltöltött" } as const;
-export const ORDER_STATUS_LABEL = { leadva: "Leadva", visszaigazolva: "Visszaigazolva", teljesitve: "Teljesítve", lemondva: "Lemondva" } as const;
+export { ORDER_STATUS_LABEL } from "./order-labels";

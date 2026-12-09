@@ -1,0 +1,550 @@
+import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql, type SQL } from "drizzle-orm";
+import type { Database } from "@/server/db/connect";
+import type { Tx } from "@/server/db/context";
+import * as t from "@/server/db/schema";
+import { deleteUserSessions, type AuthUser } from "@/server/auth/core";
+import { SLOT_ORDER } from "@/lib/ordering/live";
+import { ALLERGEN_LABEL, SEVERITY_LABEL } from "@/lib/admin-labels";
+import { todayIso } from "@/lib/ordering/calendar";
+import type { DietPlan } from "@/lib/types";
+import { adminRead, adminWrite, fail, ok, type Result } from "./admin-common";
+import { getCustomerDietsForAdmin } from "./admin";
+
+/*
+ * Admin order handling (package 3): the order list with filters, one order with its lines, allergen
+ * warnings and state history, and the allowed state changes. The database decides which change is
+ * allowed (trigger orders_status_guard, migration 0006) and logs every change itself; the list of
+ * next states here only shapes the buttons. Health data (allergies) is shown only on the order's
+ * and the guest's own page, and every such view is written to the audit log.
+ */
+
+export type OrderStatus = (typeof t.orderStatusEnum.enumValues)[number];
+export type PaymentStatus = (typeof t.paymentStatusEnum.enumValues)[number];
+export const ORDER_STATUSES = t.orderStatusEnum.enumValues;
+
+/** The next states the database accepts from a state (same table as the trigger). */
+export const NEXT_STATUS: Record<OrderStatus, OrderStatus[]> = {
+  leadva: ["visszaigazolva"],
+  visszaigazolva: ["elokeszites"],
+  elokeszites: ["elkeszult"],
+  elkeszult: ["atadasra_var", "teljesitve"],
+  atadasra_var: ["teljesitve"],
+  teljesitve: [],
+  lemondva: [],
+};
+export const canCancel = (s: OrderStatus) => s !== "teljesitve" && s !== "lemondva";
+
+/** Payment changes the admin may record by hand (no money moves here: there is no payment integration). */
+export const NEXT_PAYMENT: Record<PaymentStatus, PaymentStatus[]> = {
+  fizetesre_var: ["fizetve"],
+  fizetve: [],
+  visszateritesre_var: ["visszateritve"],
+  visszateritve: [],
+};
+
+export interface OrderFilter {
+  /** Delivery days overlapping [from, to] (YYYY-MM-DD), or the day the order was placed. */
+  from?: string | null;
+  to?: string | null;
+  dateBy?: "szallitas" | "leadas";
+  status?: string | null;
+  /** Guest name, e-mail, phone or order number. */
+  q?: string | null;
+  customerId?: number | null;
+  limit?: number;
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const validDate = (s: string | null | undefined) => (s && DATE_RE.test(s) ? s : null);
+const like = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+
+export function parseOrderFilter(p: Record<string, string | string[] | undefined>): OrderFilter {
+  const one = (k: string) => {
+    const v = p[k];
+    return typeof v === "string" ? v.trim().slice(0, 200) : "";
+  };
+  const status = one("allapot");
+  return {
+    from: validDate(one("tol")),
+    to: validDate(one("ig")),
+    dateBy: one("datum") === "leadas" ? "leadas" : "szallitas",
+    status: (ORDER_STATUSES as readonly string[]).includes(status) || status === "aktiv" ? status : null,
+    q: one("q") || null,
+  };
+}
+
+function filterWhere(f: OrderFilter): SQL | undefined {
+  const parts: (SQL | undefined)[] = [];
+  const from = validDate(f.from);
+  const to = validDate(f.to);
+  if (f.dateBy === "leadas") {
+    if (from) parts.push(sql`(${t.orders.placedAt} at time zone 'Europe/Budapest')::date >= ${from}::date`);
+    if (to) parts.push(sql`(${t.orders.placedAt} at time zone 'Europe/Budapest')::date <= ${to}::date`);
+  } else {
+    if (from) parts.push(gte(t.orders.lastDate, from));
+    if (to) parts.push(lte(t.orders.firstDate, to));
+  }
+  if (f.status === "aktiv") parts.push(sql`${t.orders.status}::text not in ('teljesitve', 'lemondva')`);
+  else if (f.status && (ORDER_STATUSES as readonly string[]).includes(f.status)) parts.push(eq(t.orders.status, f.status as OrderStatus));
+  if (f.customerId) parts.push(eq(t.orders.customerId, f.customerId));
+  const q = f.q?.trim();
+  if (q) {
+    const pattern = like(q);
+    parts.push(
+      or(
+        ilike(t.orders.number, pattern),
+        ilike(t.users.email, pattern),
+        ilike(t.customers.phone, pattern),
+        sql`(${t.users.lastName} || ' ' || ${t.users.firstName}) ilike ${pattern}`,
+        sql`(${t.users.firstName} || ' ' || ${t.users.lastName}) ilike ${pattern}`,
+      ),
+    );
+  }
+  const defined = parts.filter((x): x is SQL => x !== undefined);
+  return defined.length ? and(...defined) : undefined;
+}
+
+function selectOrders(tx: Tx, f: OrderFilter) {
+  return tx
+    .select({
+      id: t.orders.id,
+      number: t.orders.number,
+      placedAt: t.orders.placedAt,
+      status: t.orders.status,
+      paymentStatus: t.orders.paymentStatus,
+      mode: t.orders.mode,
+      firstDate: t.orders.firstDate,
+      lastDate: t.orders.lastDate,
+      mealCount: t.orders.mealCount,
+      total: t.orders.total,
+      customerId: t.orders.customerId,
+      lastName: t.users.lastName,
+      firstName: t.users.firstName,
+      email: t.users.email,
+      trainer: t.trainers.displayName,
+      conflicts: sql<number>`(select count(*)::int from order_items oi where oi.order_id = ${t.orders.id} and oi.status = 'allergia_utkozes')`,
+    })
+    .from(t.orders)
+    .innerJoin(t.customers, eq(t.customers.id, t.orders.customerId))
+    .innerJoin(t.users, eq(t.users.id, t.customers.userId))
+    .leftJoin(t.trainers, eq(t.trainers.id, t.orders.trainerId))
+    .where(filterWhere(f))
+    .orderBy(desc(t.orders.placedAt), desc(t.orders.id))
+    .limit(Math.min(Math.max(f.limit ?? 200, 1), 500));
+}
+
+export function listOrders(db: Database, user: AuthUser, filter: OrderFilter = {}) {
+  return adminRead(db, user, async (tx) => {
+    const rows = await selectOrders(tx, filter);
+    const counts = await tx
+      .select({ status: t.orders.status, n: sql<number>`count(*)::int` })
+      .from(t.orders)
+      .groupBy(t.orders.status);
+    return { rows, counts: Object.fromEntries(counts.map((c) => [c.status, c.n])) as Partial<Record<OrderStatus, number>> };
+  });
+}
+
+export type AdminOrderRow = Awaited<ReturnType<typeof listOrders>>["rows"][number];
+
+/* ------------------------------------------------------------ allergen warnings */
+
+interface GuestHealth {
+  allergies: { allergen: t.Allergen; severity: "intolerancia" | "allergia" | "sulyos" }[];
+  dislikes: { ingredientId: number; name: string }[];
+}
+
+async function loadGuestHealth(tx: Tx, customerId: number): Promise<GuestHealth> {
+  const allergies = await tx
+    .select({ allergen: t.customerAllergies.allergen, severity: t.customerAllergies.severity })
+    .from(t.customerAllergies)
+    .where(eq(t.customerAllergies.customerId, customerId))
+    .orderBy(asc(t.customerAllergies.allergen));
+  const dislikes = await tx
+    .select({ ingredientId: t.customerDislikes.ingredientId, name: t.ingredients.name })
+    .from(t.customerDislikes)
+    .innerJoin(t.ingredients, eq(t.ingredients.id, t.customerDislikes.ingredientId))
+    .where(eq(t.customerDislikes.customerId, customerId))
+    .orderBy(asc(t.ingredients.name));
+  return { allergies, dislikes };
+}
+
+/** Writes that an admin looked at a guest's health data (who, whose, from where). */
+async function logHealthView(tx: Tx, user: AuthUser, customerId: number, where: string) {
+  await tx.insert(t.auditLog).values({
+    userId: user.userId,
+    role: user.role,
+    action: "megtekintes",
+    entity: "customer_allergies",
+    entityId: customerId,
+    details: { where },
+  });
+}
+
+interface ItemForWarnings {
+  recipeId: number | null;
+  snapshot: t.OrderItemSnapshot[];
+}
+
+/**
+ * Per item: which of the guest's allergens or avoided ingredients it holds, by its ingredients
+ * (the recipe's, or the stored portion's) and the recipe's recorded cross-contact risks. Missing
+ * allergen data is a warning of its own: it is not "free of" anything.
+ */
+async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealth): Promise<string[][]> {
+  const recipeIds = [...new Set(items.map((i) => i.recipeId).filter((x): x is number => x !== null))];
+  const recipeIngredients = recipeIds.length
+    ? await tx
+        .select({ recipeId: t.recipeItems.recipeId, ingredientId: t.recipeItems.ingredientId })
+        .from(t.recipeItems)
+        .where(inArray(t.recipeItems.recipeId, recipeIds))
+    : [];
+  const cross = recipeIds.length
+    ? await tx
+        .select({ recipeId: t.recipeCrossContact.recipeId, allergen: t.recipeCrossContact.allergen })
+        .from(t.recipeCrossContact)
+        .where(and(inArray(t.recipeCrossContact.recipeId, recipeIds), eq(t.recipeCrossContact.risk, "nyomokban")))
+    : [];
+  const ingredientIdsOf = (i: ItemForWarnings) =>
+    i.recipeId !== null
+      ? recipeIngredients.filter((r) => r.recipeId === i.recipeId).map((r) => r.ingredientId)
+      : i.snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number");
+  const allIds = [...new Set(items.flatMap(ingredientIdsOf))];
+  const ingredients = allIds.length
+    ? new Map(
+        (await tx
+          .select({ id: t.ingredients.id, name: t.ingredients.name, allergens: t.ingredients.allergens })
+          .from(t.ingredients)
+          .where(inArray(t.ingredients.id, allIds))).map((r) => [r.id, r]),
+      )
+    : new Map<number, { id: number; name: string; allergens: t.Allergen[] | null }>();
+  const severity = new Map(health.allergies.map((a) => [a.allergen, a.severity]));
+  const disliked = new Map(health.dislikes.map((d) => [d.ingredientId, d.name]));
+
+  return items.map((item) => {
+    const out: string[] = [];
+    const ids = ingredientIdsOf(item);
+    const unknownSnapshot = item.recipeId === null && item.snapshot.some((s) => typeof s.ingredientId !== "number");
+    for (const id of ids) {
+      const ing = ingredients.get(id);
+      if (!ing) continue;
+      if (ing.allergens === null) out.push(`Allergénadat hiányzik: ${ing.name}`);
+      for (const a of ing.allergens ?? []) {
+        const s = severity.get(a);
+        if (s) out.push(`${ALLERGEN_LABEL[a]} (${SEVERITY_LABEL[s]}) – összetevő: ${ing.name}`);
+      }
+      const d = disliked.get(id);
+      if (d) out.push(`Kerülendő alapanyag: ${d}`);
+    }
+    for (const c of cross.filter((x) => x.recipeId === item.recipeId)) {
+      const s = severity.get(c.allergen);
+      if (s) out.push(`${ALLERGEN_LABEL[c.allergen]} (${SEVERITY_LABEL[s]}) – nyomokban tartalmazhat`);
+    }
+    if (unknownSnapshot) out.push("Az adag egy összetevője nem azonosítható az alapanyagok között.");
+    return [...new Set(out)];
+  });
+}
+
+/* ------------------------------------------------------------ one order */
+
+export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
+  return adminRead(db, user, async (tx) => {
+    const [o] = await tx
+      .select({
+        id: t.orders.id,
+        number: t.orders.number,
+        placedAt: t.orders.placedAt,
+        confirmedAt: t.orders.confirmedAt,
+        status: t.orders.status,
+        paymentStatus: t.orders.paymentStatus,
+        mode: t.orders.mode,
+        address: t.orders.addressSnapshot,
+        timeSlotLabel: t.orders.timeSlotLabel,
+        frequency: t.orders.frequency,
+        packaging: t.orders.packaging,
+        firstDate: t.orders.firstDate,
+        lastDate: t.orders.lastDate,
+        mealCount: t.orders.mealCount,
+        mealsSubtotal: t.orders.mealsSubtotal,
+        packagingTotal: t.orders.packagingTotal,
+        dropCount: t.orders.dropCount,
+        deliveryTotal: t.orders.deliveryTotal,
+        discountTotal: t.orders.discountTotal,
+        total: t.orders.total,
+        customerId: t.orders.customerId,
+        dietId: t.orders.dietId,
+        riskAcknowledgementId: t.orders.riskAcknowledgementId,
+        lastName: t.users.lastName,
+        firstName: t.users.firstName,
+        email: t.users.email,
+        phone: t.customers.phone,
+        trainer: t.trainers.displayName,
+      })
+      .from(t.orders)
+      .innerJoin(t.customers, eq(t.customers.id, t.orders.customerId))
+      .innerJoin(t.users, eq(t.users.id, t.customers.userId))
+      .leftJoin(t.trainers, eq(t.trainers.id, t.orders.trainerId))
+      .where(eq(t.orders.id, id));
+    if (!o) return null;
+
+    const rawItems = await tx
+      .select({
+        id: t.orderItems.id,
+        date: t.orderItems.date,
+        slot: t.orderItems.slot,
+        name: t.orderItems.mealName,
+        unitPrice: t.orderItems.unitPrice,
+        quantity: t.orderItems.quantity,
+        source: t.orderItems.source,
+        status: t.orderItems.status,
+        recipeId: t.orderItems.recipeId,
+        snapshot: t.orderItems.itemsSnapshot,
+      })
+      .from(t.orderItems)
+      .where(eq(t.orderItems.orderId, o.id));
+    rawItems.sort((a, b) => a.date.localeCompare(b.date) || SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
+
+    const health = await loadGuestHealth(tx, o.customerId);
+    await logHealthView(tx, user, o.customerId, `rendeles:${o.number}`);
+    const warnings = await itemWarnings(tx, rawItems, health);
+
+    const ids = [...new Set(rawItems.flatMap((i) => i.snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number")))];
+    const names = ids.length
+      ? new Map((await tx.select({ id: t.ingredients.id, name: t.ingredients.name }).from(t.ingredients).where(inArray(t.ingredients.id, ids))).map((r) => [r.id, r.name]))
+      : new Map<number, string>();
+
+    const discounts = await tx
+      .select({ label: t.orderDiscounts.label, kind: t.orderDiscounts.kind, value: t.orderDiscounts.value, amount: t.orderDiscounts.amount, code: t.orderDiscounts.code })
+      .from(t.orderDiscounts)
+      .where(eq(t.orderDiscounts.orderId, o.id));
+
+    const history = await tx
+      .select({
+        id: t.orderStatusHistory.id,
+        fromStatus: t.orderStatusHistory.fromStatus,
+        toStatus: t.orderStatusHistory.toStatus,
+        fromPayment: t.orderStatusHistory.fromPayment,
+        toPayment: t.orderStatusHistory.toPayment,
+        note: t.orderStatusHistory.note,
+        role: t.orderStatusHistory.role,
+        changedAt: t.orderStatusHistory.changedAt,
+        byLastName: t.users.lastName,
+        byFirstName: t.users.firstName,
+      })
+      .from(t.orderStatusHistory)
+      .leftJoin(t.users, eq(t.users.id, t.orderStatusHistory.changedBy))
+      .where(eq(t.orderStatusHistory.orderId, o.id))
+      .orderBy(asc(t.orderStatusHistory.changedAt), asc(t.orderStatusHistory.id));
+
+    return {
+      ...o,
+      items: rawItems.map(({ snapshot, ...i }, n) => ({
+        id: i.id,
+        date: i.date,
+        slot: i.slot,
+        name: i.name,
+        unitPrice: i.unitPrice,
+        quantity: i.quantity,
+        source: i.source,
+        status: i.status,
+        portion: snapshot.map((s) => `${(s.ingredientId && names.get(s.ingredientId)) || s.ingredient} ${s.amount} ${s.unit}`).join(", "),
+        warnings: warnings[n],
+      })),
+      discounts,
+      history,
+      health,
+      next: NEXT_STATUS[o.status],
+      nextPayment: NEXT_PAYMENT[o.paymentStatus].filter((p) => !(p === "fizetve" && o.status === "lemondva")),
+      cancellable: canCancel(o.status),
+    };
+  });
+}
+
+export type AdminOrderDetail = NonNullable<Awaited<ReturnType<typeof getOrderForAdmin>>>;
+
+/* ------------------------------------------------------------ changes */
+
+const NOTE_MAX = 500;
+
+async function setNote(tx: Tx, note: string) {
+  await tx.execute(sql`select set_config('app.status_note', ${note.trim().slice(0, NOTE_MAX)}, true)`);
+}
+
+/** One step forward (the database refuses anything else and logs the change with the note). */
+export function setOrderStatus(db: Database, user: AuthUser, id: number, to: string, note = ""): Promise<Result<OrderStatus>> {
+  if (!(ORDER_STATUSES as readonly string[]).includes(to)) return Promise.resolve(fail("Ismeretlen állapot."));
+  if (to === "lemondva") return cancelOrder(db, user, id, note);
+  return adminWrite(db, user, async (tx) => {
+    await setNote(tx, note);
+    const [r] = await tx.update(t.orders).set({ status: to as OrderStatus }).where(eq(t.orders.id, id)).returning({ status: t.orders.status });
+    return r ? ok(r.status) : fail("Nincs ilyen rendelés.");
+  });
+}
+
+/**
+ * Cancels the order before it is fulfilled. The reason is required and kept in the history; the
+ * lines are cancelled too (the kitchen does not make them), and a paid order waits for a refund.
+ */
+export function cancelOrder(db: Database, user: AuthUser, id: number, reason: string): Promise<Result<OrderStatus>> {
+  if (!reason.trim()) return Promise.resolve(fail("Add meg a lemondás okát."));
+  return adminWrite(db, user, async (tx) => {
+    await setNote(tx, `Lemondás: ${reason}`);
+    const [r] = await tx.update(t.orders).set({ status: "lemondva" }).where(eq(t.orders.id, id)).returning({ status: t.orders.status });
+    return r ? ok(r.status) : fail("Nincs ilyen rendelés.");
+  });
+}
+
+/** Records a payment state by hand: received (e.g. cash on pick-up) or refunded. Nothing is charged or paid out here. */
+export function setPaymentStatus(db: Database, user: AuthUser, id: number, to: string, note = ""): Promise<Result<PaymentStatus>> {
+  if (!(t.paymentStatusEnum.enumValues as readonly string[]).includes(to)) return Promise.resolve(fail("Ismeretlen fizetési állapot."));
+  return adminWrite(db, user, async (tx) => {
+    await setNote(tx, note);
+    const [r] = await tx
+      .update(t.orders)
+      .set({ paymentStatus: to as PaymentStatus })
+      .where(eq(t.orders.id, id))
+      .returning({ paymentStatus: t.orders.paymentStatus });
+    return r ? ok(r.paymentStatus) : fail("Nincs ilyen rendelés.");
+  });
+}
+
+/* ------------------------------------------------------------ guests */
+
+export function searchGuests(db: Database, user: AuthUser, q: string | null) {
+  return adminRead(db, user, (tx) => {
+    const query = q?.trim().slice(0, 200);
+    const pattern = query ? like(query) : null;
+    return tx
+      .select({
+        customerId: t.customers.id,
+        userId: t.users.id,
+        lastName: t.users.lastName,
+        firstName: t.users.firstName,
+        email: t.users.email,
+        phone: t.customers.phone,
+        active: t.users.active,
+        path: t.customers.path,
+        trainerId: t.customers.trainerId,
+        trainer: t.trainers.displayName,
+        createdAt: t.customers.createdAt,
+        orders: sql<number>`(select count(*)::int from orders o where o.customer_id = ${t.customers.id})`,
+      })
+      .from(t.customers)
+      .innerJoin(t.users, eq(t.users.id, t.customers.userId))
+      .leftJoin(t.trainers, eq(t.trainers.id, t.customers.trainerId))
+      .where(
+        pattern
+          ? or(
+              ilike(t.users.email, pattern),
+              ilike(t.customers.phone, pattern),
+              sql`(${t.users.lastName} || ' ' || ${t.users.firstName}) ilike ${pattern}`,
+              sql`(${t.users.firstName} || ' ' || ${t.users.lastName}) ilike ${pattern}`,
+            )
+          : undefined,
+      )
+      .orderBy(asc(t.users.lastName), asc(t.users.firstName));
+  });
+}
+
+export function getGuestForAdmin(db: Database, user: AuthUser, customerId: number) {
+  return adminRead(db, user, async (tx) => {
+    const [g] = await tx
+      .select({
+        customerId: t.customers.id,
+        userId: t.users.id,
+        lastName: t.users.lastName,
+        firstName: t.users.firstName,
+        email: t.users.email,
+        phone: t.customers.phone,
+        active: t.users.active,
+        lastLoginAt: t.users.lastLoginAt,
+        path: t.customers.path,
+        trainerId: t.customers.trainerId,
+        trainer: t.trainers.displayName,
+        trainerLinkedAt: t.customers.trainerLinkedAt,
+        createdAt: t.customers.createdAt,
+        acceptedTermsAt: t.customers.acceptedTermsAt,
+        healthDataConsentAt: t.customers.healthDataConsentAt,
+      })
+      .from(t.customers)
+      .innerJoin(t.users, eq(t.users.id, t.customers.userId))
+      .leftJoin(t.trainers, eq(t.trainers.id, t.customers.trainerId))
+      .where(and(eq(t.customers.id, customerId), eq(t.users.role, "ugyfel")));
+    if (!g) return null;
+    const [delivery] = await tx.select().from(t.deliveryProfiles).where(eq(t.deliveryProfiles.customerId, customerId));
+    const trainerHistory = await tx
+      .select({
+        changedAt: t.customerTrainerHistory.changedAt,
+        source: t.customerTrainerHistory.source,
+        reason: t.customerTrainerHistory.reason,
+        fromTrainerId: t.customerTrainerHistory.fromTrainerId,
+        toTrainerId: t.customerTrainerHistory.toTrainerId,
+      })
+      .from(t.customerTrainerHistory)
+      .where(eq(t.customerTrainerHistory.customerId, customerId))
+      .orderBy(desc(t.customerTrainerHistory.changedAt));
+    const health = await loadGuestHealth(tx, customerId);
+    await logHealthView(tx, user, customerId, "vendeg");
+    const orders = await selectOrders(tx, { customerId, limit: 100 });
+    return { ...g, delivery: delivery ?? null, trainerHistory, health, orders };
+  });
+}
+
+/** The guest's diet valid today (approved), and the ones still to come. */
+export async function guestDiets(db: Database, user: AuthUser, customerId: number, now: Date | number = Date.now()) {
+  const diets: DietPlan[] = await getCustomerDietsForAdmin(db, user, customerId);
+  const today = todayIso(now);
+  const active = diets.find((d) => d.status === "jovahagyva" && d.validFrom <= today && today <= d.validTo) ?? null;
+  return { active, upcoming: diets.filter((d) => d !== active && d.validTo >= today) };
+}
+
+export type AdminGuestDetail = NonNullable<Awaited<ReturnType<typeof getGuestForAdmin>>>;
+
+/** Suspends or re-enables a guest's account (only guests: staff accounts are not changed here). */
+export async function setGuestActive(db: Database, user: AuthUser, customerId: number, active: boolean): Promise<Result<number>> {
+  const result = await adminWrite(db, user, async (tx) => {
+    const [g] = await tx
+      .select({ userId: t.users.id })
+      .from(t.customers)
+      .innerJoin(t.users, eq(t.users.id, t.customers.userId))
+      .where(and(eq(t.customers.id, customerId), eq(t.users.role, "ugyfel")));
+    if (!g) return fail("Nincs ilyen vendég.");
+    await tx.update(t.users).set({ active }).where(eq(t.users.id, g.userId));
+    await tx.insert(t.auditLog).values({
+      userId: user.userId,
+      role: user.role,
+      action: active ? "aktivalas" : "felfuggesztes",
+      entity: "customers",
+      entityId: customerId,
+      details: {},
+    });
+    return ok(g.userId);
+  });
+  if (result.ok && !active) await deleteUserSessions(db, result.value);
+  return result.ok ? ok(customerId) : result;
+}
+
+/* ------------------------------------------------------------ staff accounts (read only) */
+
+/**
+ * The admin and kitchen accounts, read only. Admin rights are not changed from the screens: creating,
+ * disabling or demoting an admin account is a decision for the owner (see the report).
+ */
+export function listStaffAccounts(db: Database, user: AuthUser) {
+  return adminRead(db, user, (tx) =>
+    tx
+      .select({
+        id: t.users.id,
+        role: t.users.role,
+        lastName: t.users.lastName,
+        firstName: t.users.firstName,
+        email: t.users.email,
+        active: t.users.active,
+        mustChangePassword: t.users.mustChangePassword,
+        lastLoginAt: t.users.lastLoginAt,
+        createdAt: t.users.createdAt,
+      })
+      .from(t.users)
+      .where(inArray(t.users.role, ["admin", "konyha"]))
+      .orderBy(asc(t.users.role), asc(t.users.createdAt), asc(t.users.id)),
+  );
+}

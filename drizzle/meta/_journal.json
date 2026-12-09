@@ -43,6 +43,13 @@
       "when": 1796775975387,
       "tag": "0005_rendeles_leadasa",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796778127925,
+      "tag": "0006_rendeleskezeles",
+      "breakpoints": true
     }
   ]
 }

@@ -29,3 +29,18 @@ export const ITEM_STATUS_LABEL: Record<string, string> = {
 export const SOURCE_LABEL_HU = { terv: "Étrend", etlap: "Étlap" } as const;
 
 export const FULFILMENT_LABEL = { kiszallitas: "Kiszállítás", szemelyes_atvetel: "Személyes átvétel" } as const;
+
+export const FREQUENCY_LABEL = { naponta: "Naponta", ketnaponta: "Kétnaponta", hetente_ketszer: "Hetente kétszer" } as const;
+
+export const PACKAGING_LABEL = { komposztalhato: "Komposztálható papírdoboz", visszavalthato: "Visszaváltható üvegdoboz" } as const;
+
+/** Badge colour of an order state on the staff screens. */
+export const ORDER_STATUS_TONE: Record<string, "neutral" | "good" | "warn" | "bad"> = {
+  leadva: "warn",
+  visszaigazolva: "neutral",
+  elokeszites: "neutral",
+  elkeszult: "good",
+  atadasra_var: "good",
+  teljesitve: "good",
+  lemondva: "bad",
+};

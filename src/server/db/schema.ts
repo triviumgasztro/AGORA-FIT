@@ -47,15 +47,20 @@ export const dietStatusEnum = pgEnum("diet_status", [
   "lejart",
   "piszkozat",
 ]);
+/** Order workflow (drizzle/0006): új → visszaigazolva → előkészítés → elkészült → átadásra vár → kiszállítva/átadva; or lemondva. */
 export const orderStatusEnum = pgEnum("order_status", [
   "leadva",
   "visszaigazolva",
+  "elokeszites",
+  "elkeszult",
+  "atadasra_var",
   "teljesitve",
   "lemondva",
 ]);
 export const paymentStatusEnum = pgEnum("payment_status", [
   "fizetesre_var",
   "fizetve",
+  "visszateritesre_var",
   "visszateritve",
 ]);
 export const fulfilmentEnum = pgEnum("fulfilment_mode", [
@@ -1039,6 +1044,26 @@ export const riskAcknowledgements = pgTable(
 /* -------------------------------------------------------------- audit log */
 
 /** Who looked at health data and what admins changed. Written by the server and by triggers only. */
+/** Every change of an order's state or payment state, by whom and why (drizzle/0006; written by a trigger). */
+export const orderStatusHistory = pgTable(
+  "order_status_history",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    fromStatus: text("from_status"),
+    toStatus: text("to_status").notNull(),
+    fromPayment: text("from_payment"),
+    toPayment: text("to_payment"),
+    note: text("note").notNull().default(""),
+    changedBy: integer("changed_by").references(() => users.id),
+    role: text("role").notNull().default(""),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("order_status_history_order_idx").on(t.orderId, t.changedAt)],
+);
+
 export const auditLog = pgTable(
   "audit_log",
   {

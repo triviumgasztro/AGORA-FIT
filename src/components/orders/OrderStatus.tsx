@@ -11,6 +11,7 @@ export const ORDER_STATUS: Record<OrderStatus, string> = {
 export const PAYMENT_STATUS: Record<PaymentStatus, string> = {
   fizetve: "Fizetve",
   fizetesre_var: "Fizetésre vár",
+  visszateritesre_var: "Visszatérítésre vár",
   visszateritve: "Visszatérítve",
 };
 
@@ -53,7 +54,7 @@ export function OrderStatusLabel({ status, className }: { status: OrderStatus; c
 
 export function PaymentStatusLabel({ status, className }: { status: PaymentStatus; className?: string }) {
   return (
-    <span className={cn("text-[12px] font-medium", status === "fizetesre_var" ? "text-brass" : "text-muted", className)}>
+    <span className={cn("text-[12px] font-medium", status === "fizetesre_var" || status === "visszateritesre_var" ? "text-brass" : "text-muted", className)}>
       {PAYMENT_STATUS[status]}
     </span>
   );

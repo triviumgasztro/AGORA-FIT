@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight } from "lucide-react";
 import { PageTitle } from "@/components/admin/fields";
-import { Notice } from "@/components/ui/Notice";
 import { liveAdmin } from "@/server/auth/session";
 import { adminOverview } from "@/server/dal/admin-kinalat";
 
@@ -12,6 +11,9 @@ export default async function AdminHomePage() {
   const { db, user } = await liveAdmin();
   const s = await adminOverview(db, user);
   const todo = [
+    s.ordersNew > 0 && { href: "/admin/rendelesek?allapot=leadva", text: `${s.ordersNew} új rendelés vár visszaigazolásra.` },
+    s.ordersWithConflict > 0 && { href: "/admin/rendelesek?allapot=aktiv", text: `${s.ordersWithConflict} folyamatban lévő rendelésben allergiaütközés van – egyeztess a vendéggel.` },
+    s.refundsPending > 0 && { href: "/admin/rendelesek?allapot=lemondva", text: `${s.refundsPending} lemondott rendelés visszatérítésre vár.` },
     s.ingredientsWithoutAllergens > 0 && { href: "/admin/alapanyagok?szuro=allergen", text: `${s.ingredientsWithoutAllergens} alapanyag allergénadata hiányzik – addig a receptjeik nem hagyhatók jóvá.` },
     s.ingredientsWithoutPrice > 0 && { href: "/admin/alapanyagok?szuro=ar", text: `${s.ingredientsWithoutPrice} alapanyagnak nincs beszerzési ára.` },
     s.recipesDraft > 0 && { href: "/admin/receptek", text: `${s.recipesDraft} recept piszkozat.` },
@@ -21,6 +23,7 @@ export default async function AdminHomePage() {
   ].filter(Boolean) as { href: string; text: string }[];
 
   const tiles = [
+    { label: "Folyamatban lévő rendelés", value: s.ordersActive, href: "/admin/rendelesek?allapot=aktiv" },
     { label: "Aktív alapanyag", value: s.ingredients, href: "/admin/alapanyagok" },
     { label: "Jóváhagyott recept", value: s.recipesApproved, href: "/admin/receptek" },
     { label: "Étel az étlapon", value: s.menuRecipes, href: "/admin/kinalatok" },
@@ -31,7 +34,7 @@ export default async function AdminHomePage() {
   return (
     <>
       <PageTitle eyebrow="AGORA FIT admin" title="Áttekintés" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {tiles.map((t) => (
           <Link key={t.label} href={t.href} className="press rounded-[var(--radius-card)] border border-sand-200 bg-paper p-4 hover:border-forest-800/30">
             <p className="text-[12.5px] text-muted">{t.label}</p>
@@ -54,10 +57,6 @@ export default async function AdminHomePage() {
           ))}
         </ul>
       )}
-      <Notice tone="info" className="mt-10">
-        A vendégek rendelése és az edzői felület a következő részszakaszokban kerül adatbázisba; az itt beállított árak és
-        étlap akkor lépnek életbe. A vendégfelület addig a mintaárakat mutatja.
-      </Notice>
     </>
   );
 }

@@ -675,6 +675,17 @@ export function adminOverview(db: Database, user: AuthUser) {
         tx.select({ n }).from(t.catalogRecipes).innerJoin(t.catalogs, eq(t.catalogs.id, t.catalogRecipes.catalogId)).where(and(eq(t.catalogs.kind, "etlap"), eq(t.catalogs.active, true))),
       ),
       activeRiskNotice: await count(tx.select({ n }).from(t.riskNotices).where(eq(t.riskNotices.active, true))),
+      ordersNew: await count(tx.select({ n }).from(t.orders).where(eq(t.orders.status, "leadva"))),
+      ordersActive: await count(tx.select({ n }).from(t.orders).where(sql`${t.orders.status}::text not in ('teljesitve', 'lemondva')`)),
+      ordersWithConflict: await count(
+        tx
+          .select({ n })
+          .from(t.orders)
+          .where(
+            sql`${t.orders.status}::text not in ('teljesitve', 'lemondva') and exists (select 1 from order_items oi where oi.order_id = ${t.orders.id} and oi.status = 'allergia_utkozes')`,
+          ),
+      ),
+      refundsPending: await count(tx.select({ n }).from(t.orders).where(eq(t.orders.paymentStatus, "visszateritesre_var"))),
     };
   });
 }

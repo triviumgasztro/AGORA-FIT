@@ -10,6 +10,7 @@ import type { Result } from "@/server/dal/admin-common";
 import * as K from "@/server/dal/admin-kinalat";
 import * as E from "@/server/dal/admin-edzok";
 import * as A from "@/server/dal/admin-arak";
+import * as R from "@/server/dal/admin-orders";
 
 /*
  * The admin screens' single server action (stage 4b). It is a public POST endpoint like
@@ -244,6 +245,12 @@ const OPS: Record<string, Op> = {
     const r = await assignTrainer(db, user, id(d, "customerId"), trainerId, str(d, "reason"));
     return saved(r.ok ? { ok: true, value: undefined } : { ok: false, error: r.error }, "Az edzőhozzárendelés mentve.");
   },
+  "guest.active": async (db, user, d) =>
+    saved(await R.setGuestActive(db, user, id(d, "customerId"), bool(d, "active")), bool(d, "active") ? "A fiók újra aktív." : "A fiók felfüggesztve; a vendéget kijelentkeztettük."),
+  // orders
+  "order.status": async (db, user, d) => saved(await R.setOrderStatus(db, user, id(d), str(d, "to"), str(d, "note")), "Az állapot mentve és naplózva."),
+  "order.cancel": async (db, user, d) => saved(await R.cancelOrder(db, user, id(d), str(d, "reason")), "A rendelés lemondva; a tételei nem kerülnek gyártásba."),
+  "order.payment": async (db, user, d) => saved(await R.setPaymentStatus(db, user, id(d), str(d, "to"), str(d, "note")), "A fizetési állapot rögzítve."),
   // pricing and risk notice
   "pricing.create": async (db, user, d) =>
     saved(await A.createPricingVersion(db, user, pricingInput(d), bool(d, "activate")), bool(d, "activate") ? "Új árazási verzió mentve és érvénybe léptetve." : "Új árazási verzió mentve."),
