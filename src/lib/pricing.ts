@@ -5,7 +5,8 @@ import {
 } from "@/data/ordering";
 import { DISCOUNT_RULES, DISCOUNT_SETTINGS } from "@/data/discounts";
 import { currentDiet } from "@/data/meal-plan";
-import { dayKeyOf, mondayOf } from "@/lib/ordering/calendar";
+import { dayKeyOf } from "@/lib/ordering/calendar";
+import { countAllDrops, countDrops } from "@/lib/ordering/drops";
 import { calculateDiscounts, type AppliedDiscount, type DiscountResult } from "@/lib/ordering/discounts";
 import { MIN_ORDER_VALUE } from "@/lib/ordering/rules";
 import type {
@@ -73,25 +74,13 @@ export interface OrderQuote {
   minimumShortfall: number;
 }
 
+export { countDrops };
+
 export function lineKey(date: string, slot: MealSlot): string {
   return `${date}|${slot}`;
 }
 
 const SLOT_ORDER = Object.keys(MEAL_PRICES) as MealSlot[];
-
-/** Number of deliveries / pickups for the ordered days and frequency. */
-export function countDrops(dayCount: number, frequency: DeliveryFrequency): number {
-  if (dayCount === 0) return 0;
-  switch (frequency) {
-    case "naponta":
-      return dayCount;
-    case "ketnaponta":
-      return Math.ceil(dayCount / 2);
-    case "hetente_ketszer":
-      // Twice for every calendar week (at most one drop per ordered day).
-      return Math.min(2, dayCount);
-  }
-}
 
 /**
  * Selling price of a meal. Today the sample price per meal type; with
@@ -121,13 +110,6 @@ export function buildOrderLines(items: OrderItem[]): OrderLine[] {
         ingredientCost: null,
       };
     });
-}
-
-/** Deliveries: per calendar week, so a multi-week order is not squeezed into two drops. */
-function countAllDrops(dates: string[], frequency: DeliveryFrequency): number {
-  const perWeek = new Map<string, number>();
-  for (const d of dates) perWeek.set(mondayOf(d), (perWeek.get(mondayOf(d)) ?? 0) + 1);
-  return [...perWeek.values()].reduce((sum, n) => sum + countDrops(n, frequency), 0);
 }
 
 /**

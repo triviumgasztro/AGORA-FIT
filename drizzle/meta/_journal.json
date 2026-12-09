@@ -36,6 +36,13 @@
       "when": 1796688047449,
       "tag": "0004_jelszocsere",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796775975387,
+      "tag": "0005_rendeles_leadasa",
+      "breakpoints": true
     }
   ]
 }

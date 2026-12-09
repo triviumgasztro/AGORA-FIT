@@ -58,8 +58,11 @@ export function listPricingVersions(db: Database, user: AuthUser) {
 }
 
 /** Saves a new version; with `activate` it takes over from the one in force (in one transaction). */
+/** Ingredient-based prices need the VAT rate, which is not guessed (D3: to be set with the accountant). */
+const VAT_NEEDED = "Az alapanyag-alapú árazás nem aktiválható, amíg az ÁFA-kulcs nincs beállítva (a könyvelővel egyeztetendő). Mentheted aktiválás nélkül.";
+
 export function createPricingVersion(db: Database, user: AuthUser, input: PricingInput, activate: boolean): Promise<Result<number>> {
-  const error = validatePricing(input);
+  const error = validatePricing(input) ?? (activate && input.mode === "alapanyag" && input.vatRate === null ? VAT_NEEDED : null);
   if (error) return Promise.resolve(fail(error));
   return adminWrite(db, user, async (tx) => {
     if (activate) await tx.update(t.pricingSettings).set({ active: false }).where(eq(t.pricingSettings.active, true));
@@ -91,8 +94,12 @@ export function createPricingVersion(db: Database, user: AuthUser, input: Pricin
 
 export function activatePricingVersion(db: Database, user: AuthUser, id: number): Promise<Result<number>> {
   return adminWrite(db, user, async (tx) => {
-    const [exists] = await tx.select({ id: t.pricingSettings.id }).from(t.pricingSettings).where(eq(t.pricingSettings.id, id));
+    const [exists] = await tx
+      .select({ id: t.pricingSettings.id, mode: t.pricingSettings.mode, vatRate: t.pricingSettings.vatRate })
+      .from(t.pricingSettings)
+      .where(eq(t.pricingSettings.id, id));
     if (!exists) return fail("Nincs ilyen árazási verzió.");
+    if (exists.mode === "alapanyag" && exists.vatRate === null) return fail(VAT_NEEDED);
     await tx.update(t.pricingSettings).set({ active: false }).where(eq(t.pricingSettings.active, true));
     await tx.update(t.pricingSettings).set({ active: true }).where(eq(t.pricingSettings.id, id));
     return ok(id);
