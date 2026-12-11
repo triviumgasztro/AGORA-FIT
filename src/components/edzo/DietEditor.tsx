@@ -296,6 +296,24 @@ function MealCard({
         </div>
       )}
 
+      {editable && (
+        <details className="mt-3 rounded-lg border border-sand-200 px-3 py-2">
+          <summary className="min-h-6 cursor-pointer text-[13.5px] font-semibold text-forest-800">Másolás más napokra</summary>
+          <p className="mt-1 text-[12.5px] text-muted">
+            Ugyanebbe az étkezésbe ({SLOT_LABEL[meal.slot]}) másolja az ételt a mennyiségekkel és az adaggal együtt; ahol már van étel, azt nem írja felül.
+          </p>
+          <TrainerForm op="meal.copy" hidden={{ id: meal.id }} submitLabel="Étel másolása" variant="secondary" layout="inline" className="mt-2">
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {DAYS.filter((d) => d !== meal.day).map((d) => (
+                <label key={d} className="flex min-h-6 items-center gap-1.5 text-[13.5px]">
+                  <input type="checkbox" name="to" value={d} className="size-4 accent-forest-700" /> {DAY_LABEL[d]}
+                </label>
+              ))}
+            </div>
+          </TrainerForm>
+        </details>
+      )}
+
       {editable && composed && (
         <TrainerForm op="component.add" hidden={{ mealId: meal.id }} submitLabel="Összetevő hozzáadása" variant="secondary" layout="inline" className="mt-3" resetOnSuccess>
           <ComponentPicker options={addable} />

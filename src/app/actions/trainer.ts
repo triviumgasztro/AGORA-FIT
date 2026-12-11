@@ -91,6 +91,11 @@ const OPS: Record<string, Op> = {
     const v = r.ok ? r.value : null;
     return saved(r, v ? `${v.copied} étkezés átmásolva${v.skipped ? `, ${v.skipped} kihagyva (ott már volt étel)` : ""}.` : "");
   },
+  "meal.copy": async (db, u, d) => {
+    const r = await D.copyMealToDays(db, u, id(d), d.getAll("to").map(String));
+    const v = r.ok ? r.value : null;
+    return saved(r, v ? `${v.copied} napra átmásolva${v.skipped ? `, ${v.skipped} nap kihagyva (ott már volt étel)` : ""}.` : "");
+  },
   "meal.recipe": async (db, u, d) =>
     saved(
       await D.addRecipeMeal(db, u, id(d, "dietId"), { day: str(d, "day"), slot: str(d, "slot"), recipeId: id(d, "recipeId"), portionFactor: num(d, "portionFactor") }),

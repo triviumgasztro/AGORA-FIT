@@ -242,6 +242,28 @@ export function copyDay(db: Database, user: AuthUser, dietId: number, from: stri
   });
 }
 
+/** Copies one meal to the same slot on other days of its diet; a day whose slot is already taken is left alone. */
+export function copyMealToDays(db: Database, user: AuthUser, mealId: number, to: string[]): Promise<Result<{ copied: number; skipped: number }>> {
+  if (to.length === 0 || !to.every(isDay)) return Promise.resolve(fail("Jelöld ki, melyik napokra másolod az ételt."));
+  return trainerWrite(db, user, async (tx, trainerId) => {
+    const [m] = await tx.select().from(t.dietMeals).where(eq(t.dietMeals.id, mealId));
+    if (!m) return fail("Nincs ilyen étkezés.");
+    await ownDiet(tx, trainerId, m.dietId);
+    const taken = await tx.select({ day: t.dietMeals.day }).from(t.dietMeals).where(and(eq(t.dietMeals.dietId, m.dietId), eq(t.dietMeals.slot, m.slot)));
+    let copied = 0;
+    let skipped = 0;
+    for (const day of new Set(to.filter((d): d is Day => d !== m.day))) {
+      if (taken.some((x) => x.day === day)) {
+        skipped++;
+        continue;
+      }
+      await copyMeal(tx, m, m.dietId, day);
+      copied++;
+    }
+    return ok({ copied, skipped });
+  });
+}
+
 /* ============================================================ conflicts (mirror of the database rule) */
 
 export interface Verdict {

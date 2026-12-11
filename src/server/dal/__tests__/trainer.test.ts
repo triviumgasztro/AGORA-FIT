@@ -264,6 +264,23 @@ describe("the diet editor", () => {
     expect(ed.meals.filter((m) => m.day === "kedd").map((m) => m.slot).sort()).toEqual(["ebed", "uzsonna"]);
   });
 
+  it("copies one meal to other days with its amounts, leaving taken slots alone", async () => {
+    const before = await diets.getDietEditor(conn.db, ede, diet);
+    const snack = before.meals.find((m) => m.day === "hetfo" && m.slot === "uzsonna")!;
+    expect(await diets.copyMealToDays(conn.db, ede, snack.id, [])).toMatchObject({ ok: false });
+    expect(await diets.copyMealToDays(conn.db, ede, snack.id, ["nincsnap"])).toMatchObject({ ok: false });
+    expect(expectOk(await diets.copyMealToDays(conn.db, ede, snack.id, ["kedd", "csutortok", "hetfo"]))).toEqual({ copied: 1, skipped: 1 });
+    const after = await diets.getDietEditor(conn.db, ede, diet);
+    const copy = after.meals.find((m) => m.day === "csutortok" && m.slot === "uzsonna")!;
+    expect(copy).toMatchObject({ name: snack.name, kind: snack.kind, portionFactor: snack.portionFactor });
+    expect(copy.items.map((i) => [i.ingredientId, i.amount])).toEqual(snack.items.map((i) => [i.ingredientId, i.amount]));
+    expect(after.meals.filter((m) => m.day === "csutortok").map((m) => m.slot)).toEqual(["uzsonna"]);
+    // Another trainer's meal: refused, nothing copied.
+    expect((await diets.copyMealToDays(conn.db, bea, snack.id, ["pentek"])).ok).toBe(false);
+    expect((await diets.getDietEditor(conn.db, ede, diet)).meals.some((m) => m.day === "pentek" && m.slot === "uzsonna")).toBe(false);
+    expect(await diets.removeMeal(conn.db, ede, copy.id)).toMatchObject({ ok: true });
+  });
+
   it("publishes for the guest; a second diet for the same days is refused", async () => {
     const empty = expectOk(await diets.createDiet(conn.db, ede, id.vera, { ...week, title: "Üres" }));
     expect(await diets.setDietStatus(conn.db, ede, empty, "jovahagyva")).toEqual({ ok: false, error: "Üres étrendet nem lehet közzétenni: adj hozzá legalább egy étkezést." });
