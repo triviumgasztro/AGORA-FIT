@@ -12,12 +12,16 @@
  *   AGORA_DEMO_SEED=1       set by hand on the Preview environment only: also load the demo data
  *                           (src/server/db/demo.ts) once, next to any real test accounts, which it
  *                           never changes. Needs DEMO_PASSWORD (at least 10 characters), the
- *                           password of every demo account.
+ *                           password of every demo account. The two demo trainers are checked on
+ *                           every such build and their password set to DEMO_PASSWORD when it no
+ *                           longer matches (src/server/db/demo-trainers.ts); a missing one is
+ *                           only reported.
  */
 import { Client } from "pg";
 import { connect, migrate } from "../src/server/db/connect";
 import { seedReference } from "../src/server/db/seed";
 import { ensureDemoKitchen, seedPreviewDemo } from "../src/server/db/demo";
+import { describeDemoTrainer, repairDemoTrainers } from "../src/server/db/demo-trainers";
 import { MIN_PASSWORD_LENGTH } from "../src/lib/auth-rules";
 import { todayIso } from "../src/lib/ordering/calendar";
 
@@ -60,6 +64,8 @@ async function main() {
         const result = await seedPreviewDemo(conn.db, password, todayIso(new Date()));
         log(result.created ? "Demóadatok betöltve." : "A demóadatok már megvannak.");
         if (await ensureDemoKitchen(conn.db, password)) log("Demó konyhai fiók hozzáadva.");
+        // The demo trainers must sign in with the current DEMO_PASSWORD (never printed).
+        for (const r of await repairDemoTrainers(conn.db, password)) log(`Demó edző – ${describeDemoTrainer(r)}`);
       } else {
         log("Demóadatok nélkül: az AGORA_DEMO_SEED nincs 1-re állítva.");
       }
