@@ -60,6 +60,13 @@ export interface RegistrationInput {
   trainerCode: string;
   acceptTerms: boolean;
   acceptHealthData: boolean;
+  /**
+   * The guest's path (see docs/ai-etrendtervezes.md): with a trainer (needs the trainer's code), own diet
+   * with the rule-based planner (needs the planning consent), or ordering only. Left out: decided later.
+   */
+  path?: "edzoi" | "onallo" | "rendeles";
+  /** The automated (MI) planning consent – required for the "onallo" path. */
+  acceptAiPlanning?: boolean;
 }
 
 export type FieldErrors = Partial<Record<keyof RegistrationInput | "form", string>>;
@@ -77,6 +84,9 @@ export function validateRegistration(input: RegistrationInput): FieldErrors {
   if (code && !TRAINER_CODE_RE.test(code)) e.trainerCode = "Az ajánlói kód formátuma nem megfelelő.";
   if (!input.acceptTerms) e.acceptTerms = "A regisztrációhoz el kell fogadnod a feltételeket.";
   if (!input.acceptHealthData) e.acceptHealthData = "Az étrend feldolgozásához szükséges a hozzájárulásod.";
+  if (input.path !== undefined && !["edzoi", "onallo", "rendeles"].includes(input.path)) e.path = "Válaszd ki, hogyan szeretnéd használni az AGORA FIT-et.";
+  if (input.path === "edzoi" && !code && !e.trainerCode) e.trainerCode = "Add meg az edződ ajánlói kódját (az edződtől kapod).";
+  if (input.path === "onallo" && !input.acceptAiPlanning) e.acceptAiPlanning = "Az automatikus étrendtervezéshez szükséges a hozzájárulásod.";
   return e;
 }
 
@@ -134,12 +144,14 @@ export async function registerCustomer(
         trainerId: trainerCode?.trainerId ?? null,
         trainerCodeId: trainerCode?.id ?? null,
         trainerLinkedAt: trainerCode ? now : null,
-        path: trainerCode ? "edzoi" : null,
+        // A trainer's code always means the trainer path; otherwise the path the guest chose (or none yet).
+        path: trainerCode ? "edzoi" : input.path === "onallo" || input.path === "rendeles" ? input.path : null,
       })
       .returning();
     // The consents given on the form, by kind and document version (stage 4: consents table).
+    const kinds = ["aszf", "adatkezeles", "egeszsegugyi", ...(!trainerCode && input.path === "onallo" && input.acceptAiPlanning ? (["mi_tervezes"] as const) : [])] as const;
     await tx.insert(t.consents).values(
-      (["aszf", "adatkezeles", "egeszsegugyi"] as const).map((kind) => ({
+      kinds.map((kind) => ({
         userId: user.id,
         kind,
         version: CONSENT_VERSION,

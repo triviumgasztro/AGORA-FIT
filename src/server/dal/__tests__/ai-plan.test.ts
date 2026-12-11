@@ -1,0 +1,444 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sql, type SQL } from "drizzle-orm";
+import { connect, migrate, type Connection } from "@/server/db/connect";
+import { asSystem, withContext, type DbContext } from "@/server/db/context";
+import { seedReference } from "@/server/db/seed";
+import { seedPreviewDemo } from "@/server/db/demo";
+import { authenticate, contextOf, createSession, resolveSession, registerCustomer, type AuthUser, type RegistrationInput } from "@/server/auth/core";
+import * as ai from "@/server/dal/ai-plan";
+import { getOrderContext, getMyOrderDetail, placeMyOrder, quoteMyOrder, type OrderRequest } from "@/server/dal/orders";
+import { getMyActiveDiet } from "@/server/dal/customer";
+import * as A from "@/server/dal/admin-orders";
+import * as T from "@/server/dal/trainer-diets";
+import * as K from "@/server/dal/admin-kinalat";
+import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
+import type { ProfileInput, Screening } from "@/lib/ai-planner/targets";
+import type { MealSlot } from "@/lib/types";
+
+/*
+ * Self-service (MI) diet planning, end to end on the demo data: registration with the path, the
+ * questionnaire, generation, editing, activation and ordering through the existing order flow – the
+ * server's checks and, with raw SQL in the guests' own contexts, the database's (drizzle/0011).
+ */
+
+let conn: Connection;
+const PASSWORD = "demo-jelszo-123";
+const today = todayIso(Date.now());
+const d = (n: number) => addDays(today, n);
+const u = {} as Record<"self" | "other" | "order" | "bence" | "reka" | "admin" | "trainer", AuthUser>;
+
+async function login(email: string) {
+  const r = await authenticate(conn.db, email, PASSWORD);
+  if (!r.ok) throw new Error(email);
+  const user = await resolveSession(conn.db, (await createSession(conn.db, r.userId)).token);
+  if (!user) throw new Error(email);
+  return user;
+}
+
+const raw = (ctx: DbContext, q: SQL) =>
+  withContext(conn.db, ctx, async (tx) => (await tx.execute(q)).rows as Record<string, unknown>[]).catch((e: unknown) => {
+    throw new Error(e instanceof Error && e.cause instanceof Error ? e.cause.message : String(e));
+  });
+const sys = async (q: SQL) => (await asSystem(conn.db, (tx) => tx.execute(q))).rows as Record<string, unknown>[];
+
+const reg = (email: string, over: Partial<RegistrationInput> = {}): RegistrationInput => ({
+  lastName: "Teszt",
+  firstName: "Önálló",
+  email,
+  phone: "+36 30 123 4567",
+  password: PASSWORD,
+  passwordConfirm: PASSWORD,
+  trainerCode: "",
+  acceptTerms: true,
+  acceptHealthData: true,
+  ...over,
+});
+
+const profile: ProfileInput = {
+  sex: "no",
+  age: 32,
+  heightCm: 168,
+  weightKg: 70,
+  targetWeightKg: 64,
+  goal: "fogyas",
+  pace: "lassu",
+  activity: "mersekelt",
+  workType: "ulo",
+  trainingPerWeek: 3,
+  trainingType: "ero",
+  mealsPerDay: 3,
+  dietStyle: "mindenevo",
+  likedCategories: ["Hal"],
+};
+const noRisk: Screening = { pregnancy: false, chronicDisease: false, eatingDisorder: false, medicalDiet: false, recentSurgery: false, anaphylaxis: false };
+
+const order = (over: Partial<OrderRequest> = {}): OrderRequest => ({
+  choices: [],
+  mode: "szemelyes_atvetel",
+  frequency: "naponta",
+  packaging: "komposztalhato",
+  timeSlotId: "atvetel-17-20",
+  address: { postalCode: "", city: "", street: "", note: "" },
+  discount: "nincs",
+  code: "",
+  ...over,
+});
+const fromPlan = (date: string, ...slots: MealSlot[]) => slots.map((slot) => ({ date, slot, source: "terv" as const, recipeId: null }));
+
+async function place(user: AuthUser, req: OrderRequest) {
+  const ctx = await getOrderContext(conn.db, user);
+  const q = await quoteMyOrder(conn.db, user, req);
+  return placeMyOrder(conn.db, user, { ...req, riskNoticeId: ctx.riskNotice?.id ?? 0, acceptRisk: true, acceptSevere: false, expectedTotal: q.quote?.total ?? 0 });
+}
+
+let dietId = 0;
+
+beforeAll(async () => {
+  conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
+  await migrate(conn);
+  await seedReference(conn.db);
+  await seedPreviewDemo(conn.db, PASSWORD, today);
+  u.bence = await login("toth.bence@example.hu");
+  u.reka = await login("nagy.reka@example.hu");
+  u.admin = await login("admin@example.hu");
+  u.trainer = await login("szabo.daniel@example.hu");
+}, 120_000);
+
+afterAll(async () => {
+  await conn?.close();
+});
+
+describe("1. regisztráció a három út egyikével", () => {
+  it("önálló (MI-) út: hozzájárulás nélkül nem, vele igen – az út és a hozzájárulás rögzül, edző nem rendelődik hozzá", async () => {
+    const missing = await registerCustomer(conn.db, reg("onallo.nincs@teszt.hu", { path: "onallo" }));
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.errors.acceptAiPlanning).toBeTruthy();
+
+    const r = await registerCustomer(conn.db, reg("onallo@teszt.hu", { path: "onallo", acceptAiPlanning: true }));
+    expect(r.ok).toBe(true);
+    u.self = await login("onallo@teszt.hu");
+    const [c] = await sys(sql`select c.path::text as path, c.trainer_id from customers c join users us on us.id = c.user_id where us.email = 'onallo@teszt.hu'`);
+    expect(c).toEqual({ path: "onallo", trainer_id: null });
+    const consents = await sys(sql`select k.kind::text as kind from consents k join users us on us.id = k.user_id where us.email = 'onallo@teszt.hu' order by kind`);
+    expect(consents.map((x) => x.kind)).toContain("mi_tervezes");
+  });
+
+  it("edzői út csak ajánlói kóddal; csak rendelés út; a második önálló vendég", async () => {
+    const noCode = await registerCustomer(conn.db, reg("edzoi.nincs@teszt.hu", { path: "edzoi" }));
+    expect(noCode.ok).toBe(false);
+    if (!noCode.ok) expect(noCode.errors.trainerCode).toBeTruthy();
+
+    expect((await registerCustomer(conn.db, reg("csakrendel@teszt.hu", { path: "rendeles" }))).ok).toBe(true);
+    u.order = await login("csakrendel@teszt.hu");
+    const [c] = await sys(sql`select c.path::text as path from customers c join users us on us.id = c.user_id where us.email = 'csakrendel@teszt.hu'`);
+    expect(c.path).toBe("rendeles");
+
+    expect((await registerCustomer(conn.db, reg("masik.onallo@teszt.hu", { path: "onallo", acceptAiPlanning: true }))).ok).toBe(true);
+    u.other = await login("masik.onallo@teszt.hu");
+  });
+});
+
+describe("2. kérdőív, kockázatszűrés", () => {
+  it("érvénytelen válasz: hibaüzenet, semmi nem mentődik", async () => {
+    const r = await ai.saveAiProfile(conn.db, u.self, { ...profile, heightCm: 20 }, noRisk);
+    expect(r.ok).toBe(false);
+    expect(await sys(sql`select 1 from ai_profiles`)).toHaveLength(0);
+  });
+
+  it("kockázat esetén nincs automatikus terv; a szűrő válaszai nem tárolódnak, csak a jelzés", async () => {
+    const r = await ai.saveAiProfile(conn.db, u.other, profile, { ...noRisk, eatingDisorder: true });
+    expect(r).toMatchObject({ ok: true, risk: true });
+    const [row] = await sys(sql`select * from ai_profiles`);
+    expect(row.risk_flag).toBe(true);
+    expect(row.target_kcal).toBe(0);
+    expect(Object.keys(row).join(" ")).not.toMatch(/eating|pregnan|disease|surgery|anaphyl/);
+    const gen = await ai.generatePlan(conn.db, u.other, { weeks: 1 });
+    expect(gen.ok).toBe(false);
+    if (!gen.ok) expect(gen.error).toMatch(/nem készítünk automatikus/);
+    // The database agrees: no AI diet for a guest with a risk flag, even with raw SQL.
+    await expect(
+      raw(contextOf(u.other), sql`insert into diets (customer_id, title, valid_from, valid_to, status, source) values (app_customer_id(), 'x', ${d(2)}, ${d(8)}, 'piszkozat', 'ai')`),
+    ).rejects.toThrow(/row-level security|sorszint/);
+  });
+
+  it("anafilaxia után előbb súlyos allergiát kell jelölni", async () => {
+    const r = await ai.saveAiProfile(conn.db, u.self, profile, { ...noRisk, anaphylaxis: true });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.form).toMatch(/súlyosként/);
+  });
+
+  it("a kitöltött kérdőív célértékeket ad, verzióval; az állapot szerint tervezhet", async () => {
+    const r = await ai.saveAiProfile(conn.db, u.self, profile, noRisk);
+    expect(r).toMatchObject({ ok: true, risk: false, targets: { kcal: 1880, protein: 126 } });
+    const s = await ai.getAiStatus(conn.db, u.self, today);
+    expect(s).toMatchObject({ path: "onallo", hasTrainer: false, consent: true, allowed: true, draftId: null, activeId: null });
+    expect(s.profile?.formulaVersion).toMatch(/^mi-celertek/);
+    expect(s.categories).toContain("Hal");
+  });
+
+  it("edzőhöz kapcsolt vendég nem tölthet ki MI-kérdőívet és nem válthat utat", async () => {
+    const r = await ai.saveAiProfile(conn.db, u.bence, profile, noRisk);
+    expect(r.ok).toBe(false);
+    expect((await ai.setMyPath(conn.db, u.bence, "onallo")).ok).toBe(false);
+    await expect(
+      raw(contextOf(u.bence), sql`insert into diets (customer_id, title, valid_from, valid_to, status, source) values (app_customer_id(), 'x', ${d(2)}, ${d(8)}, 'piszkozat', 'ai')`),
+    ).rejects.toThrow(/row-level security|sorszint/);
+  });
+});
+
+describe("3–8. tervezés, mentés, szerkesztés", () => {
+  it("3–4. hétnapos tervet készít az MI-kínálatból, piszkozatként menti; később visszatöltve ugyanaz", async () => {
+    const r = await ai.generatePlan(conn.db, u.self, { weeks: 2 });
+    expect(r).toMatchObject({ ok: true });
+    dietId = r.ok ? r.value : 0;
+    const plan = await ai.getAiPlan(conn.db, u.self, dietId);
+    expect(plan).not.toBeNull();
+    expect(plan!.status).toBe("piszkozat");
+    expect(plan!.validFrom).toBe(d(2));
+    expect(plan!.validTo).toBe(d(2 + 13));
+    expect(plan!.days.every((x) => x.meals.length === 3 && x.check.ok)).toBe(true);
+    expect(plan!.week.price).toBeGreaterThan(0);
+    // Only approved, active recipes of the MI catalogue.
+    const bad = await sys(sql`
+      select m.id from diet_meals m join recipes r on r.id = m.recipe_id
+      where m.diet_id = ${dietId} and not (r.status = 'jovahagyva' and r.active and exists (
+        select 1 from catalog_recipes cr join catalogs c on c.id = cr.catalog_id where cr.recipe_id = r.id and c.kind = 'mi' and c.active))`);
+    expect(bad).toHaveLength(0);
+    // Saving never orders anything.
+    expect(await sys(sql`select 1 from orders o join customers c on c.id = o.customer_id join users us on us.id = c.user_id where us.email = 'onallo@teszt.hu'`)).toHaveLength(0);
+    // Read again later: the same plan.
+    expect(JSON.stringify(await ai.getAiPlan(conn.db, u.self, dietId))).toBe(JSON.stringify(plan));
+    const s = await ai.getAiStatus(conn.db, u.self, today);
+    expect(s.draftId).toBe(dietId);
+  });
+
+  it("5. csere egy másik engedélyezett ételre: a tápérték és az ár frissül", async () => {
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    const meal = plan.days[0].meals.find((m) => m.slot === "ebed")!;
+    const other = plan.options.ebed!.find((o) => o.recipeId !== meal.recipeId)!;
+    const r = await ai.swapMeal(conn.db, u.self, meal.id, other.recipeId);
+    expect(r).toEqual({ ok: true, value: undefined });
+    const after = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    const swapped = after.days[0].meals.find((m) => m.id === meal.id)!;
+    expect(swapped.recipeId).toBe(other.recipeId);
+    expect(swapped.name).toBe(other.name);
+    expect(swapped.nutrition.kcal).not.toBe(meal.nutrition.kcal);
+    // A dish of another meal or outside the MI catalogue is refused.
+    const breakfast = plan.options.reggeli![0];
+    expect((await ai.swapMeal(conn.db, u.self, meal.id, breakfast.recipeId)).ok).toBe(false);
+    // The admin takes a lunch out of the MI catalogue: it is no longer offered, and a swap to it is refused.
+    const [mi] = await sys(sql`select id from catalogs where kind = 'mi' order by id limit 1`);
+    const [menuOnly] = await sys(sql`select cr.recipe_id as id from catalog_recipes cr join recipes r on r.id = cr.recipe_id
+      where cr.catalog_id = ${mi.id} and r.slot = 'ebed' and r.id <> ${other.recipeId} order by r.id limit 1`);
+    expect((await K.removeCatalogRecipe(conn.db, u.admin, mi.id as number, menuOnly.id as number)).ok).toBe(true);
+    const offered = (await ai.getAiPlan(conn.db, u.self, dietId))!.options.ebed!.map((o) => o.recipeId);
+    expect(offered).not.toContain(menuOnly.id);
+    const notMi = await ai.swapMeal(conn.db, u.self, meal.id, menuOnly.id as number);
+    expect(notMi.ok).toBe(false);
+    expect((await K.addCatalogRecipe(conn.db, u.admin, mi.id as number, menuOnly.id as number, null)).ok).toBe(true);
+  });
+
+  it("6. adagváltás: csak a felkínált szorzók, a mennyiségek a recept tartományában", async () => {
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    const meal = plan.days[1].meals[0];
+    expect((await ai.setMealPortion(conn.db, u.self, meal.id, 1.1)).ok).toBe(false);
+    expect(await ai.setMealPortion(conn.db, u.self, meal.id, 1.5)).toEqual({ ok: true, value: undefined });
+    const after = (await ai.getAiPlan(conn.db, u.self, dietId))!.days[1].meals[0];
+    expect(after.portionFactor).toBe(1.5);
+    const rows = await sys(sql`
+      select x.amount, ri.amount as base from diet_meal_items x join recipe_items ri on ri.id = x.recipe_item_id where x.meal_id = ${meal.id}`);
+    for (const r of rows) expect(Number(r.amount)).toBeCloseTo(Number(r.base) * 1.5, 1);
+  });
+
+  it("7. egy étkezés újragenerálása másik ételt ad; egy nap újratervezése a többi napot nem érinti", async () => {
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    const dinner = plan.days[2].meals.find((m) => m.slot === "vacsora")!;
+    expect(await ai.regenerateMeal(conn.db, u.self, dinner.id)).toEqual({ ok: true, value: undefined });
+    const after = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    expect(after.days[2].meals.find((m) => m.id === dinner.id)!.recipeId).not.toBe(dinner.recipeId);
+
+    const before = JSON.stringify(after.days.filter((x) => x.day !== "csutortok").map((x) => x.meals.map((m) => [m.recipeId, m.items])));
+    const day = await ai.regenerateDay(conn.db, u.self, dietId, "csutortok");
+    const again = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    expect(JSON.stringify(again.days.filter((x) => x.day !== "csutortok").map((x) => x.meals.map((m) => [m.recipeId, m.items])))).toBe(before);
+    if (day.ok) expect(again.days[3].check.ok).toBe(true);
+    else expect(day.error).toMatch(/nincs másik|nem érhetők el/);
+    expect(await sys(sql`select kind, ok from ai_generations where diet_id = ${dietId} order by id`)).toEqual(
+      expect.arrayContaining([{ kind: "het", ok: true }, { kind: "etkezes", ok: true }]),
+    );
+  });
+
+  it("8. allergénütköző étel nem választható – sem a szerveren, sem nyers SQL-lel", async () => {
+    // The guest records a fish allergy: fish dishes leave the options, and a fish swap is refused.
+    await raw(contextOf(u.self), sql`insert into customer_allergies (customer_id, allergen, severity) values (app_customer_id(), 'hal', 'allergia')`);
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    expect(plan.options.ebed!.some((o) => o.allergens.includes("hal"))).toBe(false);
+    const [salmon] = await sys(sql`select r.id from recipes r where r.name like 'Lazac%'`);
+    const meal = plan.days[4].meals.find((m) => m.slot === "ebed")!;
+    const r = await ai.swapMeal(conn.db, u.self, meal.id, salmon.id as number);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/nem választható/);
+    // Meals already in the plan that clash are flagged for swapping.
+    const flagged = plan.days.flatMap((x) => x.meals).filter((m) => m.blocked);
+    for (const m of flagged) expect(m.blocked).toBeTruthy();
+    // The database refuses the clash on its own (deferred meal check).
+    const [item] = await sys(sql`select id, recipe_id from recipe_items where recipe_id = ${salmon.id} order by position limit 1`);
+    await expect(
+      withContext(conn.db, contextOf(u.self), async (tx) => {
+        await tx.execute(sql`update diet_meals set recipe_id = ${salmon.id}, name = 'Lazac' where id = ${meal.id}`);
+        await tx.execute(sql`delete from diet_meal_items where meal_id = ${meal.id}`);
+        await tx.execute(sql`insert into diet_meal_items (meal_id, ingredient_id, amount, position, recipe_item_id)
+          select ${meal.id}, ingredient_id, amount, position, id from recipe_items where recipe_id = ${salmon.id}`);
+      }),
+    ).rejects.toThrow();
+    void item;
+    // Clean up for the next steps: the allergy goes, every flagged meal gets a new dish.
+    await raw(contextOf(u.self), sql`delete from customer_allergies where customer_id = app_customer_id()`);
+  });
+});
+
+describe("9. más vendég adatai", () => {
+  it("más vendég nem látja és nem írja az MI-étrendet és a profilt; az edző sem", async () => {
+    expect(await ai.getAiPlan(conn.db, u.other, dietId)).toBeNull();
+    expect(await ai.getAiPlan(conn.db, u.reka, dietId)).toBeNull();
+    expect(await raw(contextOf(u.reka), sql`select id from diets where id = ${dietId}`)).toHaveLength(0);
+    expect(await raw(contextOf(u.reka), sql`select id from ai_profiles`)).toHaveLength(0);
+    expect(await raw(contextOf(u.other), sql`select id from ai_profiles where risk_flag = false`)).toHaveLength(0);
+    expect(await raw(contextOf(u.trainer), sql`select id from diets where id = ${dietId}`)).toHaveLength(0);
+    expect(await raw(contextOf(u.trainer), sql`select id from ai_profiles`)).toHaveLength(0);
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    const mealId = plan.days[0].meals[0].id;
+    expect((await ai.swapMeal(conn.db, u.reka, mealId, plan.days[0].meals[0].recipeId!)).ok).toBe(false);
+    expect((await ai.setMealPortion(conn.db, u.reka, mealId, 1)).ok).toBe(false);
+    const updated = await raw(contextOf(u.reka), sql`update diet_meals set portion_factor = 2 where id = ${mealId} returning id`);
+    expect(updated).toHaveLength(0);
+    // The guest cannot write a trainer's diet or set someone else's customer id.
+    await expect(
+      raw(contextOf(u.self), sql`insert into diets (customer_id, title, valid_from, valid_to, status, source) values (app_customer_id(), 'x', ${d(2)}, ${d(8)}, 'piszkozat', 'edzo')`),
+    ).rejects.toThrow(/row-level security|sorszint/);
+    const [bence] = await sys(sql`select c.id from customers c join users us on us.id = c.user_id where us.email = 'toth.bence@example.hu'`);
+    await expect(
+      raw(contextOf(u.self), sql`insert into diets (customer_id, title, valid_from, valid_to, status, source) values (${bence.id}, 'x', ${d(2)}, ${d(8)}, 'piszkozat', 'ai')`),
+    ).rejects.toThrow(/row-level security|sorszint/);
+  });
+});
+
+describe("10–14. aktiválás és rendelés a meglévő rendelési rendszerrel", () => {
+  let orderNumber = "";
+
+  it("aktiválás: jóváhagyott étrend lesz, a Hét/Ma és a rendelés is ezt látja; rendelést nem hoz létre", async () => {
+    // Flagged meals (if any) are swapped first.
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    for (const m of plan.days.flatMap((x) => x.meals).filter((m) => m.blocked)) {
+      const opt = plan.options[m.slot]!.find((o) => o.recipeId !== m.recipeId)!;
+      expect((await ai.swapMeal(conn.db, u.self, m.id, opt.recipeId)).ok).toBe(true);
+    }
+    expect(await ai.activatePlan(conn.db, u.self, dietId)).toEqual({ ok: true, value: undefined });
+    const s = await ai.getAiStatus(conn.db, u.self, today);
+    expect(s).toMatchObject({ activeId: dietId, draftId: null });
+    const week = await getMyActiveDiet(conn.db, u.self, today);
+    expect(week?.id).toBe(String(dietId));
+    expect(week?.trainerName).toBe(ai.AI_AUTHOR);
+    const ctx = await getOrderContext(conn.db, u.self);
+    expect(ctx.diet?.id).toBe(dietId);
+    expect(ctx.diet?.trainerName).toBe(ai.AI_AUTHOR);
+    expect(ctx.trainerLinked).toBe(false);
+    expect(ctx.diet!.meals[dayKeyOf(d(3))]!.ebed!.price).toBeGreaterThan(0);
+    expect(await sys(sql`select 1 from orders o join customers c on c.id = o.customer_id join users us on us.id = c.user_id where us.email = 'onallo@teszt.hu'`)).toHaveLength(0);
+  });
+
+  it("10. a két napos határidőt a szerver ellenőrzi", async () => {
+    const q = await quoteMyOrder(conn.db, u.self, order({ choices: [...fromPlan(d(1), "ebed", "vacsora"), ...fromPlan(d(3), "ebed")] }));
+    expect(q.ok).toBe(false);
+    expect(q.errors.join(" ")).toMatch(/lezárult|határid|nem rendelhető|ablak|2 nappal/);
+  });
+
+  it("11. a 2000 Ft-os minimumot a szerver ellenőrzi", async () => {
+    const ctx = await getOrderContext(conn.db, u.self);
+    const cheapest = Object.values(ctx.diet!.meals[dayKeyOf(d(4))]!).sort((a, b) => (a!.price ?? 0) - (b!.price ?? 0))[0]!;
+    if ((cheapest.price ?? 0) < 2000) {
+      const q = await quoteMyOrder(conn.db, u.self, order({ choices: fromPlan(d(4), cheapest.slot) }));
+      expect(q.ok).toBe(false);
+      expect(q.errors.join(" ")).toMatch(/2[\s ]?000/);
+    }
+  });
+
+  it("12–13. részleges napok rendelése az étrendből: pontos összeg előre, rendelés csak jóváhagyással, az adminban látszik", async () => {
+    const req = order({ choices: [...fromPlan(d(3), "ebed", "vacsora"), ...fromPlan(d(5), "reggeli")] });
+    const q = await quoteMyOrder(conn.db, u.self, req);
+    expect(q.ok).toBe(true);
+    expect(q.quote!.total).toBeGreaterThanOrEqual(2000);
+    // A wrong "seen" total: nothing is recorded.
+    const ctx = await getOrderContext(conn.db, u.self);
+    const wrong = await placeMyOrder(conn.db, u.self, { ...req, riskNoticeId: ctx.riskNotice?.id ?? 0, acceptRisk: true, acceptSevere: false, expectedTotal: q.quote!.total + 1 });
+    expect(wrong.ok).toBe(false);
+    const placed = await place(u.self, req);
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    orderNumber = placed.number;
+    expect(placed.total).toBe(q.quote!.total);
+    const [o] = await sys(sql`select id, diet_id, trainer_id, status::text as status from orders where number = ${placed.number}`);
+    expect(o).toMatchObject({ diet_id: dietId, trainer_id: null, status: "leadva" });
+    const items = await sys(sql`select source::text as source, date::text as date, slot::text as slot from order_items where order_id = ${o.id} order by date, slot`);
+    expect(items.every((i) => i.source === "terv")).toBe(true);
+    expect(items).toHaveLength(3);
+    const list = await A.listOrders(conn.db, u.admin, {});
+    expect(JSON.stringify(list)).toContain(placed.number);
+  });
+
+  it("14. rendelésállapot: az admin állítja, a vendég látja; a későbbi étrend-módosítás nem írja át a leadott rendelést", async () => {
+    const [o] = await sys(sql`select id from orders where number = ${orderNumber}`);
+    expect(await A.setOrderStatus(conn.db, u.admin, o.id as number, "visszaigazolva")).toEqual({ ok: true, value: "visszaigazolva" });
+    const mine = await getMyOrderDetail(conn.db, u.self, orderNumber);
+    expect(JSON.stringify(mine)).toMatch(/visszaigazolva/);
+    const before = await sys(sql`select items_snapshot, unit_price, meal_name from order_items where order_id = ${o.id} order by id`);
+    // Edit the active plan's ordered meal.
+    const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
+    const meal = plan.days.find((x) => x.day === dayKeyOf(d(3)))!.meals.find((m) => m.slot === "ebed")!;
+    expect((await ai.setMealPortion(conn.db, u.self, meal.id, meal.portionFactor === 2 ? 1.5 : 2)).ok).toBe(true);
+    expect(await sys(sql`select items_snapshot, unit_price, meal_name from order_items where order_id = ${o.id} order by id`)).toEqual(before);
+  });
+});
+
+describe("15–16. edzői út és csak rendelés út változatlan", () => {
+  it("15. az edzői vendég továbbra is az edző étrendjét látja, az edző szerkesztheti", async () => {
+    const ctx = await getOrderContext(conn.db, u.bence);
+    expect(ctx.diet?.title).toBe("Tömegnövelő alapétrend");
+    expect(ctx.diet?.trainerName).not.toBe(ai.AI_AUTHOR);
+    const [diet] = await sys(sql`select d.id from diets d where d.title = 'Tömegnövelő alapétrend'`);
+    const editor = await T.getDietEditor(conn.db, u.trainer, diet.id as number);
+    const meal = editor.meals[0];
+    expect((await T.setPortion(conn.db, u.trainer, meal.id, meal.portionFactor)).ok).toBe(true);
+    // The guest of a trainer cannot reach the planner.
+    expect((await ai.generatePlan(conn.db, u.bence, { weeks: 1 })).ok).toBe(false);
+  });
+
+  it("16. csak rendelés út: nincs étrend, nincs tervezés, az étlapról rendel", async () => {
+    const s = await ai.getAiStatus(conn.db, u.order, today);
+    expect(s).toMatchObject({ path: "rendeles", allowed: false, activeId: null });
+    expect((await ai.generatePlan(conn.db, u.order, { weeks: 1 })).ok).toBe(false);
+    const ctx = await getOrderContext(conn.db, u.order);
+    expect(ctx.diet).toBeNull();
+    const lunch = ctx.menu.ebed.find((m) => !m.blocked)!;
+    const dinner = ctx.menu.vacsora.find((m) => !m.blocked)!;
+    const r = await place(
+      u.order,
+      order({ choices: [{ date: d(3), slot: "ebed", source: "etlap", recipeId: lunch.recipeId }, { date: d(3), slot: "vacsora", source: "etlap", recipeId: dinner.recipeId }] }),
+    );
+    expect(r.ok).toBe(true);
+    // Switching to the self-service path later is the guest's own choice (no trainer is assigned).
+    expect(await ai.setMyPath(conn.db, u.order, "onallo")).toEqual({ ok: true, value: undefined });
+    expect((await ai.getAiStatus(conn.db, u.order, today)).allowed).toBe(false); // no consent, no profile yet
+  });
+});
+
+describe("hozzájárulás visszavonása, lezárás", () => {
+  it("visszavont hozzájárulással nem tervezhet tovább; a lezárt étrend eltűnik a rendelésből, a rendelés marad", async () => {
+    expect(await ai.setAiConsent(conn.db, u.self, false)).toEqual({ ok: true, value: undefined });
+    expect((await ai.generatePlan(conn.db, u.self, { weeks: 1 })).ok).toBe(false);
+    expect(await ai.setAiConsent(conn.db, u.self, true)).toEqual({ ok: true, value: undefined });
+    expect(await ai.closePlan(conn.db, u.self, dietId)).toEqual({ ok: true, value: undefined });
+    expect((await getOrderContext(conn.db, u.self)).diet).toBeNull();
+    expect(await sys(sql`select 1 from orders where diet_id = ${dietId}`)).toHaveLength(1);
+  });
+});

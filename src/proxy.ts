@@ -23,6 +23,7 @@ export const config = {
     "/profil/:path*",
     "/szallitas",
     "/etrend-feltoltes",
+    "/etrend-tervezo/:path*",
     "/kezelofelulet",
     "/jelszo-csere",
     "/admin/:path*",

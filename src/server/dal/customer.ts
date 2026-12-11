@@ -7,6 +7,7 @@ import type { DeliveryPreferences, DietPlan, DayKey, MealSlot } from "@/lib/type
 import type { PastOrder } from "@/data/customer";
 import { PHONE_RE } from "@/lib/auth-rules";
 import { validateDeliveryPreferences } from "@/lib/delivery-rules";
+import { AI_AUTHOR, AI_AUTHOR_TITLE } from "@/lib/ai-planner/labels";
 import { assertRole } from "./access";
 
 /*
@@ -138,6 +139,7 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
       fat: t.diets.targetFat,
       trainerName: t.trainers.displayName,
       trainerTitle: t.trainers.title,
+      source: t.diets.source,
     })
     .from(t.diets)
     .leftJoin(t.trainers, eq(t.trainers.id, t.diets.trainerId))
@@ -190,13 +192,15 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
   return {
     id: String(d.id),
     title: d.title,
-    trainerName: d.trainerName ?? "",
-    trainerTitle: d.trainerTitle ?? "",
+    // A self-service (MI) plan has no trainer: the planner is named instead.
+    trainerName: d.source === "ai" ? AI_AUTHOR : (d.trainerName ?? ""),
+    trainerTitle: d.source === "ai" ? AI_AUTHOR_TITLE : (d.trainerTitle ?? ""),
     validFrom: d.validFrom,
     validTo: d.validTo,
     dailyTarget: { kcal: d.kcal, protein: d.protein, carbs: d.carbs, fat: d.fat },
     status: d.status === "lejart" || d.status === "piszkozat" ? "jovahagyva" : d.status,
     days: [...days].map(([day, meals]) => ({ day, meals: [...meals.values()] })),
+    ...(d.source === "ai" ? { selfPlanned: true } : {}),
   };
 }
 

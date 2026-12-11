@@ -124,7 +124,8 @@ export const crossContactSourceEnum = pgEnum("cross_contact_source", [
   "konyhai_folyamat",
 ]);
 export const catalogKindEnum = pgEnum("catalog_kind", ["altalanos", "mi", "etlap"]);
-export const customerPathEnum = pgEnum("customer_path", ["edzoi", "onallo"]);
+/** edzoi: works with a trainer; onallo: plans their own diet with the rule-based (MI) planner; rendeles: orders from the menu only (0011). */
+export const customerPathEnum = pgEnum("customer_path", ["edzoi", "onallo", "rendeles"]);
 export const allergySeverityEnum = pgEnum("allergy_severity", [
   "intolerancia",
   "allergia",
@@ -1131,4 +1132,87 @@ export const passwordResets = pgTable(
     usedAt: timestamp("used_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("password_resets_token_uq").on(t.tokenHash), index("password_resets_user_idx").on(t.userId, t.createdAt)],
+);
+
+/* ------------------------------------------------------------ self-service (MI) diet planning (migration 0011) */
+
+/**
+ * The answers a trainerless guest gives the rule-based planner (docs/4-szakasz-terv.md 3.5, 4.2), one row per
+ * guest, readable and writable only by the guest and the staff. The health screening's answers are not
+ * stored: only whether it raised a risk, when, and under which questionnaire version.
+ */
+export const aiProfiles = pgTable(
+  "ai_profiles",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id")
+      .notNull()
+      .unique()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    sex: text("sex").$type<"no" | "ferfi" | "nem_adom_meg">().notNull(),
+    age: integer("age").notNull(),
+    heightCm: integer("height_cm").notNull(),
+    weightKg: numeric("weight_kg", { precision: 5, scale: 1, mode: "number" }).notNull(),
+    targetWeightKg: numeric("target_weight_kg", { precision: 5, scale: 1, mode: "number" }),
+    goal: text("goal").$type<"fogyas" | "tartas" | "izomepites">().notNull(),
+    pace: text("pace").$type<"lassu" | "kozepes">().notNull().default("lassu"),
+    activity: text("activity").$type<"ulo" | "enyhe" | "mersekelt" | "aktiv" | "nagyon_aktiv">().notNull(),
+    workType: text("work_type").$type<"ulo" | "vegyes" | "fizikai">().notNull(),
+    trainingPerWeek: integer("training_per_week").notNull().default(0),
+    trainingType: text("training_type").$type<"nincs" | "ero" | "allokepesseg" | "vegyes">().notNull().default("nincs"),
+    mealsPerDay: integer("meals_per_day").notNull().default(3),
+    dietStyle: text("diet_style").$type<"mindenevo" | "pescetarianus" | "vegetarianus">().notNull().default("mindenevo"),
+    /** Ingredient categories the guest likes (preferred, never required). */
+    likedCategories: text("liked_categories").array().notNull().default(sql`'{}'::text[]`),
+    riskFlag: boolean("risk_flag").notNull().default(false),
+    riskCheckedAt: timestamp("risk_checked_at", { withTimezone: true }),
+    questionnaireVersion: text("questionnaire_version").notNull(),
+    /** The computed targets and the formula version they come from (4.2). */
+    formulaVersion: text("formula_version").notNull(),
+    bmr: integer("bmr").notNull().default(0),
+    tdee: integer("tdee").notNull().default(0),
+    targetKcal: integer("target_kcal").notNull().default(0),
+    targetProtein: integer("target_protein").notNull().default(0),
+    targetCarbs: integer("target_carbs").notNull().default(0),
+    targetFat: integer("target_fat").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: created(),
+  },
+  (t) => [
+    check("ai_profiles_sex", sql`${t.sex} in ('no', 'ferfi', 'nem_adom_meg')`),
+    check("ai_profiles_age", sql`${t.age} between 14 and 100`),
+    check("ai_profiles_height", sql`${t.heightCm} between 120 and 230`),
+    check("ai_profiles_weight", sql`${t.weightKg} between 30 and 300`),
+    check("ai_profiles_target_weight", sql`${t.targetWeightKg} is null or ${t.targetWeightKg} between 30 and 300`),
+    check("ai_profiles_goal", sql`${t.goal} in ('fogyas', 'tartas', 'izomepites')`),
+    check("ai_profiles_pace", sql`${t.pace} in ('lassu', 'kozepes')`),
+    check("ai_profiles_activity", sql`${t.activity} in ('ulo', 'enyhe', 'mersekelt', 'aktiv', 'nagyon_aktiv')`),
+    check("ai_profiles_work", sql`${t.workType} in ('ulo', 'vegyes', 'fizikai')`),
+    check("ai_profiles_training", sql`${t.trainingPerWeek} between 0 and 14`),
+    check("ai_profiles_training_type", sql`${t.trainingType} in ('nincs', 'ero', 'allokepesseg', 'vegyes')`),
+    check("ai_profiles_meals", sql`${t.mealsPerDay} between 3 and 5`),
+    check("ai_profiles_style", sql`${t.dietStyle} in ('mindenevo', 'pescetarianus', 'vegetarianus')`),
+  ],
+);
+
+/** Every planner run, for the admin's "sikertelen generálás" signal. No health data, only the outcome. */
+export const aiGenerations = pgTable(
+  "ai_generations",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    dietId: integer("diet_id").references(() => diets.id, { onDelete: "set null" }),
+    kind: text("kind").$type<"het" | "nap" | "etkezes">().notNull(),
+    ok: boolean("ok").notNull(),
+    reason: text("reason").notNull().default(""),
+    formulaVersion: text("formula_version").notNull(),
+    createdAt: created(),
+  },
+  (t) => [
+    index("ai_generations_customer_idx").on(t.customerId, t.createdAt),
+    index("ai_generations_failed_idx").on(t.createdAt).where(sql`not ${t.ok}`),
+    check("ai_generations_kind", sql`${t.kind} in ('het', 'nap', 'etkezes')`),
+  ],
 );

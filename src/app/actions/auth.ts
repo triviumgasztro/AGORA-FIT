@@ -60,6 +60,9 @@ export async function loginAction(_prev: AuthFormState, data: FormData): Promise
   redirect(landingOf(result.user));
 }
 
+/** Any other value goes to the server's check as given (and is refused there). */
+const pathOf = (v: string) => (v === "" ? undefined : (v as "edzoi" | "onallo" | "rendeles"));
+
 export async function registerAction(_prev: AuthFormState, data: FormData): Promise<AuthFormState> {
   const db = getDb();
   if (!db) return NO_DB;
@@ -73,12 +76,16 @@ export async function registerAction(_prev: AuthFormState, data: FormData): Prom
     trainerCode: text(data, "trainerCode"),
     acceptTerms: data.get("terms") === "on",
     acceptHealthData: data.get("healthData") === "on",
+    path: pathOf(text(data, "path")),
+    acceptAiPlanning: data.get("aiPlanning") === "on",
   });
   if (!result.ok) return { errors: result.errors };
   scheduleDelivery(db);
   const { token, expiresAt } = await createSession(db, result.userId);
   await setSessionCookie(token, expiresAt, false);
-  redirect(HOME_OF.ugyfel);
+  // The self-service path continues with the questionnaire (the consent was given with the registration).
+  const chosen = text(data, "path");
+  redirect(chosen === "onallo" && !text(data, "trainerCode") ? "/etrend-tervezo/kerdoiv" : HOME_OF.ugyfel);
 }
 
 export async function logoutAction(): Promise<void> {

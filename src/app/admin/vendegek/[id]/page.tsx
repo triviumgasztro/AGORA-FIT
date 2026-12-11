@@ -12,7 +12,7 @@ import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Vendég" };
 
-const PATH = { edzoi: "Edzői", onallo: "Önálló (MI)" } as const;
+const PATH = { edzoi: "Edzői", onallo: "Önálló (MI)", rendeles: "Csak rendelés" } as const;
 const LINK_SOURCE: Record<string, string> = { kod: "ajánlói kód", admin: "admin" };
 
 export default async function AdminGuestPage({ params }: { params: Promise<{ id: string }> }) {

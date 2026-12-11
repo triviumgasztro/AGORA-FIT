@@ -11,7 +11,7 @@ import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Vendégek" };
 
-const PATH = { edzoi: "Edzői", onallo: "Önálló (MI)" } as const;
+const PATH = { edzoi: "Edzői", onallo: "Önálló (MI)", rendeles: "Csak rendelés" } as const;
 
 /** Contact data and the trainer link only – health and allergy data are not listed here. */
 export default async function GuestsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {

@@ -78,6 +78,13 @@
       "when": 1796947698811,
       "tag": "0010_teljesitmeny_indexek",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797031587861,
+      "tag": "0011_ai_etrend",
+      "breakpoints": true
     }
   ]
 }

@@ -10,15 +10,18 @@ export function NoDiet() {
   return (
     <div className="animate-rise">
       <Notice tone="info" title="Még nincs jóváhagyott étrended">
-        Amint az edződ étrendjét feltöltöd és jóváhagyjuk, itt látod a napi étkezéseidet, grammra pontosan. Addig is rendelhetsz az
-        étlapunkról.
+        Amint az edződ étrendjét feltöltöd és jóváhagyjuk, itt látod a napi étkezéseidet, grammra pontosan. Edző nélkül a céljaid alapján saját
+        étrendet is készíthetsz. Addig is rendelhetsz az étlapunkról.
       </Notice>
       <div className="mt-5 flex flex-wrap gap-3">
         <ButtonLink href="/rendeles" transitionTypes={["tab"]}>
           Rendelés az étlapról
           <ArrowRight className="size-[18px]" strokeWidth={1.75} aria-hidden />
         </ButtonLink>
-        <ButtonLink href="/etrend-feltoltes" variant="secondary">
+        <ButtonLink href="/etrend-tervezo" variant="secondary" data-planner-link>
+          Saját étrend készítése
+        </ButtonLink>
+        <ButtonLink href="/etrend-feltoltes" variant="ghost">
           Étrend és feltöltés
         </ButtonLink>
       </div>

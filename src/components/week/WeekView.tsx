@@ -313,15 +313,16 @@ export function WeekView({
           {diet.trainerTitle.toLowerCase()} · {formatDateRange(diet.validFrom, diet.validTo)}
         </p>
         <p className="mt-1">
-          Az ételeket és a mennyiségeket nem cseréljük és nem módosítjuk. A tápértékek az előírt mennyiségekből számolt
-          közelítések.
+          {diet.selfPlanned
+            ? "Saját, MI-vel tervezett étrend: az ételeket és az adagokat a Céljaim oldalon módosíthatod. A tápértékek számolt közelítések."
+            : "Az ételeket és a mennyiségeket nem cseréljük és nem módosítjuk. A tápértékek az előírt mennyiségekből számolt közelítések."}
         </p>
         <Link
-          href="/etrend-feltoltes"
+          href={diet.selfPlanned ? `/etrend-tervezo/${diet.id}` : "/etrend-feltoltes"}
           transitionTypes={["nav-forward"]}
           className="press type-body -mb-3 inline-flex items-center gap-1 py-3 font-medium text-forest-800"
         >
-          Új étrend feltöltése <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+          {diet.selfPlanned ? "Étrend szerkesztése" : "Új étrend feltöltése"} <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
         </Link>
       </footer>
 

@@ -24,6 +24,7 @@ import { formatFt } from "@/lib/format";
 import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, PACKAGING_OPTIONS, PICKUP_TIME_SLOTS } from "@/data/ordering";
 import type { DayKey, DeliveryFrequency, DeliveryPreferences, FulfilmentMode, MealSlot, PackagingId } from "@/lib/types";
+import { AI_AUTHOR } from "@/lib/ai-planner/labels";
 import { assertRole } from "./access";
 import { guestFacts } from "./trainer";
 import { judge } from "./trainer-diets";
@@ -151,7 +152,7 @@ export type PlaceResult = { ok: true; number: string; total: number } | { ok: fa
 type DbRule = typeof t.discountRules.$inferSelect;
 type Version = typeof t.pricingSettings.$inferSelect;
 
-interface PricingData {
+export interface PricingData {
   version: Version | null;
   ingredients: Map<number, { purchasePricePerKg: number | null; yieldFactor: number; name: string; slug: string }>;
   rules: DbRule[];
@@ -160,7 +161,7 @@ interface PricingData {
   uses: Map<number, { total: number; mine: number }>;
 }
 
-function loadPricingData(db: Database, customerId: number): Promise<PricingData> {
+export function loadPricingData(db: Database, customerId: number): Promise<PricingData> {
   return asSystem(db, async (tx) => {
     const [version] = await tx.select().from(t.pricingSettings).where(eq(t.pricingSettings.active, true)).limit(1);
     const ingredients = await tx
@@ -238,7 +239,7 @@ function pricingParameters(v: Version): PricingParameters {
  * set one; otherwise the version's fixed price for the meal ("mintaar") or the ingredient-based price
  * ("alapanyag", which needs the VAT rate and every ingredient's purchase price – nothing is guessed).
  */
-function priceDish(pd: PricingData, slot: MealSlot, items: { ingredientId: number; amount: number }[], ownPrice: number | null) {
+export function priceDish(pd: PricingData, slot: MealSlot, items: { ingredientId: number; amount: number }[], ownPrice: number | null) {
   const v = pd.version;
   const known = items.map((i) => ({ ...i, ing: pd.ingredients.get(i.ingredientId) }));
   const allPriced = known.every((i) => i.ing && i.ing.purchasePricePerKg !== null && i.ing.yieldFactor > 0);
@@ -337,6 +338,7 @@ async function approvedDiet(tx: Tx, customerId: number, first: string, last: str
       validFrom: t.diets.validFrom,
       validTo: t.diets.validTo,
       trainerName: t.trainers.displayName,
+      source: t.diets.source,
     })
     .from(t.diets)
     .leftJoin(t.trainers, eq(t.trainers.id, t.diets.trainerId))
@@ -463,7 +465,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
       const r0 = rows[0];
       (meals[r0.day] ??= {})[r0.slot] = makeDish("terv", r0.slot, r0.mealName, r0.recipeId, "", rows.map(toItem), null);
     }
-    diet = { id: d.id, title: d.title, trainerName: d.trainerName ?? "", validFrom: d.validFrom, validTo: d.validTo, meals };
+    diet = { id: d.id, title: d.title, trainerName: d.source === "ai" ? AI_AUTHOR : (d.trainerName ?? ""), validFrom: d.validFrom, validTo: d.validTo, meals };
   }
 
   const menu = Object.fromEntries(SLOT_ORDER.map((s) => [s, [] as Dish[]])) as Record<MealSlot, Dish[]>;

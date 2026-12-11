@@ -1,4 +1,4 @@
-import { CalendarDays, FileText, House, ReceiptText, ShoppingBag, Truck, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, FileText, House, ReceiptText, ShoppingBag, Target, Truck, UserRound, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   href: string;
@@ -20,6 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
 /** Account pages – reached from the avatar (phones) or the sidebar (large screens). */
 export const ACCOUNT_ITEMS: NavItem[] = [
   { href: "/profil", label: "Profil", short: "Profil", icon: UserRound },
+  { href: "/etrend-tervezo", label: "Céljaim és saját étrend", short: "Céljaim", icon: Target },
   { href: "/szallitas", label: "Szállítás", short: "Szállítás", icon: Truck },
   { href: "/etrend-feltoltes", label: "Étrend feltöltése", short: "Feltöltés", icon: FileText },
 ];

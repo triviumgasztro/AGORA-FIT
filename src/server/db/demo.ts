@@ -37,7 +37,7 @@ export { DEMO_ADMIN_EMAIL, DEMO_EMAILS } from "./demo-accounts";
 export class DemoSeedRefused extends Error {}
 
 /** Allergens of every reference ingredient (illustrative), purchase price per kg, and whether trainers may use it on its own. */
-const INGREDIENT_DATA: Record<string, { allergens: Allergen[]; price: number; standalone?: [number, number]; category: string }> = {
+export const INGREDIENT_DATA: Record<string, { allergens: Allergen[]; price: number; standalone?: [number, number]; category: string }> = {
   zabpehely: { allergens: ["gluten"], price: 900, standalone: [30, 100], category: "Gabona" },
   sovany_tej: { allergens: ["tej"], price: 450, category: "Tejtermék" },
   afonya: { allergens: [], price: 6500, category: "Gyümölcs" },
@@ -92,7 +92,7 @@ const INGREDIENT_DATA: Record<string, { allergens: Allergen[]; price: number; st
 /** [ingredient slug, base amount, min, max] – the range a trainer may set per base portion. */
 type Line = [string, number, number?, number?];
 
-const RECIPES: { key: string; name: string; slot: Slot; description: string; lines: Line[]; price: number; mi?: boolean; draft?: boolean }[] = [
+export const RECIPES: { key: string; name: string; slot: Slot; description: string; lines: Line[]; price: number; mi?: boolean; draft?: boolean }[] = [
   {
     key: "zabkasa",
     name: "Zabkása bogyós gyümölccsel és mandulával",
@@ -109,6 +109,7 @@ const RECIPES: { key: string; name: string; slot: Slot; description: string; lin
     description: "Két tojásból, friss bébispenóttal.",
     lines: [["tojas", 110, 110, 165], ["spenot", 60, 40, 100], ["teljes_kiorlesu_kenyer", 60, 30, 90], ["olivaolaj", 5]],
     price: 2290,
+    mi: true,
   },
   {
     key: "joghurt",
@@ -126,6 +127,7 @@ const RECIPES: { key: string; name: string; slot: Slot; description: string; lin
     description: "Szeletelt alma, mellé 100%-os mogyoróvaj.",
     lines: [["alma", 150, 120, 200], ["mogyorovaj", 15, 10, 25]],
     price: 1190,
+    mi: true,
   },
   {
     key: "csirke_bulgur",
@@ -152,6 +154,7 @@ const RECIPES: { key: string; name: string; slot: Slot; description: string; lin
     description: "Lecsós pulykaragu szárzellerrel, barna rizzsel.",
     lines: [["pulykamell", 150, 120, 200], ["barna_rizs", 160, 120, 220], ["lecso", 120], ["zeller", 20]],
     price: 3290,
+    mi: true,
   },
   {
     key: "hummusz",
@@ -169,6 +172,7 @@ const RECIPES: { key: string; name: string; slot: Slot; description: string; lin
     description: "Cottage cheese friss paradicsommal, egy szelet rozskenyérrel.",
     lines: [["cottage_cheese", 100, 80, 150], ["paradicsom", 80], ["rozskenyer", 30, 30, 60]],
     price: 1190,
+    mi: true,
   },
   {
     key: "csirkecomb",
@@ -195,6 +199,7 @@ const RECIPES: { key: string; name: string; slot: Slot; description: string; lin
     description: "Lassan főtt marhahús lencsével, lecsós alappal.",
     lines: [["marhahus", 120, 100, 160], ["lencse", 150, 100, 200], ["lecso", 100], ["zeller", 20]],
     price: 3290,
+    mi: true,
   },
   {
     key: "tonhal_teszta",

@@ -65,6 +65,8 @@ export interface DietPlan {
   dailyTarget: Nutrition;
   status: "jovahagyva" | "ellenorzes_alatt" | "feldolgozasra_var";
   days: DayPlan[];
+  /** Set for the guest's own (MI-planned) diet: it is edited in the planner, not uploaded. */
+  selfPlanned?: boolean;
 }
 
 export type FulfilmentMode = "kiszallitas" | "szemelyes_atvetel";
