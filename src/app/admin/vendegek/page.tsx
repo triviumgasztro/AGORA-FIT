@@ -7,6 +7,7 @@ import { liveAdmin } from "@/server/auth/session";
 import { listTrainers } from "@/server/dal/admin-edzok";
 import { searchGuests } from "@/server/dal/admin-orders";
 import { day } from "@/lib/admin-labels";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Vendégek" };
 
@@ -41,7 +42,9 @@ export default async function GuestsPage({ searchParams }: { searchParams: Promi
           <tr key={g.customerId} className={g.active ? "" : "text-muted"} data-guest-row={g.email}>
             <td className="px-3 py-2 font-medium">
               <Link href={`/admin/vendegek/${g.customerId}`} className="text-forest-800 hover:underline">
-                {g.lastName} {g.firstName}
+                <PendingText>
+                  {g.lastName} {g.firstName}
+                </PendingText>
               </Link>{" "}
               {!g.active && <Badge>felfüggesztve</Badge>}
             </td>

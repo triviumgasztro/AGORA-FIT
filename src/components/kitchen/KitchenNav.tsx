@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PendingText } from "@/components/ui/LinkPending";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Printer } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -29,7 +30,7 @@ export function KitchenNav() {
               active ? "bg-forest-800 text-cream" : "text-ink-soft hover:bg-white",
             )}
           >
-            {t.label}
+            <PendingText>{t.label}</PendingText>
           </Link>
         );
       })}

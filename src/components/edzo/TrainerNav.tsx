@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PendingIcon } from "@/components/ui/LinkPending";
 import { usePathname } from "next/navigation";
 import { ReceiptText, TicketPercent, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -33,7 +34,7 @@ export function TrainerNav() {
               active ? "bg-white text-forest-800 shadow-[0_1px_2px_rgb(24_34_31/0.06)]" : "text-muted hover:text-ink",
             )}
           >
-            <Icon className="size-[17px] shrink-0" strokeWidth={active ? 1.9 : 1.5} aria-hidden />
+            <PendingIcon icon={Icon} strokeWidth={active ? 1.9 : 1.5} />
             {label}
           </Link>
         );

@@ -17,6 +17,7 @@ import {
   SOURCE_LABEL_HU,
 } from "@/lib/order-labels";
 import { cn } from "@/lib/cn";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Rendelés" };
 
@@ -92,7 +93,9 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
               <dt className="text-muted">Név</dt>
               <dd>
                 <Link href={`/admin/vendegek/${o.customerId}`} className="-my-1 inline-block py-1 text-forest-800 hover:underline">
-                  {o.lastName} {o.firstName}
+                  <PendingText>
+                    {o.lastName} {o.firstName}
+                  </PendingText>
                 </Link>
               </dd>
               <dt className="text-muted">E-mail</dt>

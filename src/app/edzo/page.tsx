@@ -7,6 +7,7 @@ import { TrainerForm } from "@/components/edzo/TrainerForm";
 import { liveTrainer } from "@/server/auth/session";
 import { trainerHome } from "@/server/dal/trainer";
 import { day } from "@/lib/admin-labels";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Vendégeim" };
 
@@ -25,7 +26,7 @@ export default async function TrainerHomePage() {
           <tr key={g.customerId}>
             <td className="px-3 py-2">
               <Link href={`/edzo/vendegek/${g.customerId}`} className="font-medium text-forest-800 hover:underline">
-                {g.name}
+                <PendingText>{g.name}</PendingText>
               </Link>
               {g.linkedAt && <span className="block text-[12px] text-muted">vendéged {day(g.linkedAt)} óta</span>}
             </td>

@@ -12,6 +12,7 @@ import {
   deleteSession,
   registerCustomer,
   resolveSession,
+  signIn,
   type AuthUser,
   type RegistrationInput,
 } from "@/server/auth/core";
@@ -171,6 +172,21 @@ describe("1. passwords and sessions", () => {
     expect(await authenticate(conn.db, "b@pelda.hu", PASSWORD)).toMatchObject({ ok: false, reason: "zarolva" });
     const later = new Date(Date.now() + 16 * 60_000);
     expect(await authenticate(conn.db, "b@pelda.hu", PASSWORD, later)).toMatchObject({ ok: true });
+  });
+
+  it("signIn: the same checks; on success one transaction records the login and creates a usable session", async () => {
+    expect(await signIn(conn.db, "nincs@pelda.hu", PASSWORD)).toEqual({ ok: false, reason: "hibas" });
+    expect(await signIn(conn.db, "a@pelda.hu", "rossz-jelszo")).toEqual({ ok: false, reason: "hibas" });
+    const r = await signIn(conn.db, "A@Pelda.hu ", PASSWORD);
+    if (!r.ok) throw new Error("signIn");
+    expect(r.user).toEqual({ id: u.A.userId, role: "ugyfel", mustChangePassword: false });
+    expect((await resolveSession(conn.db, r.token))?.email).toBe("a@pelda.hu");
+    const [row] = await asSystem(conn.db, (tx) =>
+      tx.select({ failed: t.users.failedLogins, last: t.users.lastLoginAt }).from(t.users).where(eq(t.users.id, u.A.userId)),
+    );
+    expect(row.failed).toBe(0);
+    expect(row.last).not.toBeNull();
+    await deleteSession(conn.db, r.token);
   });
 });
 

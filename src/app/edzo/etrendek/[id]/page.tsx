@@ -9,6 +9,7 @@ import { liveTrainer } from "@/server/auth/session";
 import { ForbiddenError } from "@/server/dal/access";
 import { getDietEditor } from "@/server/dal/trainer-diets";
 import { ALLERGEN_LABEL, DIET_STATUS, SEVERITY_LABEL, day } from "@/lib/admin-labels";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Étrend" };
 
@@ -67,7 +68,7 @@ export default async function DietPage({ params }: { params: Promise<{ id: strin
 
       <div className="mb-5 flex flex-wrap items-center gap-2 text-[13.5px]">
         <Link href={`/edzo/vendegek/${diet.customerId}`} className="-my-2 inline-block py-2 font-semibold text-forest-800 hover:underline">
-          ← {guest.name}
+          <PendingText>← {guest.name}</PendingText>
         </Link>
         <span className="text-muted">
           · {day(diet.validFrom)} – {day(diet.validTo)}

@@ -7,6 +7,7 @@ import { liveTrainer } from "@/server/auth/session";
 import { ForbiddenError } from "@/server/dal/access";
 import { getMyGuest, listMyGuestOrders } from "@/server/dal/trainer";
 import { ALLERGEN_LABEL, DIET_SOURCE, DIET_STATUS, ORDER_STATUS_LABEL, SEVERITY_LABEL, day, huf } from "@/lib/admin-labels";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Vendég" };
 
@@ -79,7 +80,7 @@ export default async function GuestPage({ params }: { params: Promise<{ id: stri
               <td className="px-3 py-2 text-right">
                 {d.mine ? (
                   <Link href={`/edzo/etrendek/${d.id}`} className="font-semibold text-forest-800 hover:underline">
-                    Szerkesztés
+                    <PendingText>Szerkesztés</PendingText>
                   </Link>
                 ) : (
                   <span className="text-[12px] text-muted">csak olvasható</span>

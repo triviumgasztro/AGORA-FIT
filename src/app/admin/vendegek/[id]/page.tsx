@@ -8,6 +8,7 @@ import { listTrainers } from "@/server/dal/admin-edzok";
 import { getGuestForAdmin, guestDiets } from "@/server/dal/admin-orders";
 import { ALLERGEN_LABEL, DIET_STATUS, day, huf, SEVERITY_LABEL } from "@/lib/admin-labels";
 import { ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_STATUS_LABEL } from "@/lib/order-labels";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Vendég" };
 
@@ -138,7 +139,7 @@ export default async function AdminGuestPage({ params }: { params: Promise<{ id:
               <tr key={o.id} className={o.status === "lemondva" ? "text-muted" : ""}>
                 <td className="px-3 py-2 font-medium whitespace-nowrap">
                   <Link href={`/admin/rendelesek/${o.id}`} className="text-forest-800 hover:underline">
-                    {o.number}
+                    <PendingText>{o.number}</PendingText>
                   </Link>
                 </td>
                 <td className="px-3 py-2 whitespace-nowrap">{o.firstDate === o.lastDate ? day(o.firstDate) : `${day(o.firstDate)} – ${day(o.lastDate)}`}</td>

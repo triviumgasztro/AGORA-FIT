@@ -7,6 +7,7 @@ import { listOrders, ORDER_STATUSES, parseOrderFilter } from "@/server/dal/admin
 import { day, huf } from "@/lib/admin-labels";
 import { FULFILMENT_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_STATUS_LABEL } from "@/lib/order-labels";
 import { cn } from "@/lib/cn";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Rendelések" };
 
@@ -89,7 +90,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <tr key={o.id} data-order-row={o.number} className={o.status === "lemondva" ? "text-muted" : ""}>
             <td className="px-3 py-2 font-medium whitespace-nowrap">
               <Link href={`/admin/rendelesek/${o.id}`} className="text-forest-800 hover:underline">
-                {o.number}
+                <PendingText>{o.number}</PendingText>
               </Link>
             </td>
             <td className="px-3 py-2">

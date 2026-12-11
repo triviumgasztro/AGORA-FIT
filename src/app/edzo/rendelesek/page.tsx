@@ -4,6 +4,7 @@ import { PageTitle, Table } from "@/components/admin/fields";
 import { liveTrainer } from "@/server/auth/session";
 import { listMyGuestOrders } from "@/server/dal/trainer";
 import { ORDER_STATUS_LABEL, day, huf } from "@/lib/admin-labels";
+import { PendingText } from "@/components/ui/LinkPending";
 
 export const metadata: Metadata = { title: "Rendelések" };
 
@@ -22,7 +23,9 @@ export default async function TrainerOrdersPage() {
           <tr key={o.id}>
             <td className="px-3 py-2">
               <Link href={`/edzo/vendegek/${o.customerId}`} className="font-medium text-forest-800 hover:underline">
-                {o.lastName} {o.firstName}
+                <PendingText>
+                  {o.lastName} {o.firstName}
+                </PendingText>
               </Link>
             </td>
             <td className="px-3 py-2">{o.number}</td>

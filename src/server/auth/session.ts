@@ -47,7 +47,7 @@ export async function requireUser(...roles: Role[]): Promise<AuthUser> {
 export const PASSWORD_CHANGE_PATH = "/jelszo-csere";
 
 /** Where a user goes after signing in. */
-export const landingOf = (user: AuthUser) => (user.mustChangePassword ? PASSWORD_CHANGE_PATH : HOME_OF[user.role]);
+export const landingOf = (user: Pick<AuthUser, "role" | "mustChangePassword">) => (user.mustChangePassword ? PASSWORD_CHANGE_PATH : HOME_OF[user.role]);
 
 /** Only from a server action. `remember`: keep the cookie for 30 days, otherwise until the browser closes. */
 export async function setSessionCookie(token: string, expiresAt: Date, remember: boolean) {

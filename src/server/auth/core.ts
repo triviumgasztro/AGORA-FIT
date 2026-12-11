@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { Database } from "@/server/db/connect";
-import { asSystem, type DbContext } from "@/server/db/context";
+import { asSystem, type DbContext, type Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
 import { EMAIL_RE, MIN_PASSWORD_LENGTH, PHONE_RE, TRAINER_CODE_RE } from "@/lib/auth-rules";
 import { hashPassword, verifyPassword } from "./password";
@@ -180,12 +180,17 @@ export type LoginResult =
 let dummyHash: Promise<string> | null = null;
 
 /** Checks the password; after 5 failures in a row the account is locked for 15 minutes. */
-export async function authenticate(db: Database, emailInput: string, password: string, now = new Date()): Promise<LoginResult> {
+type CheckedLogin = { ok: true; user: { id: number; role: Role; mustChangePassword: boolean } } | Exclude<LoginResult, { ok: true }>;
+
+/** Checks the e-mail and password (and the lockout). A wrong password is counted here; a correct one changes nothing yet. */
+async function checkCredentials(db: Database, emailInput: string, password: string, now: Date): Promise<CheckedLogin> {
   const email = normalizeEmail(emailInput);
   const [user] = await asSystem(db, (tx) =>
     tx
       .select({
         id: t.users.id,
+        role: t.users.role,
+        mustChangePassword: t.users.mustChangePassword,
         passwordHash: t.users.passwordHash,
         active: t.users.active,
         failedLogins: t.users.failedLogins,
@@ -202,6 +207,7 @@ export async function authenticate(db: Database, emailInput: string, password: s
   }
   if (user.lockedUntil && user.lockedUntil > now) return { ok: false, reason: "zarolva", until: user.lockedUntil };
 
+  // The password is checked outside any transaction: hashing takes a while and must not hold a connection.
   const valid = await verifyPassword(password, user.passwordHash);
   if (!valid || !user.active) {
     const failed = user.failedLogins + 1;
@@ -214,11 +220,33 @@ export async function authenticate(db: Database, emailInput: string, password: s
     );
     return { ok: false, reason: "hibas" };
   }
+  return { ok: true, user: { id: user.id, role: user.role, mustChangePassword: user.mustChangePassword } };
+}
 
-  await asSystem(db, (tx) =>
-    tx.update(t.users).set({ failedLogins: 0, lockedUntil: null, lastLoginAt: now }).where(eq(t.users.id, user.id)),
-  );
-  return { ok: true, userId: user.id };
+const markLoggedIn = (tx: Tx, userId: number, now: Date) =>
+  tx.update(t.users).set({ failedLogins: 0, lockedUntil: null, lastLoginAt: now }).where(eq(t.users.id, userId));
+
+export async function authenticate(db: Database, emailInput: string, password: string, now = new Date()): Promise<LoginResult> {
+  const checked = await checkCredentials(db, emailInput, password, now);
+  if (!checked.ok) return checked;
+  await asSystem(db, (tx) => markLoggedIn(tx, checked.user.id, now));
+  return { ok: true, userId: checked.user.id };
+}
+
+/**
+ * Signing in from the login form: the same checks as `authenticate`; on success the login is recorded and the
+ * session created in one transaction. Returns the session token and what the landing page depends on.
+ */
+export async function signIn(db: Database, emailInput: string, password: string, now = new Date()) {
+  const checked = await checkCredentials(db, emailInput, password, now);
+  if (!checked.ok) return checked;
+  const token = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(now.getTime() + SESSION_DAYS * 86_400_000);
+  await asSystem(db, async (tx) => {
+    await markLoggedIn(tx, checked.user.id, now);
+    await tx.insert(t.sessions).values({ id: hashToken(token), userId: checked.user.id, expiresAt });
+  });
+  return { ok: true as const, token, expiresAt, user: checked.user };
 }
 
 /* --------------------------------------------------------------- sessions */

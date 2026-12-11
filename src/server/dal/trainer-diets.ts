@@ -621,6 +621,18 @@ export function addComponent(db: Database, user: AuthUser, mealId: number, input
   });
 }
 
+/** New amounts for items of one meal in a single statement (one round trip, however many items). */
+async function setItemAmounts(tx: Tx, mealId: number, amounts: (readonly [number, number])[]) {
+  if (amounts.length === 0) return;
+  const values = sql.join(
+    amounts.map(([id, amount]) => sql`(${id}::int, ${amount}::numeric)`),
+    sql`, `,
+  );
+  await tx.execute(sql`update diet_meal_items d set amount = v.amount
+    from (values ${values}) as v(id, amount)
+    where d.id = v.id and d.meal_id = ${mealId}`);
+}
+
 /** Saves a meal's amounts (and a composed meal's name). The database checks every range at the end. */
 export function updateMeal(db: Database, user: AuthUser, mealId: number, input: { name?: string; amounts: Record<number, number> }): Promise<Result<number>> {
   const entries = Object.entries(input.amounts).map(([id, v]) => [Number(id), v] as const);
@@ -635,9 +647,7 @@ export function updateMeal(db: Database, user: AuthUser, mealId: number, input: 
       if (name.length < 2 || name.length > 80) return fail("Az étel neve 2–80 karakter legyen.");
       await tx.update(t.dietMeals).set({ name }).where(eq(t.dietMeals.id, mealId));
     }
-    for (const [id, amount] of entries) {
-      await tx.update(t.dietMealItems).set({ amount: round2(amount) }).where(and(eq(t.dietMealItems.id, id), eq(t.dietMealItems.mealId, mealId)));
-    }
+    await setItemAmounts(tx, mealId, entries.map(([id, amount]) => [id, round2(amount)]));
     return ok(mealId);
   });
 }
@@ -654,7 +664,7 @@ export function setPortion(db: Database, user: AuthUser, mealId: number, portion
       .innerJoin(t.recipeItems, eq(t.recipeItems.id, t.dietMealItems.recipeItemId))
       .where(eq(t.dietMealItems.mealId, mealId));
     await tx.update(t.dietMeals).set({ portionFactor }).where(eq(t.dietMeals.id, mealId));
-    for (const r of rows) await tx.update(t.dietMealItems).set({ amount: scaled(r, portionFactor) }).where(eq(t.dietMealItems.id, r.id));
+    await setItemAmounts(tx, mealId, rows.map((r) => [r.id, scaled(r, portionFactor)]));
     return ok(mealId);
   });
 }

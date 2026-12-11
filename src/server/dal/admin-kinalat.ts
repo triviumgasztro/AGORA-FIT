@@ -656,37 +656,45 @@ export function unassignCatalogFromTrainer(db: Database, user: AuthUser, catalog
 
 /* ============================================================== overview */
 
-export function adminOverview(db: Database, user: AuthUser) {
+export type AdminOverview = {
+  ingredients: number;
+  ingredientsWithoutAllergens: number;
+  ingredientsWithoutPrice: number;
+  recipesApproved: number;
+  recipesDraft: number;
+  assessmentsPending: number;
+  trainers: number;
+  customers: number;
+  menuRecipes: number;
+  activeRiskNotice: number;
+  ordersNew: number;
+  ordersActive: number;
+  ordersWithConflict: number;
+  refundsPending: number;
+};
+
+/** Every figure of the overview in one query (one database round trip instead of fourteen). */
+export function adminOverview(db: Database, user: AuthUser): Promise<AdminOverview> {
   return adminRead(db, user, async (tx) => {
-    const count = async (q: Promise<{ n: number }[]>) => Number((await q)[0]?.n ?? 0);
-    const n = sql<number>`count(*)::int`;
-    return {
-      ingredients: await count(tx.select({ n }).from(t.ingredients).where(eq(t.ingredients.active, true))),
-      ingredientsWithoutAllergens: await count(tx.select({ n }).from(t.ingredients).where(and(eq(t.ingredients.active, true), sql`${t.ingredients.allergens} is null`))),
-      ingredientsWithoutPrice: await count(tx.select({ n }).from(t.ingredients).where(and(eq(t.ingredients.active, true), sql`${t.ingredients.purchasePricePerKg} is null`))),
-      recipesApproved: await count(tx.select({ n }).from(t.recipes).where(eq(t.recipes.status, "jovahagyva"))),
-      recipesDraft: await count(tx.select({ n }).from(t.recipes).where(eq(t.recipes.status, "piszkozat"))),
-      assessmentsPending: await count(
-        tx.select({ n }).from(t.severeAllergyAssessments).where(and(sql`${t.severeAllergyAssessments.approvedBy} is null`, sql`${t.severeAllergyAssessments.revokedAt} is null`)),
-      ),
-      trainers: await count(tx.select({ n }).from(t.trainers).where(eq(t.trainers.active, true))),
-      customers: await count(tx.select({ n }).from(t.customers)),
-      menuRecipes: await count(
-        tx.select({ n }).from(t.catalogRecipes).innerJoin(t.catalogs, eq(t.catalogs.id, t.catalogRecipes.catalogId)).where(and(eq(t.catalogs.kind, "etlap"), eq(t.catalogs.active, true))),
-      ),
-      activeRiskNotice: await count(tx.select({ n }).from(t.riskNotices).where(eq(t.riskNotices.active, true))),
-      ordersNew: await count(tx.select({ n }).from(t.orders).where(eq(t.orders.status, "leadva"))),
-      ordersActive: await count(tx.select({ n }).from(t.orders).where(sql`${t.orders.status}::text not in ('teljesitve', 'lemondva')`)),
-      ordersWithConflict: await count(
-        tx
-          .select({ n })
-          .from(t.orders)
-          .where(
-            sql`${t.orders.status}::text not in ('teljesitve', 'lemondva') and exists (select 1 from order_items oi where oi.order_id = ${t.orders.id} and oi.status = 'allergia_utkozes')`,
-          ),
-      ),
-      refundsPending: await count(tx.select({ n }).from(t.orders).where(eq(t.orders.paymentStatus, "visszateritesre_var"))),
-    };
+    const [row] = (
+      await tx.execute(sql`select
+        (select count(*) from ingredients where active)::int as "ingredients",
+        (select count(*) from ingredients where active and allergens is null)::int as "ingredientsWithoutAllergens",
+        (select count(*) from ingredients where active and purchase_price_per_kg is null)::int as "ingredientsWithoutPrice",
+        (select count(*) from recipes where status = 'jovahagyva')::int as "recipesApproved",
+        (select count(*) from recipes where status = 'piszkozat')::int as "recipesDraft",
+        (select count(*) from severe_allergy_assessments where approved_by is null and revoked_at is null)::int as "assessmentsPending",
+        (select count(*) from trainers where active)::int as "trainers",
+        (select count(*) from customers)::int as "customers",
+        (select count(*) from catalog_recipes cr join catalogs c on c.id = cr.catalog_id where c.kind = 'etlap' and c.active)::int as "menuRecipes",
+        (select count(*) from risk_notices where active)::int as "activeRiskNotice",
+        (select count(*) from orders where status = 'leadva')::int as "ordersNew",
+        (select count(*) from orders where status::text not in ('teljesitve', 'lemondva'))::int as "ordersActive",
+        (select count(*) from orders o where o.status::text not in ('teljesitve', 'lemondva')
+           and exists (select 1 from order_items oi where oi.order_id = o.id and oi.status = 'allergia_utkozes'))::int as "ordersWithConflict",
+        (select count(*) from orders where payment_status = 'visszateritesre_var')::int as "refundsPending"`)
+    ).rows as AdminOverview[];
+    return row;
   });
 }
 

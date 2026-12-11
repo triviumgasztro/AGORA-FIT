@@ -32,7 +32,19 @@ export function connect(url: string): Connection {
     const client = target === "memory" || target === "" ? new PGlite() : new PGlite(target);
     return { db: drizzlePglite(client, { schema }), kind: "pglite", close: () => client.close() };
   }
-  const pool = new Pool({ connectionString: url, max: 5 });
+  const pool = new Pool({
+    connectionString: url,
+    max: 5,
+    // Keep a warm connection between a user's clicks: opening one costs several network round trips
+    // (TCP, TLS, authentication). The database (or Neon's pooler) may still close it: see the handler below.
+    idleTimeoutMillis: 30_000,
+    keepAlive: true,
+    // Do not let a request hang if the database cannot be reached; it fails with a message instead.
+    connectionTimeoutMillis: 10_000,
+  });
+  // An idle connection closed by the server (e.g. Neon suspending the database after inactivity) is reported
+  // here. Without a listener the process would crash; the pool simply drops the connection and opens a new one.
+  pool.on("error", (err) => console.warn(`[db] Tétlen kapcsolat megszakadt, a készlet újat nyit: ${err.message}`));
   return { db: drizzlePg(pool, { schema }), kind: "postgres", close: () => pool.end() };
 }
 

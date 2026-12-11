@@ -4,12 +4,11 @@ import { redirect } from "next/navigation";
 import { EMAIL_RE } from "@/lib/auth-rules";
 import { getDb } from "@/server/db";
 import {
-  authenticate,
   changePassword,
   createSession,
   deleteSession,
   registerCustomer,
-  resolveSession,
+  signIn,
   type FieldErrors,
   type PasswordErrors,
 } from "@/server/auth/core";
@@ -46,7 +45,7 @@ export async function loginAction(_prev: AuthFormState, data: FormData): Promise
   const password = text(data, "password");
   if (!email.trim() || !password) return { errors: { form: "Add meg az e-mail-címed és a jelszavad." } };
 
-  const result = await authenticate(db, email, password);
+  const result = await signIn(db, email, password);
   if (!result.ok) {
     return {
       errors: {
@@ -57,10 +56,8 @@ export async function loginAction(_prev: AuthFormState, data: FormData): Promise
       },
     };
   }
-  const { token, expiresAt } = await createSession(db, result.userId);
-  await setSessionCookie(token, expiresAt, data.get("remember") === "on");
-  const user = await resolveSession(db, token);
-  redirect(user ? landingOf(user) : "/belepes");
+  await setSessionCookie(result.token, result.expiresAt, data.get("remember") === "on");
+  redirect(landingOf(result.user));
 }
 
 export async function registerAction(_prev: AuthFormState, data: FormData): Promise<AuthFormState> {
