@@ -3,6 +3,7 @@
 import { TextField } from "@/components/ui/Field";
 import { DISCOUNTS } from "@/data/ordering";
 import { PREPAID_WEEKLY_RULE } from "@/data/discounts";
+import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import type { DiscountId } from "@/lib/types";
 import { formatFt } from "@/lib/format";
 import { cn } from "@/lib/cn";
@@ -76,9 +77,11 @@ export function DiscountSelector({
                     {d.rate > 0 && <span className="text-muted"> · −{Math.round(d.rate * 100)}%</span>}
                   </span>
                   <span className="type-small mt-0.5 block leading-relaxed text-muted">
-                    {disabled
-                      ? `Azokra a hetekre jár, amelyekben legalább ${PREPAID_WEEKLY_RULE.conditions?.minDaysPerWeek ?? 1} napra rendelsz – ebben a rendelésben nincs ilyen hét.`
-                      : d.description}
+                    {disabled && !ONLINE_PREPAYMENT_AVAILABLE
+                      ? PREPAID_UNAVAILABLE
+                      : disabled
+                        ? `Azokra a hetekre jár, amelyekben legalább ${PREPAID_WEEKLY_RULE.conditions?.minDaysPerWeek ?? 1} napra rendelsz – ebben a rendelésben nincs ilyen hét.`
+                        : d.description}
                   </span>
                 </span>
                 {saving ? (

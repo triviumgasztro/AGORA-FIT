@@ -4,6 +4,7 @@ import { quoteOrder, type OrderInput } from "@/lib/pricing";
 import { formatFt } from "@/lib/format";
 import { dateStatus, MIN_ORDER_VALUE } from "./rules";
 import { isIsoDate, todayIso } from "./calendar";
+import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "./prepayment";
 
 export const TRAINER_CODE_RE = /^[A-Z0-9-]{4,20}$/;
 
@@ -37,7 +38,9 @@ export function validateOrder(
     errors.minimum = `A minimális kosárérték ${formatFt(MIN_ORDER_VALUE)}. Még ${formatFt(quote.minimumShortfall)} értékben válassz étkezést.`;
   }
 
-  if (input.discount === "elore_fizetett" && !errors.slots && quote.discounts.length === 0) {
+  if (input.discount === "elore_fizetett" && !ONLINE_PREPAYMENT_AVAILABLE) {
+    errors.discount = PREPAID_UNAVAILABLE;
+  } else if (input.discount === "elore_fizetett" && !errors.slots && quote.discounts.length === 0) {
     errors.discount =
       quote.notAppliedDiscounts[0]?.reason === "A rendelés nem felel meg a kedvezmény feltételeinek."
         ? "Az előre fizetett heti kedvezmény azokra a hetekre jár, amelyekben legalább 5 napra rendelsz."

@@ -119,8 +119,10 @@ Minden kedvezmény egy **kedvezményszabály**. Közös mezői, amelyeket az adm
 1. **Heti előrefizetés – 10%.**
    - Feltétel: a tételek egy naptári hétbe esnek, legalább *N* napra szólnak (admin, pl. 5), és a vásárló online
      előre fizet.
-   - A feltételt a fizetés bekötése után lehet ténylegesen ellenőrizni; addig a rendelés „fizetésre vár”, és a
-     kedvezmény a sikeres fizetéssel válik véglegessé.
+   - A feltételt a fizetés bekötése után lehet ténylegesen ellenőrizni. **Addig a kedvezmény nem választható**
+     (`src/lib/ordering/prepayment.ts`): a felület kiszürkítve, indoklással mutatja, a szerver pedig elutasítja.
+     Fizetésre váró rendelés nem kaphatja meg. A korábban így rögzült rendeléseket az admin rendelésnézet
+     megjelöli; az áruk nem változik automatikusan.
 2. **Napi kedvezmény – mértékét és feltételét az admin adja meg** (**D5**). Példák:
    - „legalább 3 étkezés egy napon → 5%”;
    - „hétvégi napokra 10%”;

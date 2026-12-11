@@ -570,7 +570,7 @@ async function load(db: Database, password: string, today: string) {
       timeSlotId: "atvetel-17-20",
       frequency: "naponta",
       packaging: "komposztalhato",
-      discount: "elore_fizetett",
+      // No prepaid discount: its condition, an online advance payment, cannot be met yet (src/lib/ordering/prepayment.ts).
     });
     await order({
       number: "AF-2026-0421",

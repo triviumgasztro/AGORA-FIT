@@ -316,7 +316,7 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
       : new Map<number, string>();
 
     const discounts = await tx
-      .select({ label: t.orderDiscounts.label, kind: t.orderDiscounts.kind, value: t.orderDiscounts.value, amount: t.orderDiscounts.amount, code: t.orderDiscounts.code })
+      .select({ label: t.orderDiscounts.label, type: t.orderDiscounts.type, kind: t.orderDiscounts.kind, value: t.orderDiscounts.value, amount: t.orderDiscounts.amount, code: t.orderDiscounts.code })
       .from(t.orderDiscounts)
       .where(eq(t.orderDiscounts.orderId, o.id));
 

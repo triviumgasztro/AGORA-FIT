@@ -28,6 +28,7 @@ import {
 } from "@/lib/ordering/rules";
 import { validateOrder } from "@/lib/ordering/validate";
 import { useNow } from "@/lib/ordering/use-now";
+import { ONLINE_PREPAYMENT_AVAILABLE } from "@/lib/ordering/prepayment";
 import { checkOrder, type OrderCheckResult } from "@/app/(fiok)/rendeles/actions";
 import { cn } from "@/lib/cn";
 import { DeliveryPreferencesForm, validateDeliveryPreferences } from "./DeliveryPreferencesForm";
@@ -45,7 +46,7 @@ export function OrderFlow() {
   /** Meals added when a day is ticked; changing it applies to every chosen day. */
   const [defaultSlots, setDefaultSlots] = useState<MealSlot[]>(MEAL_SLOTS.map((s) => s.id));
   const [delivery, setDelivery] = useState<DeliveryPreferences>(savedDeliveryPreferences);
-  const [discount, setDiscount] = useState<DiscountId>("elore_fizetett");
+  const [discount, setDiscount] = useState<DiscountId>(ONLINE_PREPAYMENT_AVAILABLE ? "elore_fizetett" : "nincs");
   const [trainerCode, setTrainerCode] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [check, setCheck] = useState<OrderCheckResult | null>(null);
@@ -76,7 +77,7 @@ export function OrderFlow() {
     elore_fizetett: quoteOrder({ ...base, discount: "elore_fizetett" }, today).discountAmount,
     edzoi_ajanlas: quoteOrder({ ...base, discount: "edzoi_ajanlas" }, today).discountAmount,
   };
-  const prepaidAvailable = (amounts.elore_fizetett ?? 0) > 0;
+  const prepaidAvailable = ONLINE_PREPAYMENT_AVAILABLE && (amounts.elore_fizetett ?? 0) > 0;
   // Without a week of enough days the prepaid discount cannot apply; it comes back when one is chosen.
   const effectiveDiscount: DiscountId = discount === "elore_fizetett" && !prepaidAvailable ? "nincs" : discount;
   const orderInput = { ...base, discount: effectiveDiscount };

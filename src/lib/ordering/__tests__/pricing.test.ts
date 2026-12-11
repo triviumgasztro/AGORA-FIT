@@ -3,6 +3,7 @@ import { quoteOrder, type OrderInput, type OrderItem } from "@/lib/pricing";
 import { validateOrder } from "../validate";
 import { addDays } from "../calendar";
 import type { MealSlot } from "@/lib/types";
+import { PREPAID_UNAVAILABLE } from "../prepayment";
 
 const TODAY = "2026-12-07";
 const NOW = new Date("2026-12-07T10:00:00+01:00").getTime();
@@ -79,8 +80,10 @@ describe("rendelés validálása", () => {
     expect(e.slots).toBeDefined();
   });
 
-  it("előre fizetett kedvezmény 5 napnál kevesebbre: hiba", () => {
-    const e = validateOrder({ ...order(week("2026-12-14", 3), { discount: "elore_fizetett" }), timeSlotId: "reggel-6-8" }, NOW);
-    expect(e.discount).toMatch(/legalább 5 napra/);
+  it("előre fizetett kedvezmény online előrefizetés nélkül: nem választható, egy teljes hétre sem", () => {
+    for (const days of [3, 5]) {
+      const e = validateOrder({ ...order(week("2026-12-14", days), { discount: "elore_fizetett" }), timeSlotId: "reggel-6-8" }, NOW);
+      expect(e.discount).toBe(PREPAID_UNAVAILABLE);
+    }
   });
 });

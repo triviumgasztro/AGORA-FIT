@@ -17,6 +17,7 @@ import { ORDER_DEADLINE_RULE, daysUntilDeadline, type OrderableDay } from "@/lib
 import { orderWindow, quoteLive, sortLines, type LiveChoice, type LiveQuote, type PricedLine } from "@/lib/ordering/live";
 import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { useNow } from "@/lib/ordering/use-now";
+import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import { cn } from "@/lib/cn";
 import type { DiscountChoice, Dish, OrderContext, QuoteResult } from "@/server/dal/orders";
 import { placeMyOrderAction, quoteMyOrderAction } from "@/app/(fiok)/rendeles/actions";
@@ -129,7 +130,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
       today,
     });
   const hasRule = (key: string) => ctx.rules.some((r) => r.id === key);
-  const prepaidSaving = hasRule(PREPAID) ? previewOf([PREPAID]).discountAmount : 0;
+  const prepaidSaving = ONLINE_PREPAYMENT_AVAILABLE && hasRule(PREPAID) ? previewOf([PREPAID]).discountAmount : 0;
   const referralSaving = hasRule(REFERRAL) ? previewOf([REFERRAL]).discountAmount : 0;
   // The browser's estimate; the review shows the server's binding price.
   const preview = previewOf(discount === "elore_fizetett" ? [PREPAID] : discount === "edzoi_ajanlas" && code ? [REFERRAL] : []);
@@ -274,8 +275,12 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
             id: "elore_fizetett" as const,
             label: `${ctx.rules.find((r) => r.id === PREPAID)!.label} · −${Math.round(ctx.rules.find((r) => r.id === PREPAID)!.value * 100)}%`,
             description: "Azokra a hetekre jár, amelyekben legalább 5 napra rendelsz.",
-            saving: prepaidSaving,
-            disabled: prepaidSaving > 0 ? null : "Azokra a hetekre jár, amelyekben legalább 5 napra rendelsz – ebben a rendelésben nincs ilyen hét.",
+            saving: prepaidSaving || undefined,
+            disabled: !ONLINE_PREPAYMENT_AVAILABLE
+              ? PREPAID_UNAVAILABLE
+              : prepaidSaving > 0
+                ? null
+                : "Azokra a hetekre jár, amelyekben legalább 5 napra rendelsz – ebben a rendelésben nincs ilyen hét.",
             note: "A kedvezmény feltétele a teljes összeg előre fizetése. Az online fizetés még nincs bekötve: a rendelés „fizetésre vár” állapotban rögzül, a kedvezmény a fizetéssel válik véglegessé.",
           },
         ]

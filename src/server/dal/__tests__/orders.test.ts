@@ -8,6 +8,9 @@ import { authenticate, contextOf, createSession, resolveSession, registerCustome
 import { getOrderContext, getMyOrderDetail, placeMyOrder, quoteMyOrder, type OrderRequest } from "@/server/dal/orders";
 import { listMyOrders } from "@/server/dal/customer";
 import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
+import { PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
+import * as arak from "@/server/dal/admin-arak";
+import * as kinalat from "@/server/dal/admin-kinalat";
 import type { MealSlot } from "@/lib/types";
 
 /*
@@ -353,5 +356,82 @@ describe("the database's own checks (raw SQL as the guest)", () => {
       raw(contextOf(u.bence), sql`insert into order_items (order_id, date, slot, meal_name, items_snapshot, unit_price, source)
         values (${old.id}, ${d(10)}, 'ebed', 'x', '[]', 1000, 'terv')`),
     ).rejects.toThrow(/éppen leadott saját rendeléshez/);
+  });
+});
+
+describe("discount and price rules of a placed order", () => {
+  it("refuses the prepaid weekly discount while there is no online advance payment, even for a full week", async () => {
+    const days = (await freeDays(u.bence)).slice(0, 5);
+    const req = base({ choices: days.flatMap((x) => plan(x, "ebed", "vacsora")), discount: "elore_fizetett" });
+    const q = await quoteMyOrder(conn.db, u.bence, req);
+    expect(q.ok).toBe(false);
+    expect(q.errors).toContain(PREPAID_UNAVAILABLE);
+    expect(q.quote?.discounts ?? []).toEqual([]);
+
+    const count = async () => (await sys(sql`select count(*)::int as n from orders`))[0].n;
+    const before = await count();
+    const r = await place(u.bence, req);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toContain(PREPAID_UNAVAILABLE);
+    expect(await count()).toBe(before);
+    // Without the discount the same order is fine.
+    expect((await quoteMyOrder(conn.db, u.bence, { ...req, discount: "nincs" })).errors).toEqual([]);
+  });
+
+  it("keeps a placed order's prices when the pricing version or an ingredient's price changes later", async () => {
+    const admin = await login("admin@example.hu");
+    const [c, other] = await freeDays(u.bence);
+    const r = await place(u.bence, base({ choices: plan(c, "ebed", "vacsora") }));
+    if (!r.ok) throw new Error(r.errors.join(" "));
+    const read = async () => {
+      const [o] = await sys(sql`select id, meals_subtotal, packaging_total, delivery_total, discount_total, total, pricing_settings_id from orders where number = ${r.number}`);
+      const items = await sys(sql`select unit_price, items_snapshot from order_items where order_id = ${o.id} order by id`);
+      return { o, items };
+    };
+    const before = await read();
+    const otherReq = base({ choices: plan(other, "ebed", "vacsora") });
+    const quoteBefore = (await quoteMyOrder(conn.db, u.bence, otherReq)).quote!;
+
+    // A new, dearer pricing version takes over, and an ingredient of the order gets twice as expensive.
+    const versions = await arak.listPricingVersions(conn.db, admin);
+    const current = versions.find((v) => v.active)!;
+    const input: arak.PricingInput = {
+      ...current,
+      note: "Drágább csomagolás és szállítás",
+      packagingPerMeal: { komposztalhato: current.packagingPerMeal.komposztalhato + 50, visszavalthato: current.packagingPerMeal.visszavalthato + 50 },
+      deliveryFeePerDrop: current.deliveryFeePerDrop + 300,
+    };
+    const created = await arak.createPricingVersion(conn.db, admin, input, true);
+    expect(created.ok).toBe(true);
+    const ingredientId = (before.items[0].items_snapshot as { ingredientId?: number }[]).find((x) => typeof x.ingredientId === "number")!.ingredientId!;
+    const ing = (await kinalat.getIngredient(conn.db, admin, ingredientId))!;
+    const saved = await kinalat.saveIngredient(conn.db, admin, ingredientId, {
+      slug: ing.slug,
+      name: ing.name,
+      unit: ing.unit,
+      category: ing.category,
+      kcal: ing.kcal,
+      protein: ing.protein,
+      carbs: ing.carbs,
+      fat: ing.fat,
+      pieceWeight: ing.pieceWeight,
+      purchasePricePerKg: (ing.purchasePricePerKg ?? 1000) * 2,
+      yieldFactor: ing.yieldFactor,
+      allergens: ing.allergens,
+      amountBasis: ing.amountBasis,
+      standalone: ing.standalone,
+      dietTags: ing.dietTags,
+      active: ing.active,
+    });
+    expect(saved.ok).toBe(true);
+
+    // New orders are priced by the new version ...
+    const quoteAfter = (await quoteMyOrder(conn.db, u.bence, otherReq)).quote!;
+    expect(quoteAfter.packagingTotal).toBe(quoteBefore.packagingTotal + 50 * 2);
+    // ... the placed one keeps every amount and line of its snapshot, for the guest as well.
+    expect(await read()).toEqual(before);
+    expect((await getMyOrderDetail(conn.db, u.bence, r.number))?.total).toBe(before.o.total);
+
+    expect((await arak.activatePricingVersion(conn.db, admin, current.id)).ok).toBe(true);
   });
 });

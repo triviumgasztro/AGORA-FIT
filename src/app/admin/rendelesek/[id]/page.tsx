@@ -36,6 +36,8 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const byDay = new Map<string, typeof o.items>();
   for (const item of o.items) byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]);
   const conflicts = o.items.filter((i) => i.status === "allergia_utkozes").length;
+  // The prepaid weekly discount needs an online advance payment; an unpaid order that carries it is flagged, never repriced.
+  const unpaidPrepaid = o.paymentStatus !== "fizetve" && o.discounts.some((d) => d.type === "elore_fizetett_heti");
   const address = o.address ? `${o.address.postalCode} ${o.address.city}, ${o.address.street}` : null;
 
   return (
@@ -45,6 +47,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           <Badge tone={ORDER_STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
           <Badge tone={o.paymentStatus === "visszateritesre_var" ? "warn" : "neutral"}>{PAYMENT_STATUS_LABEL[o.paymentStatus]}</Badge>
           {conflicts > 0 && <Badge tone="bad">{conflicts} allergiaütközés</Badge>}
+          {unpaidPrepaid && <Badge tone="warn">Előre fizetett kedvezmény fizetés nélkül</Badge>}
         </div>
       </PageTitle>
 
@@ -199,6 +202,13 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                   <dd>−{huf(d.amount)}</dd>
                 </div>
               ))}
+              {unpaidPrepaid && (
+                <p className="col-span-2 rounded-lg bg-brass-light px-3 py-2 text-[13px] leading-relaxed text-[#5f4718]" data-unpaid-prepaid>
+                  Ez a rendelés az előre fizetett heti kedvezménnyel rögzült, de nincs kifizetve. A kedvezmény feltétele az
+                  online előrefizetés, ami még nincs bekötve; az új rendeléseknél a rendszer már nem adja meg. A rögzített
+                  árat a rendszer nem módosítja – a rendelés további kezeléséről az admin dönt.
+                </p>
+              )}
               <dt className="border-t border-sand-200 pt-1.5 font-semibold">Végösszeg</dt>
               <dd className="border-t border-sand-200 pt-1.5 font-semibold" data-admin-total={o.total}>
                 {huf(o.total)}

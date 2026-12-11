@@ -21,6 +21,7 @@ import type { DiscountRule, DiscountSettings } from "@/lib/ordering/discounts";
 import { dayKeyOf, todayIso } from "@/lib/ordering/calendar";
 import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { formatFt } from "@/lib/format";
+import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, PACKAGING_OPTIONS, PICKUP_TIME_SLOTS } from "@/data/ordering";
 import type { DayKey, DeliveryFrequency, DeliveryPreferences, FulfilmentMode, MealSlot, PackagingId } from "@/lib/types";
 import { assertRole } from "./access";
@@ -683,7 +684,9 @@ async function resolve(tx: Tx, customerId: number, req: OrderRequest, pd: Pricin
   const codes: string[] = [];
   if (req.discount === "elore_fizetett") {
     const r = pd.rules.find((x) => x.key === PREPAID_KEY);
-    if (r) {
+    // Its condition is an online advance payment, which cannot be made yet: never granted on an unpaid order.
+    if (!ONLINE_PREPAYMENT_AVAILABLE) errors.add(PREPAID_UNAVAILABLE);
+    else if (r) {
       rules.push(r);
       requested.push(r.key);
     } else discountNote = "Az előre fizetett heti kedvezmény most nem érhető el.";
