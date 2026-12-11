@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { MEAL_PRICES, DELIVERY_FEE_PER_DROP, DELIVERY_TIME_SLOTS, PICKUP_TIME_SLOTS } from "@/data/ordering";
 import { countDrops } from "@/lib/pricing";
 import { mondayOf } from "@/lib/ordering/calendar";
@@ -275,6 +275,41 @@ export async function ensureDemoKitchen(database: Database, password: string) {
     if (kitchen) return false;
     await user(tx, DEMO_KITCHEN_EMAIL, "Fekete", "Anna", "konyha", await hashPassword(password));
     return true;
+  });
+}
+
+/** The MI catalogue of the first demo data; later demo data has every approved demo recipe in it. */
+const FIRST_MI_KEYS = ["zabkasa", "joghurt", "csirke_bulgur", "lazac", "hummusz", "csirkecomb", "tokehal"];
+
+/**
+ * A Preview database loaded with the first demo data gets the other approved demo recipes in its MI
+ * catalogue – once, and only while that catalogue is still exactly the first demo set, so an admin's own
+ * changes are never overwritten. Only adds; returns the number of dishes added.
+ */
+export async function ensureDemoMiCatalog(database: Database) {
+  return asSystem(database, async (tx) => {
+    const [demo] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, DEMO_ADMIN_EMAIL));
+    if (!demo) return 0;
+    const [mi] = await tx.select({ id: t.catalogs.id }).from(t.catalogs).where(eq(t.catalogs.kind, "mi")).orderBy(t.catalogs.id).limit(1);
+    if (!mi) return 0;
+    const current = (
+      await tx
+        .select({ name: t.recipes.name })
+        .from(t.catalogRecipes)
+        .innerJoin(t.recipes, eq(t.recipes.id, t.catalogRecipes.recipeId))
+        .where(eq(t.catalogRecipes.catalogId, mi.id))
+    ).map((r) => r.name);
+    const first = RECIPES.filter((r) => FIRST_MI_KEYS.includes(r.key)).map((r) => r.name);
+    if (current.length !== first.length || !first.every((n) => current.includes(n))) return 0;
+    const names = RECIPES.filter((r) => r.mi && !r.draft && !FIRST_MI_KEYS.includes(r.key)).map((r) => r.name);
+    const found = await tx
+      .select({ id: t.recipes.id, name: t.recipes.name })
+      .from(t.recipes)
+      .where(and(inArray(t.recipes.name, names), eq(t.recipes.status, "jovahagyva"), eq(t.recipes.active, true)));
+    const add = names.map((n) => found.find((f) => f.name === n)).filter((f): f is { id: number; name: string } => Boolean(f));
+    if (add.length === 0) return 0;
+    await tx.insert(t.catalogRecipes).values(add.map((r, i) => ({ catalogId: mi.id, recipeId: r.id, position: first.length + i })));
+    return add.length;
   });
 }
 

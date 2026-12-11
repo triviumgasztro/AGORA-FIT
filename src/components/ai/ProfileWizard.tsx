@@ -150,6 +150,7 @@ export function ProfileWizard({
               <li key={r}>{r}</li>
             ))}
           </ul>
+          {state.closedPlans > 0 && <p className="mt-2">A korábbi saját étrendedet lezártuk; a már leadott rendeléseid nem változnak.</p>}
           <p className="mt-2">
             Kérjük, egyeztess orvossal vagy dietetikussal. Addig is rendelhetsz az étlapról, vagy dolgozhatsz személyi edzővel. Az étrend nem orvosi
             kezelés.

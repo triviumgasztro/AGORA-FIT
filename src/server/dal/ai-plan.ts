@@ -213,7 +213,7 @@ export function setAiConsent(db: Database, user: AuthUser, give: boolean): Promi
 
 export type ProfileSaveResult =
   | { ok: true; risk: false; targets: MacroTargets }
-  | { ok: true; risk: true; reasons: string[] }
+  | { ok: true; risk: true; reasons: string[]; closedPlans: number }
   | { ok: false; errors: ProfileErrors };
 
 /**
@@ -282,7 +282,11 @@ export async function saveAiProfile(db: Database, user: AuthUser, input: Profile
       }
       // Filling in the questionnaire is choosing the self-service path.
       await tx.execute(sql`select app_set_my_path('onallo')`);
-      return risk.risk ? { ok: true as const, risk: true as const, reasons: risk.reasons } : { ok: true as const, risk: false as const, targets: targets! };
+      if (!risk.risk) return { ok: true as const, risk: false as const, targets: targets! };
+      // A risk signal: no automatic plan any more – the guest's own MI plans are closed (placed orders stay as they are).
+      const closed = await tx.execute(sql`update diets set status = 'lejart'
+        where customer_id = ${customerId} and source = 'ai' and status in ('piszkozat', 'jovahagyva') returning id`);
+      return { ok: true as const, risk: true as const, reasons: risk.reasons, closedPlans: closed.rows.length };
     });
   } catch (e) {
     const message = dbMessage(e);

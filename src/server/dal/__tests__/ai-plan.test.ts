@@ -3,7 +3,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { connect, migrate, type Connection } from "@/server/db/connect";
 import { asSystem, withContext, type DbContext } from "@/server/db/context";
 import { seedReference } from "@/server/db/seed";
-import { seedPreviewDemo } from "@/server/db/demo";
+import { ensureDemoMiCatalog, seedPreviewDemo } from "@/server/db/demo";
 import { authenticate, contextOf, createSession, resolveSession, registerCustomer, type AuthUser, type RegistrationInput } from "@/server/auth/core";
 import * as ai from "@/server/dal/ai-plan";
 import { getOrderContext, getMyOrderDetail, placeMyOrder, quoteMyOrder, type OrderRequest } from "@/server/dal/orders";
@@ -11,6 +11,7 @@ import { getMyActiveDiet } from "@/server/dal/customer";
 import * as A from "@/server/dal/admin-orders";
 import * as T from "@/server/dal/trainer-diets";
 import * as K from "@/server/dal/admin-kinalat";
+import * as AI from "@/server/dal/admin-ai";
 import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
 import type { ProfileInput, Screening } from "@/lib/ai-planner/targets";
 import type { MealSlot } from "@/lib/types";
@@ -432,6 +433,58 @@ describe("15–16. edzői út és csak rendelés út változatlan", () => {
   });
 });
 
+describe("admin: MI-étrendes vendégek, sikertelen tervezés, MI-kínálat", () => {
+  it("a sikertelen tervezés nem ment étrendet, és az admin látja az okát", async () => {
+    // A weight-maintenance goal the narrow demo MI catalogue cannot meet within the tolerances (4.3).
+    expect(await ai.setAiConsent(conn.db, u.order, true)).toEqual({ ok: true, value: undefined });
+    const saved = await ai.saveAiProfile(conn.db, u.order, { ...profile, weightKg: 55, heightCm: 166, targetWeightKg: null, goal: "tartas" }, noRisk);
+    expect(saved).toMatchObject({ ok: true, risk: false });
+    const r = await ai.generatePlan(conn.db, u.order, { weeks: 1 });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toMatch(/nem érhetők el/);
+    expect(await sys(sql`select 1 from diets d join customers c on c.id = d.customer_id join users us on us.id = c.user_id
+      where us.email = 'csakrendel@teszt.hu' and d.source = 'ai'`)).toHaveLength(0);
+    const failed = await AI.listFailedGenerations(conn.db, u.admin);
+    expect(failed[0]).toMatchObject({ kind: "het" });
+    expect(failed[0].reason).toMatch(/nem érhetők el/);
+  });
+
+  it("az admin listája: útvonal, cél, aktív étrend, rendelések – kérdőív-válaszok nélkül", async () => {
+    const list = await AI.listAiGuests(conn.db, u.admin);
+    const self = list.find((g) => g.email === "onallo@teszt.hu")!;
+    expect(self).toMatchObject({ path: "onallo", hasTrainer: false, consent: true, goal: "fogyas", paused: false, hasDraft: false });
+    expect(self.activePlan?.id).toBe(dietId);
+    expect(self.aiOrders).toBeGreaterThanOrEqual(1);
+    expect(self.lastOrder?.number).toMatch(/^AF-/);
+    expect(list.find((g) => g.email === "csakrendel@teszt.hu")).toMatchObject({ goal: "tartas", lastGeneration: { ok: false } });
+    expect(JSON.stringify(list)).not.toMatch(/pregnancy|terhes|várandós/i);
+    // Admins only.
+    await expect(AI.listAiGuests(conn.db, u.self)).rejects.toThrow();
+    await expect(AI.listFailedGenerations(conn.db, u.trainer)).rejects.toThrow();
+  });
+
+  it("MI-kínálat ellenőrzése: tápérték alapadagra, allergének, hiányzó adat jelezve", async () => {
+    const before = await AI.checkMiCatalog(conn.db, u.admin);
+    expect(before.catalogs.length).toBeGreaterThanOrEqual(1);
+    expect(before.perSlot.ebed).toBeGreaterThanOrEqual(2);
+    const salmon = before.recipes.find((r) => r.name.startsWith("Lazac"))!;
+    expect(salmon.allergens).toContain("hal");
+    expect(salmon.nutrition.kcal).toBeGreaterThan(300);
+    expect(salmon.problems).toEqual([]);
+    // (The database itself refuses to clear allergen data used by an approved recipe.)
+    const [ing] = await sys(sql`select i.id from recipe_items ri join ingredients i on i.id = ri.ingredient_id
+      where ri.recipe_id = ${salmon.recipeId} order by ri.position limit 1`);
+    await expect(sys(sql`update ingredients set allergens = null where id = ${ing.id}`)).rejects.toThrow();
+    // A recipe not yet approved in the MI catalogue: flagged, and not counted as plannable.
+    const [draft] = await sys(sql`select id from recipes where status = 'piszkozat' and slot = 'ebed' limit 1`);
+    await sys(sql`insert into catalog_recipes (catalog_id, recipe_id) values (${salmon.catalogId}, ${draft.id})`);
+    const after = await AI.checkMiCatalog(conn.db, u.admin);
+    expect(after.recipes.find((r) => r.recipeId === draft.id)!.problems.join(" ")).toMatch(/Nincs jóváhagyva/);
+    expect(after.perSlot.ebed).toBe(before.perSlot.ebed);
+    await sys(sql`delete from catalog_recipes where catalog_id = ${salmon.catalogId} and recipe_id = ${draft.id}`);
+  });
+});
+
 describe("hozzájárulás visszavonása, lezárás", () => {
   it("visszavont hozzájárulással nem tervezhet tovább; a lezárt étrend eltűnik a rendelésből, a rendelés marad", async () => {
     expect(await ai.setAiConsent(conn.db, u.self, false)).toEqual({ ok: true, value: undefined });
@@ -440,5 +493,39 @@ describe("hozzájárulás visszavonása, lezárás", () => {
     expect(await ai.closePlan(conn.db, u.self, dietId)).toEqual({ ok: true, value: undefined });
     expect((await getOrderContext(conn.db, u.self)).diet).toBeNull();
     expect(await sys(sql`select 1 from orders where diet_id = ${dietId}`)).toHaveLength(1);
+  });
+});
+
+describe("kockázati jelzés meglévő étrendnél", () => {
+  it("a kockázati jelzés lezárja a vendég MI-étrendjeit, és nem enged újat tervezni", async () => {
+    expect(await ai.saveAiProfile(conn.db, u.other, profile, noRisk)).toMatchObject({ ok: true, risk: false });
+    const g = await ai.generatePlan(conn.db, u.other, { weeks: 1 });
+    expect(g.ok).toBe(true);
+    if (!g.ok) return;
+    expect(await ai.activatePlan(conn.db, u.other, g.value)).toEqual({ ok: true, value: undefined });
+    const r = await ai.saveAiProfile(conn.db, u.other, profile, { ...noRisk, pregnancy: true });
+    expect(r).toMatchObject({ ok: true, risk: true });
+    if (r.ok && r.risk) expect(r.closedPlans).toBeGreaterThanOrEqual(1);
+    expect(await sys(sql`select status::text as status from diets where id = ${g.value}`)).toEqual([{ status: "lejart" }]);
+    expect((await getOrderContext(conn.db, u.other)).diet).toBeNull();
+    expect((await ai.generatePlan(conn.db, u.other, { weeks: 1 })).ok).toBe(false);
+  });
+});
+
+describe("Preview: az MI-kínálat egyszeri bővítése a régi demóadatoknál", () => {
+  it("csak érintetlen első demó-kínálatnál ad hozzá, és csak egyszer; az admin módosítását nem írja felül", async () => {
+    const [mi] = await sys(sql`select id from catalogs where kind = 'mi' order by id limit 1`);
+    const firstNames = ["Zabkása%", "Görög joghurt%", "Csirkemell bulgur%", "Lazac%", "Hummusz%", "Sült csirkecomb%", "Tőkehal%"];
+    // The state of a database loaded with the first demo data: only the first seven dishes.
+    await sys(sql`delete from catalog_recipes cr using recipes r where r.id = cr.recipe_id and cr.catalog_id = ${mi.id}
+      and not (r.name like any (${`{${firstNames.map((n) => `"${n}"`).join(",")}}`}::text[]))`);
+    expect(await sys(sql`select 1 from catalog_recipes where catalog_id = ${mi.id}`)).toHaveLength(7);
+    expect(await ensureDemoMiCatalog(conn.db)).toBe(5);
+    expect(await ensureDemoMiCatalog(conn.db)).toBe(0);
+    // After an admin's change (a dish taken out) nothing is added back.
+    const [one] = await sys(sql`select recipe_id from catalog_recipes where catalog_id = ${mi.id} order by position desc limit 1`);
+    await sys(sql`delete from catalog_recipes where catalog_id = ${mi.id} and recipe_id = ${one.recipe_id}`);
+    expect(await ensureDemoMiCatalog(conn.db)).toBe(0);
+    expect(await sys(sql`select 1 from catalog_recipes where catalog_id = ${mi.id}`)).toHaveLength(11);
   });
 });

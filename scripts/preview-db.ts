@@ -20,7 +20,7 @@
 import { Client } from "pg";
 import { connect, migrate } from "../src/server/db/connect";
 import { seedReference } from "../src/server/db/seed";
-import { ensureDemoKitchen, seedPreviewDemo } from "../src/server/db/demo";
+import { ensureDemoKitchen, ensureDemoMiCatalog, seedPreviewDemo } from "../src/server/db/demo";
 import { describeDemoTrainer, repairDemoTrainers } from "../src/server/db/demo-trainers";
 import { MIN_PASSWORD_LENGTH } from "../src/lib/auth-rules";
 import { todayIso } from "../src/lib/ordering/calendar";
@@ -64,6 +64,8 @@ async function main() {
         const result = await seedPreviewDemo(conn.db, password, todayIso(new Date()));
         log(result.created ? "Demóadatok betöltve." : "A demóadatok már megvannak.");
         if (await ensureDemoKitchen(conn.db, password)) log("Demó konyhai fiók hozzáadva.");
+        const added = await ensureDemoMiCatalog(conn.db);
+        if (added) log(`MI-kínálat: ${added} jóváhagyott demóétel hozzáadva (egyszeri bővítés).`);
         // The demo trainers must sign in with the current DEMO_PASSWORD (never printed).
         for (const r of await repairDemoTrainers(conn.db, password)) log(`Demó edző – ${describeDemoTrainer(r)}`);
       } else {

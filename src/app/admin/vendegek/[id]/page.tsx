@@ -50,7 +50,14 @@ export default async function AdminGuestPage({ params }: { params: Promise<{ id:
               <dt className="text-muted">Telefon</dt>
               <dd>{g.phone || "–"}</dd>
               <dt className="text-muted">Útvonal</dt>
-              <dd>{g.path ? PATH[g.path] : "nincs választva"}</dd>
+              <dd>
+                {g.path ? PATH[g.path] : "nincs választva"}
+                {g.path === "onallo" && (
+                  <Link href="/admin/mi-etrendek" className="ml-2 text-forest-800 hover:underline">
+                    MI-étrendek
+                  </Link>
+                )}
+              </dd>
               <dt className="text-muted">Regisztrált</dt>
               <dd>{day(g.createdAt)}</dd>
               <dt className="text-muted">Utolsó belépés</dt>

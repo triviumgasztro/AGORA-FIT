@@ -58,7 +58,7 @@ export async function consentAction(_prev: ActionState, data: FormData): Promise
 
 export type ProfileState =
   | { ok: true; risk: false }
-  | { ok: true; risk: true; reasons: string[] }
+  | { ok: true; risk: true; reasons: string[]; closedPlans: number }
   | { ok: false; errors: ProfileErrors }
   | null;
 
