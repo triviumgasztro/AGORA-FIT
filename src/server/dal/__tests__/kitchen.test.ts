@@ -8,7 +8,7 @@ import { authenticate, createSession, resolveSession, type AuthUser } from "@/se
 import { getKitchenDay } from "@/server/dal/kitchen";
 import { getOrderContext, placeMyOrder, quoteMyOrder } from "@/server/dal/orders";
 import { cancelOrder, setOrderStatus } from "@/server/dal/admin-orders";
-import { addDays, todayIso } from "@/lib/ordering/calendar";
+import { addDays, mondayOf, todayIso } from "@/lib/ordering/calendar";
 
 /*
  * Package 4: the kitchen's day – only confirmed orders are produced, counts and portion sizes per dish,
@@ -18,7 +18,10 @@ import { addDays, todayIso } from "@/lib/ordering/calendar";
 
 let conn: Connection;
 const PASSWORD = "demo-jelszo-123";
-const today = todayIso(Date.now());
+// The demo data puts Eszter's next-week order on next Monday–Friday; from Friday on, "today + 2/3" would fall
+// into it. The reference day is therefore today from Monday to Thursday, otherwise the coming Monday.
+const realToday = todayIso(Date.now());
+const today = realToday <= addDays(mondayOf(realToday), 3) ? realToday : addDays(mondayOf(realToday), 7);
 const d = (n: number) => addDays(today, n);
 const u = {} as Record<"kitchen" | "admin" | "bence" | "eszter" | "reka" | "trainer", AuthUser>;
 
