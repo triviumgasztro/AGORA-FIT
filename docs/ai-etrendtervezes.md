@@ -65,7 +65,12 @@ A kérdőív bármikor módosítható. A módosítás a már leadott rendelést 
 - 18 év alatti életkor;
 - 18,5 alatti vagy legalább 40-es BMI;
 - 18,5 alatti cél-BMI;
-- ha a célsúly a jelenlegi 80%-a alatt van.
+- ha a célsúly a jelenlegi 80%-a alatt van (a testsúly ötödénél nagyobb fogyás);
+- ha a célértékekből számolt heti fogyási ütem több a testsúly 1%-ánál.
+
+Minden ok a saját számait is megmutatja, pl. „A testtömegindexed (BMI 40,4) 40 vagy több…”, „A kitűzött fogyás a jelenlegi testsúlyod 25%-a (100 → 75 kg)…”.
+
+**A fogyási cél nem önmagában a kilogrammokon múlik.** A döntés a teljes profilból jön: BMI, cél-BMI, a fogyás aránya, az ütem, az életkor és a szűrőkérdések. Például 85 → 75 kg (11,8%) 150 és 200 cm között, 18–65 évesen, bármely tempóval és aktivitással nem ad jelzést; ugyanez 145 cm-en a BMI (40,4) miatt, 205 cm-en a cél-BMI (17,8) miatt jelez. A heti ütemet a képlet korlátozza (napi hiány legfeljebb 500 kcal, kb. heti 0,45 kg), ezért a nagyobb cél csak hosszabb időt jelent. A „Céljaim” rész mutatja a várható ütemet és a célsúlyig becsült heteket (tájékoztató érték, 1 kg ≈ 7700 kcal).
 
 Ilyenkor:
 - a vendég meglévő MI-étrendjei lezárulnak, a leadott rendelések változatlanok maradnak;

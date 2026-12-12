@@ -6,6 +6,8 @@ import {
   assessRisk,
   computeTargets,
   FORMULA_VERSION,
+  lossOutlook,
+  MAX_WEEKLY_LOSS_SHARE,
   slotsFor,
   slotShares,
   validateProfile,
@@ -112,6 +114,57 @@ describe("MI-kérdőív és célértékek (4.2)", () => {
     const ana = assessRisk(profile, { ...noRisk, anaphylaxis: true });
     expect(ana.risk).toBe(false);
     expect(ana.needsSevereMarking).toBe(true);
+  });
+
+  it("85 → 75 kg önmagában nem kockázat: a döntés a teljes profilból jön (BMI, cél-BMI, arány, ütem, szűrés, életkor)", () => {
+    const base: ProfileInput = { ...profile, weightKg: 85, targetWeightKg: 75 };
+    let checked = 0;
+    for (const sex of ["no", "ferfi", "nem_adom_meg"] as const)
+      for (let heightCm = 150; heightCm <= 200; heightCm += 5)
+        for (const age of [18, 30, 45, 65])
+          for (const pace of ["lassu", "kozepes"] as const)
+            for (const activity of ["ulo", "mersekelt", "nagyon_aktiv"] as const) {
+              const r = assessRisk({ ...base, sex, heightCm, age, pace, activity }, noRisk);
+              expect(r.reasons, `${sex} ${heightCm} cm ${age} év ${pace} ${activity}`).toEqual([]);
+              checked++;
+            }
+    expect(checked).toBe(3 * 11 * 4 * 2 * 3);
+    // The same goal is stopped only by another part of the profile – and the reason says which, with its numbers.
+    expect(assessRisk({ ...base, heightCm: 145 }, noRisk).reasons).toEqual(["A testtömegindexed (BMI 40,4) 40 vagy több, ezért az étrendedet orvossal érdemes egyeztetni."]);
+    expect(assessRisk({ ...base, heightCm: 205 }, noRisk).reasons).toEqual(["A célsúlyod (75 kg, BMI 17,8) a normál tartomány alatt van."]);
+    expect(assessRisk({ ...base, age: 17 }, noRisk).risk).toBe(true);
+    expect(assessRisk(base, { ...noRisk, chronicDisease: true }).risk).toBe(true);
+  });
+
+  it("a ténylegesen kockázatos célok továbbra is blokkolva: a testsúly ötödénél nagyobb fogyás, normál alatti célsúly", () => {
+    expect(assessRisk({ ...profile, heightCm: 180, weightKg: 100, targetWeightKg: 75 }, noRisk).reasons).toEqual([
+      "A kitűzött fogyás a jelenlegi testsúlyod 25%-a (100 → 75 kg). A testsúly ötödénél nagyobb fogyást orvosi felügyelettel érdemes megtervezni.",
+    ]);
+    // Exactly a fifth is still accepted; a little more is not.
+    expect(assessRisk({ ...profile, heightCm: 180, weightKg: 100, targetWeightKg: 80 }, noRisk).risk).toBe(false);
+    expect(assessRisk({ ...profile, heightCm: 180, weightKg: 100, targetWeightKg: 79.5 }, noRisk).risk).toBe(true);
+    expect(assessRisk({ ...profile, heightCm: 170, weightKg: 60, targetWeightKg: 52 }, noRisk).reasons).toEqual(["A célsúlyod (52 kg, BMI 18) a normál tartomány alatt van."]);
+  });
+
+  it("várható ütem és időtartam: a napi hiány legfeljebb 500 kcal, így heti ~0,45 kg fölé nem megy; a nagyobb cél csak hosszabb", () => {
+    const man: ProfileInput = { ...profile, sex: "ferfi", age: 35, heightCm: 178, weightKg: 85, targetWeightKg: 75, pace: "kozepes", activity: "enyhe" };
+    const t = computeTargets(man);
+    if (!t.ok) throw new Error(t.reason);
+    const o = lossOutlook(man)!;
+    expect(o.deficit).toBe(t.targets.tdee - t.targets.kcal);
+    expect(o.weeklyKg).toBeCloseTo((o.deficit * 7) / 7700, 9);
+    expect(o.weeks).toBe(Math.ceil(10 / o.weeklyKg));
+    expect(lossOutlook({ ...man, targetWeightKg: 65 })!.weeklyKg).toBeCloseTo(o.weeklyKg, 9); // twice the goal: same pace, longer
+    expect(lossOutlook({ ...man, goal: "tartas", targetWeightKg: null })).toBeNull();
+    expect(lossOutlook(man, { tdee: 2500, kcal: 2000 })).toEqual({ deficit: 500, weeklyKg: 500 / 1100, weeks: Math.ceil(10 / (500 / 1100)) });
+    // Over every valid adult profile shape the formula's pace stays within 1 % of the body weight a week.
+    for (const sex of ["no", "ferfi"] as const)
+      for (let weightKg = 50; weightKg <= 150; weightKg += 10)
+        for (const heightCm of [155, 170, 185])
+          for (const activity of ["ulo", "nagyon_aktiv"] as const) {
+            const out = lossOutlook({ ...man, sex, weightKg, heightCm, activity, pace: "kozepes", targetWeightKg: null });
+            if (out) expect(out.weeklyKg).toBeLessThanOrEqual(weightKg * MAX_WEEKLY_LOSS_SHARE);
+          }
   });
 
   it("étkezések és arányok 3, 4 és 5 étkezésnél", () => {

@@ -132,9 +132,47 @@ export interface RiskResult {
   needsSevereMarking: boolean;
 }
 
+/** Hungarian number for the guest: at most one decimal, decimal comma. */
+const hu = (n: number, digits = 1) => n.toLocaleString("hu-HU", { maximumFractionDigits: digits });
+
+/** About 7 700 kcal per kilogram of body weight lost: the usual estimate for the expected pace. */
+const KCAL_PER_KG = 7700;
+/** The fastest weekly loss accepted without supervision: 1 % of the body weight a week. */
+export const MAX_WEEKLY_LOSS_SHARE = 0.01;
+
+export interface LossOutlook {
+  /** The daily energy deficit of the targets (kcal). */
+  deficit: number;
+  /** The expected loss per week from that deficit (kg). */
+  weeklyKg: number;
+  /** Weeks to the target weight at that pace; null without a target weight. */
+  weeks: number | null;
+}
+
+/**
+ * A weight-loss goal's expected pace and duration, from the targets' own deficit (TDEE − daily kcal).
+ * The deficit is capped (at most 500 kcal a day, never under the floor), so a larger goal only takes
+ * longer: it never makes the pace faster. Informative, and the base of the pace check in assessRisk.
+ * `stored`: the targets saved with the profile (the hub shows those); otherwise they are computed.
+ */
+export function lossOutlook(p: ProfileInput, stored?: { tdee: number; kcal: number }): LossOutlook | null {
+  if (p.goal !== "fogyas") return null;
+  let t = stored;
+  if (!t) {
+    const c = computeTargets(p);
+    if (!c.ok) return null;
+    t = c.targets;
+  }
+  const deficit = Math.max(0, t.tdee - t.kcal);
+  const weeklyKg = (deficit * 7) / KCAL_PER_KG;
+  const weeks = p.targetWeightKg !== null && weeklyKg > 0 ? Math.ceil((p.weightKg - p.targetWeightKg) / weeklyKg) : null;
+  return { deficit, weeklyKg, weeks };
+}
+
 /**
  * Risk signals (3.5): any screening answer (but anaphylaxis), a minor, a BMI below 18.5 or from 40, or an
- * unrealistic goal (a target weight under BMI 18.5, or a loss of more than a fifth of the body weight).
+ * unrealistic goal: a target weight under BMI 18.5, a loss of more than a fifth of the body weight, or a
+ * pace faster than 1 % of the body weight a week. Each reason names the numbers that raised it.
  * On risk no personalised plan is made automatically.
  */
 export function assessRisk(p: ProfileInput, s: Screening): RiskResult {
@@ -144,11 +182,21 @@ export function assessRisk(p: ProfileInput, s: Screening): RiskResult {
   }
   if (p.age < 18) reasons.push("18 év alatt nem készítünk automatikus étrendet.");
   const bmi = bmiOf(p.weightKg, p.heightCm);
-  if (bmi < 18.5) reasons.push("A testtömegindexed (BMI) alacsony, ezért automatikus étrendet nem készítünk.");
-  if (bmi >= 40) reasons.push("A testtömegindexed (BMI) alapján az étrendedet orvossal érdemes egyeztetni.");
+  if (bmi < 18.5) reasons.push(`A testtömegindexed (BMI ${hu(bmi)}) alacsony, ezért automatikus étrendet nem készítünk.`);
+  if (bmi >= 40) reasons.push(`A testtömegindexed (BMI ${hu(bmi)}) 40 vagy több, ezért az étrendedet orvossal érdemes egyeztetni.`);
   if (p.targetWeightKg !== null) {
-    if (bmiOf(p.targetWeightKg, p.heightCm) < 18.5) reasons.push("A célsúlyod a normál tartomány alatt van.");
-    if (p.targetWeightKg < p.weightKg * 0.8) reasons.push("A kitűzött fogyás nagyon nagy – ezt orvosi felügyelettel érdemes megtervezni.");
+    const targetBmi = bmiOf(p.targetWeightKg, p.heightCm);
+    if (targetBmi < 18.5) reasons.push(`A célsúlyod (${hu(p.targetWeightKg)} kg, BMI ${hu(targetBmi)}) a normál tartomány alatt van.`);
+    if (p.targetWeightKg < p.weightKg * 0.8) {
+      const share = Math.round((100 * (p.weightKg - p.targetWeightKg)) / p.weightKg);
+      reasons.push(
+        `A kitűzött fogyás a jelenlegi testsúlyod ${share}%-a (${hu(p.weightKg)} → ${hu(p.targetWeightKg)} kg). A testsúly ötödénél nagyobb fogyást orvosi felügyelettel érdemes megtervezni.`,
+      );
+    }
+  }
+  const outlook = lossOutlook(p);
+  if (outlook && outlook.weeklyKg > p.weightKg * MAX_WEEKLY_LOSS_SHARE) {
+    reasons.push(`A tervezett fogyási ütem (heti kb. ${hu(outlook.weeklyKg, 2)} kg) gyorsabb a testsúlyod heti 1%-ánál.`);
   }
   return { risk: reasons.length > 0, reasons, needsSevereMarking: s.anaphylaxis };
 }

@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/Notice";
 import { redirect } from "next/navigation";
 import { ConsentForm, GenerateForm, OrderOnlyForm, PathChooser } from "@/components/ai/AiForms";
 import { formatDateRange } from "@/lib/format";
-import { ACTIVITY_LABEL, DIET_STYLE_LABEL, GOAL_LABEL, PACE_LABEL } from "@/lib/ai-planner/targets";
+import { ACTIVITY_LABEL, DIET_STYLE_LABEL, GOAL_LABEL, lossOutlook, PACE_LABEL } from "@/lib/ai-planner/targets";
 import { todayIso } from "@/lib/ordering/calendar";
 import { liveCustomer } from "@/server/auth/session";
 import { getAiStatus } from "@/server/dal/ai-plan";
@@ -160,6 +160,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                   Becsült alapanyagcsere {p.targets.bmr} kcal, napi energiaigény {p.targets.tdee} kcal (Mifflin–St Jeor-képlet, aktivitási szorzóval).
                   Tájékoztató érték, nem orvosi ajánlás.
                 </p>
+                <LossPace p={p} />
               </>
             )}
           </div>
@@ -205,5 +206,19 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         </section>
       </div>
     </Screen>
+  );
+}
+
+/** Weight loss: the pace the targets' deficit gives, and the weeks to the target weight (informative). */
+function LossPace({ p }: { p: NonNullable<Awaited<ReturnType<typeof getAiStatus>>["profile"]> }) {
+  const o = lossOutlook(p, p.targets);
+  if (!o || o.weeklyKg <= 0) return null;
+  const kg = o.weeklyKg.toLocaleString("hu-HU", { maximumFractionDigits: 2 });
+  return (
+    <p className="mt-2 type-small text-muted" data-loss-pace>
+      Várható ütem: napi {o.deficit} kcal energiahiány, heti kb. {kg} kg
+      {o.weeks !== null ? `; a célsúly nagyjából ${o.weeks} hét alatt érhető el` : ""}. A napi hiány legfeljebb 500 kcal, így nagyobb cél csak hosszabb
+      időt jelent, gyorsabb fogyást nem.
+    </p>
   );
 }
