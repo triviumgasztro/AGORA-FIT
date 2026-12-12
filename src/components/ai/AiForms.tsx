@@ -20,6 +20,30 @@ function useSubmit(formAction: (d: FormData) => void) {
 export const AI_CONSENT_TEXT =
   "Hozzájárulok, hogy az AGORA FIT a megadott adataim (életkor, testméretek, cél, aktivitás, étkezési szokások, allergiák) alapján automatikus, szabályalapú étrendtervezővel állítson össze étrendet. Az adatok nem kerülnek külső szolgáltatóhoz; a hozzájárulást bármikor visszavonhatom.";
 
+/**
+ * Leaving the own-diet path for ordering only (no questionnaire then). A real path change, so the guest
+ * screens open again; the planner can be chosen again any time.
+ */
+export function OrderOnlyForm({ label = "Inkább csak ételt rendelek" }: { label?: string }) {
+  const [state, formAction, pending] = useActionState(choosePathAction, null);
+  const onSubmit = useSubmit(formAction);
+  return (
+    <form onSubmit={onSubmit} className="flex flex-col gap-2" data-order-only>
+      <input type="hidden" name="path" value="rendeles" />
+      <div>
+        <Button type="submit" variant="ghost" disabled={pending}>
+          {pending ? "Átváltás…" : label}
+        </Button>
+      </div>
+      {state && !state.ok && (
+        <p role="alert" className="type-small text-danger">
+          {state.error}
+        </p>
+      )}
+    </form>
+  );
+}
+
 /** The three paths (trainer / own diet with the planner / ordering only), for a guest without a trainer. */
 export function PathChooser({ current }: { current: "onallo" | "rendeles" | null }) {
   const [path, setPath] = useState<string>(current ?? "onallo");
@@ -33,8 +57,8 @@ export function PathChooser({ current }: { current: "onallo" | "rendeles" | null
         checked={path === "edzoi"}
         onChange={setPath}
         icon={<Dumbbell className="size-5" strokeWidth={1.75} aria-hidden />}
-        title="Személyi edzővel dolgozom"
-        description="Az étrendedet az edződ készíti el és teszi közzé; te rendelsz belőle."
+        title="Van személyi edzőm"
+        description="Az edződtől kapott étrend alapján szeretnék étkezni."
       />
       <ChoiceCard
         name="path"
@@ -42,7 +66,7 @@ export function PathChooser({ current }: { current: "onallo" | "rendeles" | null
         checked={path === "onallo"}
         onChange={setPath}
         icon={<Sparkles className="size-5" strokeWidth={1.75} aria-hidden />}
-        title="AI segítségével szeretnék saját étrendet készíteni"
+        title="Nincs személyi edzőm, saját étrendet szeretnék"
         description="Néhány kérdés után a jóváhagyott AGORA-ételekből összeállítjuk a heti étrendedet, amit szabadon módosíthatsz."
       />
       <ChoiceCard
@@ -51,8 +75,8 @@ export function PathChooser({ current }: { current: "onallo" | "rendeles" | null
         checked={path === "rendeles"}
         onChange={setPath}
         icon={<ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden />}
-        title="Most csak rendelni szeretnék"
-        description="Étrend nélkül, közvetlenül az étlapról rendelsz. Később bármikor készíthetsz saját étrendet."
+        title="Csak ételt szeretnék rendelni"
+        description="Étrend és kérdőív nélkül, közvetlenül az étlapról rendelsz. Később bármikor készíthetsz saját étrendet."
       />
       {path === "edzoi" && (
         <Notice tone="info" title="Edzőhöz kapcsolódás">

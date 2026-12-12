@@ -3,10 +3,10 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { Notice } from "@/components/ui/Notice";
+import { OrderOnlyForm } from "@/components/ai/AiForms";
 import { ProfileWizard } from "@/components/ai/ProfileWizard";
-import { ALLERGEN_LABEL, SEVERITY_LABEL } from "@/lib/admin-labels";
 import { liveCustomer } from "@/server/auth/session";
-import { getAiStatus } from "@/server/dal/ai-plan";
+import { getAiStatus, listPlannerDishes } from "@/server/dal/ai-plan";
 import { getMyHealthProfile } from "@/server/dal/allergies";
 
 export const metadata: Metadata = { title: "Céljaim – kérdőív" };
@@ -24,24 +24,22 @@ export default async function QuestionnairePage() {
     );
   }
   await connection();
-  const [s, health] = await Promise.all([getAiStatus(live.db, live.user), getMyHealthProfile(live.db, live.user)]);
+  const [s, health, dishes] = await Promise.all([getAiStatus(live.db, live.user), getMyHealthProfile(live.db, live.user), listPlannerDishes(live.db, live.user)]);
   // The questionnaire belongs to self-service planning with consent; the hub explains the other cases.
   if (s.hasTrainer || s.path !== "onallo" || !s.consent) redirect("/etrend-tervezo");
-  const recorded = Object.entries(health.allergies) as [keyof typeof ALLERGEN_LABEL, keyof typeof SEVERITY_LABEL][];
-  const summary = [
-    recorded.map(([a, sev]) => `${ALLERGEN_LABEL[a].split(" ")[0].toLowerCase()} (${SEVERITY_LABEL[sev]})`).join(", "),
-    health.dislikes.length ? `${health.dislikes.length} kerülendő alapanyag` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ") || "Nem adtál meg allergiát, intoleranciát vagy kerülendő alapanyagot.";
   const p = s.profile;
   return (
     <Screen className="max-w-2xl">
       <ScreenHeader
-        back={BACK}
+        // The first time it is required (the guest screens wait for it): back to the account, not to the hub.
+        back={p ? BACK : { href: "/profil", label: "Fiók" }}
         eyebrow="Személyes adat · bizalmasan kezeljük"
         title={p ? "Adataim módosítása" : "Kérdőív"}
-        description="A válaszaid alapján számoljuk ki a napi energia- és makrotápanyag-céljaidat."
+        description={
+          p
+            ? "A válaszaid alapján számoljuk ki a napi energia- és makrotápanyag-céljaidat."
+            : "A saját étrendedhez ez a kérdőív szükséges: a válaszaid alapján számoljuk ki a napi energia- és makrotápanyag-céljaidat."
+        }
       />
       <ProfileWizard
         initial={
@@ -61,12 +59,22 @@ export default async function QuestionnairePage() {
                 mealsPerDay: p.mealsPerDay,
                 dietStyle: p.dietStyle,
                 likedCategories: p.likedCategories,
+                sports: p.sports,
+                dislikedRecipes: p.dislikedRecipes,
               }
             : null
         }
+        startGoal={s.startGoal}
         categories={s.categories}
-        allergySummary={summary}
+        dishes={dishes}
+        health={{ allergies: health.allergies, dislikes: health.dislikes, ingredients: health.ingredients, consent: health.consent !== null }}
       />
+      {!p && (
+        <div className="mt-10 border-t border-sand-200 pt-6">
+          <p className="mb-2 type-small text-muted">Mégsem kérsz saját étrendet? Kérdőív nélkül is rendelhetsz az étlapról.</p>
+          <OrderOnlyForm label="Csak ételt szeretnék rendelni" />
+        </div>
+      )}
     </Screen>
   );
 }

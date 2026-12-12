@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { liveCustomer } from "@/server/auth/session";
 import * as ai from "@/server/dal/ai-plan";
+import { parseHealthInput, type HealthInput } from "@/server/dal/allergies";
+import { getOnboarding } from "@/server/dal/onboarding";
 import type { ProfileErrors, ProfileInput, Screening } from "@/lib/ai-planner/targets";
 
 /*
@@ -42,7 +44,9 @@ export async function choosePathAction(_prev: ActionState, data: FormData): Prom
     if (!c.ok) return { ok: false, error: c.error };
   }
   refresh();
-  redirect(path === "onallo" ? "/etrend-tervezo" : "/rendeles");
+  // Own diet: the questionnaire comes first (the hub, if it is already filled in); ordering only: the menu.
+  if (path === "rendeles") redirect("/rendeles");
+  redirect((await getOnboarding(live.db, live.user)).needsQuestionnaire ? "/etrend-tervezo/kerdoiv" : "/etrend-tervezo");
 }
 
 export async function consentAction(_prev: ActionState, data: FormData): Promise<ActionState> {
@@ -53,6 +57,8 @@ export async function consentAction(_prev: ActionState, data: FormData): Promise
   const r = await ai.setAiConsent(live.db, live.user, give);
   if (!r.ok) return { ok: false, error: r.error };
   refresh();
+  // With the consent given, a guest still without a questionnaire goes straight on to it.
+  if (give && (await getOnboarding(live.db, live.user)).needsQuestionnaire) redirect("/etrend-tervezo/kerdoiv");
   return { ok: true, message: give ? "Hozzájárulás rögzítve." : "A hozzájárulást visszavontad: új étrendet nem tervezünk." };
 }
 
@@ -81,6 +87,8 @@ export async function saveProfileAction(_prev: ProfileState, data: FormData): Pr
     mealsPerDay: num(data.get("mealsPerDay")),
     dietStyle: (str(data.get("dietStyle")) || "mindenevo") as ProfileInput["dietStyle"],
     likedCategories: data.getAll("liked").map((v) => String(v)).slice(0, 20),
+    sports: str(data.get("sports")),
+    dislikedRecipes: data.getAll("disliked").map((v) => Number(v)).slice(0, 50),
   };
   const yes = (k: keyof Screening) => str(data.get(`s_${k}`)) === "igen";
   const screening: Screening = {
@@ -96,7 +104,18 @@ export async function saveProfileAction(_prev: ProfileState, data: FormData): Pr
     (k) => !["igen", "nem"].includes(str(data.get(`s_${k}`))),
   );
   if (unanswered) return { ok: false, errors: { form: "Válaszolj minden egészségügyi kérdésre (igen vagy nem)." } };
-  const r = await ai.saveAiProfile(live.db, live.user, input, screening);
+  // The allergy step: the allergies page's own input (checked there again), saved in the same transaction.
+  let health: HealthInput | undefined;
+  if (str(data.get("health")) === "1") {
+    const parsed = parseHealthInput({
+      allergies: Object.fromEntries(data.getAll("allergy").map((v) => String(v).split(":"))),
+      dislikes: data.getAll("avoid").map((v) => Number(v)),
+      consent: data.get("healthConsent") === "on",
+    });
+    if (!parsed) return { ok: false, errors: { form: "Hibás allergiaadatok – nézd át az Allergiák lépést." } };
+    health = parsed;
+  }
+  const r = await ai.saveAiProfile(live.db, live.user, input, screening, health);
   if (!r.ok) return r;
   refresh();
   if (r.risk) return r;

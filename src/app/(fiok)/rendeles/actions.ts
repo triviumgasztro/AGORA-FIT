@@ -7,6 +7,7 @@ import { validateOrder } from "@/lib/ordering/validate";
 import { todayIso } from "@/lib/ordering/calendar";
 import { revalidatePath } from "next/cache";
 import { liveCustomer } from "@/server/auth/session";
+import { getOnboarding, QUESTIONNAIRE_FIRST } from "@/server/dal/onboarding";
 import { scheduleDelivery } from "@/server/notifications/schedule";
 import { placeMyOrder, quoteMyOrder, type PlaceResult, type QuoteResult } from "@/server/dal/orders";
 
@@ -87,6 +88,8 @@ export async function quoteMyOrderAction(request: unknown): Promise<QuoteResult>
 export async function placeMyOrderAction(request: unknown): Promise<PlaceResult> {
   const live = await liveCustomer();
   if (!live) return { ok: false, errors: [NO_DB], quote: null };
+  // Own (MI) diet chosen: the questionnaire comes first (the order screen itself redirects there too).
+  if ((await getOnboarding(live.db, live.user)).needsQuestionnaire) return { ok: false, errors: [QUESTIONNAIRE_FIRST], quote: null };
   const result = await placeMyOrder(live.db, live.user, request);
   if (result.ok) {
     scheduleDelivery(live.db);

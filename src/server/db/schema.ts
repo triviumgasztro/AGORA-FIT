@@ -260,8 +260,18 @@ export const customers = pgTable("customers", {
   trainerLinkedAt: timestamp("trainer_linked_at", { withTimezone: true }),
   /** Trainer's guest or self-guided (AI) guest; null = not chosen yet (onboarding). */
   path: customerPathEnum("path"),
+  /**
+   * The trainer's name the guest gave at registration (trainer path). Only a note for AGORA: a guest is
+   * linked to a trainer by the trainer's code or invitation, or by an admin – never by this name.
+   */
+  requestedTrainerName: text("requested_trainer_name"),
+  /** The goal chosen at registration on the self-service path; the questionnaire starts from it. */
+  aiGoal: text("ai_goal").$type<"fogyas" | "tartas" | "izomepites">(),
   createdAt: created(),
-});
+}, (t) => [
+  check("customers_requested_trainer_name", sql`${t.requestedTrainerName} is null or length(${t.requestedTrainerName}) between 2 and 80`),
+  check("customers_ai_goal", sql`${t.aiGoal} is null or ${t.aiGoal} in ('fogyas', 'tartas', 'izomepites')`),
+]);
 
 export const customerTrainerHistory = pgTable("customer_trainer_history", {
   id: serial("id").primaryKey(),
@@ -1157,13 +1167,17 @@ export const aiProfiles = pgTable(
     goal: text("goal").$type<"fogyas" | "tartas" | "izomepites">().notNull(),
     pace: text("pace").$type<"lassu" | "kozepes">().notNull().default("lassu"),
     activity: text("activity").$type<"ulo" | "enyhe" | "mersekelt" | "aktiv" | "nagyon_aktiv">().notNull(),
-    workType: text("work_type").$type<"ulo" | "vegyes" | "fizikai">().notNull(),
+    workType: text("work_type").$type<"ulo" | "allo" | "vegyes" | "fizikai">().notNull(),
     trainingPerWeek: integer("training_per_week").notNull().default(0),
     trainingType: text("training_type").$type<"nincs" | "ero" | "allokepesseg" | "vegyes">().notNull().default("nincs"),
     mealsPerDay: integer("meals_per_day").notNull().default(3),
     dietStyle: text("diet_style").$type<"mindenevo" | "pescetarianus" | "vegetarianus">().notNull().default("mindenevo"),
     /** Ingredient categories the guest likes (preferred, never required). */
     likedCategories: text("liked_categories").array().notNull().default(sql`'{}'::text[]`),
+    /** The sports the guest does, in their own words (informative; the activity level drives the numbers). */
+    sports: text("sports").notNull().default(""),
+    /** Dishes (recipe ids of the MI catalogue) the guest does not like: the planner never picks them. */
+    dislikedRecipes: integer("disliked_recipes").array().notNull().default(sql`'{}'::integer[]`),
     riskFlag: boolean("risk_flag").notNull().default(false),
     riskCheckedAt: timestamp("risk_checked_at", { withTimezone: true }),
     questionnaireVersion: text("questionnaire_version").notNull(),
@@ -1187,7 +1201,8 @@ export const aiProfiles = pgTable(
     check("ai_profiles_goal", sql`${t.goal} in ('fogyas', 'tartas', 'izomepites')`),
     check("ai_profiles_pace", sql`${t.pace} in ('lassu', 'kozepes')`),
     check("ai_profiles_activity", sql`${t.activity} in ('ulo', 'enyhe', 'mersekelt', 'aktiv', 'nagyon_aktiv')`),
-    check("ai_profiles_work", sql`${t.workType} in ('ulo', 'vegyes', 'fizikai')`),
+    check("ai_profiles_work", sql`${t.workType} in ('ulo', 'allo', 'vegyes', 'fizikai')`),
+    check("ai_profiles_sports", sql`length(${t.sports}) <= 200`),
     check("ai_profiles_training", sql`${t.trainingPerWeek} between 0 and 14`),
     check("ai_profiles_training_type", sql`${t.trainingType} in ('nincs', 'ero', 'allokepesseg', 'vegyes')`),
     check("ai_profiles_meals", sql`${t.mealsPerDay} between 3 and 5`),

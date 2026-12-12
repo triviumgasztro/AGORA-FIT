@@ -5,7 +5,8 @@ import { ArrowRight, CalendarRange, PencilLine } from "lucide-react";
 import { Screen, ScreenHeader, SectionTitle } from "@/components/app/Screen";
 import { ButtonLink } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
-import { ConsentForm, GenerateForm, PathChooser } from "@/components/ai/AiForms";
+import { redirect } from "next/navigation";
+import { ConsentForm, GenerateForm, OrderOnlyForm, PathChooser } from "@/components/ai/AiForms";
 import { formatDateRange } from "@/lib/format";
 import { ACTIVITY_LABEL, DIET_STYLE_LABEL, GOAL_LABEL, PACE_LABEL } from "@/lib/ai-planner/targets";
 import { todayIso } from "@/lib/ordering/calendar";
@@ -93,29 +94,15 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
         </Notice>
         <ConsentForm give />
         <div className="mt-6">
-          <ButtonLink href="/rendeles" variant="ghost">
-            Inkább csak rendelek
-          </ButtonLink>
+          <OrderOnlyForm label="Inkább csak rendelek" />
         </div>
       </Screen>
     );
   }
 
   const p = s.profile;
-  if (!p) {
-    return (
-      <Screen className="max-w-2xl">
-        {header}
-        <Notice tone="rule" className="mb-5">
-          Pár perc az egész: alapadatok, cél, mozgás, étkezési szokások és néhány egészségügyi kérdés. Később bármikor módosíthatod.
-        </Notice>
-        <ButtonLink href="/etrend-tervezo/kerdoiv" data-start-questionnaire>
-          Kérdőív kitöltése
-          <ArrowRight className="size-[18px]" strokeWidth={1.75} aria-hidden />
-        </ButtonLink>
-      </Screen>
-    );
-  }
+  // Own diet chosen, consent given, no questionnaire yet: the questionnaire itself (it is required).
+  if (!p) redirect("/etrend-tervezo/kerdoiv");
 
   const draft = s.plans.find((d) => d.status === "piszkozat");
   const active = s.plans.filter((d) => d.status === "jovahagyva");

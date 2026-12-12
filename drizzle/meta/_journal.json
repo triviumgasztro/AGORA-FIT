@@ -85,6 +85,13 @@
       "when": 1797031587861,
       "tag": "0011_ai_etrend",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797080546418,
+      "tag": "0012_regisztracio_kerdoiv",
+      "breakpoints": true
     }
   ]
 }

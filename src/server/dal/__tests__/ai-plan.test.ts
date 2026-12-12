@@ -12,6 +12,8 @@ import * as A from "@/server/dal/admin-orders";
 import * as T from "@/server/dal/trainer-diets";
 import * as K from "@/server/dal/admin-kinalat";
 import * as AI from "@/server/dal/admin-ai";
+import { getOnboarding } from "@/server/dal/onboarding";
+import { sendInvite } from "@/server/dal/trainer";
 import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
 import type { ProfileInput, Screening } from "@/lib/ai-planner/targets";
 import type { MealSlot } from "@/lib/types";
@@ -26,7 +28,7 @@ let conn: Connection;
 const PASSWORD = "demo-jelszo-123";
 const today = todayIso(Date.now());
 const d = (n: number) => addDays(today, n);
-const u = {} as Record<"self" | "other" | "order" | "bence" | "reka" | "admin" | "trainer", AuthUser>;
+const u = {} as Record<"self" | "other" | "order" | "bence" | "reka" | "admin" | "trainer" | "kata", AuthUser>;
 
 async function login(email: string) {
   const r = await authenticate(conn.db, email, PASSWORD);
@@ -103,38 +105,101 @@ beforeAll(async () => {
   u.reka = await login("nagy.reka@example.hu");
   u.admin = await login("admin@example.hu");
   u.trainer = await login("szabo.daniel@example.hu");
+  u.kata = await login("molnar.kata@example.hu");
 }, 120_000);
 
 afterAll(async () => {
   await conn?.close();
 });
 
+const customerOf = async (email: string) =>
+  (
+    await sys(sql`select c.id, c.path::text as path, c.trainer_id, c.trainer_code_id, c.requested_trainer_name, c.ai_goal
+      from customers c join users us on us.id = c.user_id where us.email = ${email}`)
+  )[0];
+
 describe("1. regisztráció a három út egyikével", () => {
-  it("önálló (MI-) út: hozzájárulás nélkül nem, vele igen – az út és a hozzájárulás rögzül, edző nem rendelődik hozzá", async () => {
-    const missing = await registerCustomer(conn.db, reg("onallo.nincs@teszt.hu", { path: "onallo" }));
+  it("B) saját étrend: cél és hozzájárulás kell; a cél rögzül, és a kérdőív kötelező (nem kerülhető meg)", async () => {
+    const missing = await registerCustomer(conn.db, reg("onallo.nincs@teszt.hu", { path: "onallo", goal: "fogyas" }));
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.errors.acceptAiPlanning).toBeTruthy();
+    const noGoal = await registerCustomer(conn.db, reg("onallo.nincs@teszt.hu", { path: "onallo", acceptAiPlanning: true }));
+    expect(noGoal.ok).toBe(false);
+    if (!noGoal.ok) expect(noGoal.errors.goal).toBe("Válaszd ki a célodat.");
 
-    const r = await registerCustomer(conn.db, reg("onallo@teszt.hu", { path: "onallo", acceptAiPlanning: true }));
-    expect(r.ok).toBe(true);
+    const r = await registerCustomer(conn.db, reg("onallo@teszt.hu", { path: "onallo", acceptAiPlanning: true, goal: "fogyas" }));
+    expect(r).toMatchObject({ ok: true, linked: false });
     u.self = await login("onallo@teszt.hu");
-    const [c] = await sys(sql`select c.path::text as path, c.trainer_id from customers c join users us on us.id = c.user_id where us.email = 'onallo@teszt.hu'`);
-    expect(c).toEqual({ path: "onallo", trainer_id: null });
+    expect(await customerOf("onallo@teszt.hu")).toMatchObject({ path: "onallo", trainer_id: null, ai_goal: "fogyas", requested_trainer_name: null });
     const consents = await sys(sql`select k.kind::text as kind from consents k join users us on us.id = k.user_id where us.email = 'onallo@teszt.hu' order by kind`);
     expect(consents.map((x) => x.kind)).toContain("mi_tervezes");
+    // Until the questionnaire is saved, the guest screens send the guest to it; the questionnaire starts from the goal.
+    expect(await getOnboarding(conn.db, u.self)).toMatchObject({ path: "onallo", hasTrainer: false, needsQuestionnaire: true });
+    expect((await ai.getAiStatus(conn.db, u.self, today)).startGoal).toBe("fogyas");
   });
 
-  it("edzői út csak ajánlói kóddal; csak rendelés út; a második önálló vendég", async () => {
-    const noCode = await registerCustomer(conn.db, reg("edzoi.nincs@teszt.hu", { path: "edzoi" }));
-    expect(noCode.ok).toBe(false);
-    if (!noCode.ok) expect(noCode.errors.trainerCode).toBeTruthy();
+  it("A) edzői út: az edző neve kötelező; kód és meghívó nélkül nem kapcsolunk össze – csak feljegyezzük a nevet", async () => {
+    const noName = await registerCustomer(conn.db, reg("edzoi.nev@teszt.hu", { path: "edzoi" }));
+    expect(noName.ok).toBe(false);
+    if (!noName.ok) expect(noName.errors.trainerName).toBe("Add meg a személyi edződ nevét.");
 
-    expect((await registerCustomer(conn.db, reg("csakrendel@teszt.hu", { path: "rendeles" }))).ok).toBe(true);
+    // The name of an existing trainer alone links no one.
+    const r = await registerCustomer(conn.db, reg("edzoi.nev@teszt.hu", { path: "edzoi", trainerName: "Szabó Dániel" }));
+    expect(r).toMatchObject({ ok: true, linked: false });
+    expect(await customerOf("edzoi.nev@teszt.hu")).toMatchObject({ path: "edzoi", trainer_id: null, requested_trainer_name: "Szabó Dániel", ai_goal: null });
+    const guest = await login("edzoi.nev@teszt.hu");
+    expect(await getOnboarding(conn.db, guest)).toMatchObject({ path: "edzoi", hasTrainer: false, requestedTrainerName: "Szabó Dániel", needsQuestionnaire: false });
+    // No trainer sees the guest, and the guest cannot pick the planner's trainer-free questionnaire as a trainer path.
+    for (const tr of [u.trainer, u.kata]) {
+      expect(await raw(contextOf(tr), sql`select id from customers where id = ${(await customerOf("edzoi.nev@teszt.hu")).id}`)).toHaveLength(0);
+    }
+  });
+
+  it("A) edzői út: kóddal, illetve az edző meghívója alapján összekapcsolja – csak a meghívó edzővel; más edző nem látja", async () => {
+    const withCode = await registerCustomer(conn.db, reg("edzoi.kod@teszt.hu", { path: "edzoi", trainerName: "Molnár Kata", trainerCode: "molnar-k-25" }));
+    expect(withCode).toMatchObject({ ok: true, linked: true });
+    const [kata] = await sys(sql`select t.id from trainers t join users us on us.id = t.user_id where us.email = 'molnar.kata@example.hu'`);
+    const [szabo] = await sys(sql`select t.id from trainers t join users us on us.id = t.user_id where us.email = 'szabo.daniel@example.hu'`);
+    expect(await customerOf("edzoi.kod@teszt.hu")).toMatchObject({ path: "edzoi", trainer_id: kata.id });
+
+    // Invited by one trainer: linked to that trainer, whatever name was typed (the invitation is the trainer's own act).
+    expect((await sendInvite(conn.db, u.trainer, "meghivott@teszt.hu", "https://preview.example.hu")).ok).toBe(true);
+    const invited = await registerCustomer(conn.db, reg("Meghivott@Teszt.hu", { path: "edzoi", trainerName: "Dani" }));
+    expect(invited).toMatchObject({ ok: true, linked: true });
+    const c = await customerOf("meghivott@teszt.hu");
+    expect(c).toMatchObject({ path: "edzoi", trainer_id: szabo.id, requested_trainer_name: "Dani" });
+    expect(c.trainer_code_id).not.toBeNull();
+    const [hist] = await sys(sql`select source::text as source, reason, to_trainer_id from customer_trainer_history where customer_id = ${c.id}`);
+    expect(hist).toEqual({ source: "kod", reason: "Regisztráció edzői meghívó alapján", to_trainer_id: szabo.id });
+    // The inviting trainer sees the guest; the other trainer does not.
+    expect(await raw(contextOf(u.trainer), sql`select id from customers where id = ${c.id}`)).toHaveLength(1);
+    expect(await raw(contextOf(u.kata), sql`select id from customers where id = ${c.id}`)).toHaveLength(0);
+
+    // Invited by two trainers: only the one whose name the guest gave (accents, case and word order do not matter).
+    for (const tr of [u.trainer, u.kata]) {
+      expect((await sendInvite(conn.db, tr, "ket.meghivo@teszt.hu", "https://preview.example.hu")).ok).toBe(true);
+      expect((await sendInvite(conn.db, tr, "harom.meghivo@teszt.hu", "https://preview.example.hu")).ok).toBe(true);
+    }
+    expect(await registerCustomer(conn.db, reg("ket.meghivo@teszt.hu", { path: "edzoi", trainerName: "kata molnar" }))).toMatchObject({ ok: true, linked: true });
+    expect(await customerOf("ket.meghivo@teszt.hu")).toMatchObject({ trainer_id: kata.id });
+    expect(await registerCustomer(conn.db, reg("harom.meghivo@teszt.hu", { path: "edzoi", trainerName: "Kovács Péter" }))).toMatchObject({ ok: true, linked: false });
+    expect(await customerOf("harom.meghivo@teszt.hu")).toMatchObject({ trainer_id: null, requested_trainer_name: "Kovács Péter" });
+
+    // An invitation does not link a guest who chose another path.
+    expect((await sendInvite(conn.db, u.trainer, "mas.ut@teszt.hu", "https://preview.example.hu")).ok).toBe(true);
+    expect(await registerCustomer(conn.db, reg("mas.ut@teszt.hu", { path: "rendeles" }))).toMatchObject({ ok: true, linked: false });
+    expect(await customerOf("mas.ut@teszt.hu")).toMatchObject({ path: "rendeles", trainer_id: null });
+  });
+
+  it("C) csak rendelés: nincs kérdőív, nincs MI-hozzájárulás; a második önálló vendég", async () => {
+    expect(await registerCustomer(conn.db, reg("csakrendel@teszt.hu", { path: "rendeles" }))).toMatchObject({ ok: true, linked: false });
     u.order = await login("csakrendel@teszt.hu");
-    const [c] = await sys(sql`select c.path::text as path from customers c join users us on us.id = c.user_id where us.email = 'csakrendel@teszt.hu'`);
-    expect(c.path).toBe("rendeles");
+    expect(await customerOf("csakrendel@teszt.hu")).toMatchObject({ path: "rendeles", trainer_id: null, ai_goal: null });
+    expect(await getOnboarding(conn.db, u.order)).toMatchObject({ path: "rendeles", needsQuestionnaire: false });
+    const consents = await sys(sql`select k.kind::text as kind from consents k join users us on us.id = k.user_id where us.email = 'csakrendel@teszt.hu'`);
+    expect(consents.map((x) => x.kind)).not.toContain("mi_tervezes");
 
-    expect((await registerCustomer(conn.db, reg("masik.onallo@teszt.hu", { path: "onallo", acceptAiPlanning: true }))).ok).toBe(true);
+    expect((await registerCustomer(conn.db, reg("masik.onallo@teszt.hu", { path: "onallo", acceptAiPlanning: true, goal: "izomepites" }))).ok).toBe(true);
     u.other = await login("masik.onallo@teszt.hu");
   });
 });
@@ -184,6 +249,71 @@ describe("2. kérdőív, kockázatszűrés", () => {
     await expect(
       raw(contextOf(u.bence), sql`insert into diets (customer_id, title, valid_from, valid_to, status, source) values (app_customer_id(), 'x', ${d(2)}, ${d(8)}, 'piszkozat', 'ai')`),
     ).rejects.toThrow(/row-level security|sorszint/);
+  });
+});
+
+describe("2b. a kérdőív új kérdései (álló munka, sport, nem kedvelt ételek, allergiák)", () => {
+  it("egy tranzakcióban menti a profilt és az allergiákat; ismeretlen étel kimarad; kitöltés után nincs kapu", async () => {
+    expect((await registerCustomer(conn.db, reg("kerdoiv@teszt.hu", { path: "onallo", acceptAiPlanning: true, goal: "tartas" }))).ok).toBe(true);
+    const g = await login("kerdoiv@teszt.hu");
+    const dishes = await ai.listPlannerDishes(conn.db, g);
+    expect(dishes.length).toBeGreaterThan(5);
+    // Only the own-diet path sees the dish names: not the ordering-only guest, not a trainer's guest.
+    expect(await ai.listPlannerDishes(conn.db, u.order)).toHaveLength(0);
+    expect(await ai.listPlannerDishes(conn.db, u.bence)).toHaveLength(0);
+    const r = await ai.saveAiProfile(
+      conn.db,
+      g,
+      { ...profile, workType: "allo", sports: "futás, úszás", dislikedRecipes: [dishes[0].id, 999_999] },
+      { ...noRisk, anaphylaxis: true },
+      { allergies: { zeller: "sulyos", mustar: "intolerancia" }, dislikes: [], consent: false },
+    );
+    expect(r).toMatchObject({ ok: true, risk: false });
+    const c = await customerOf("kerdoiv@teszt.hu");
+    const [row] = await sys(sql`select work_type, sports, disliked_recipes, questionnaire_version from ai_profiles where customer_id = ${c.id}`);
+    expect(row).toEqual({ work_type: "allo", sports: "futás, úszás", disliked_recipes: [dishes[0].id], questionnaire_version: "mi-kerdoiv-2026-12-v2" });
+    const al = await sys(sql`select allergen::text as allergen, severity::text as severity from customer_allergies where customer_id = ${c.id} order by allergen`);
+    expect(al).toEqual(expect.arrayContaining([{ allergen: "zeller", severity: "sulyos" }]));
+    expect(await getOnboarding(conn.db, g)).toMatchObject({ needsQuestionnaire: false });
+    // Editable later: the same questions, the saved answers come back.
+    expect((await ai.getAiStatus(conn.db, g, today)).profile).toMatchObject({ workType: "allo", sports: "futás, úszás", dislikedRecipes: [dishes[0].id] });
+  });
+
+  it("hibás válasznál semmi nem mentődik – az allergiák sem (visszagörgetés)", async () => {
+    expect((await registerCustomer(conn.db, reg("kerdoiv2@teszt.hu", { path: "onallo", acceptAiPlanning: true, goal: "fogyas" }))).ok).toBe(true);
+    const g = await login("kerdoiv2@teszt.hu");
+    // Anaphylaxis without a severe allergy: refused after the allergies were written – they are rolled back.
+    const r = await ai.saveAiProfile(conn.db, g, profile, { ...noRisk, anaphylaxis: true }, { allergies: { tej: "allergia" }, dislikes: [], consent: false });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors.form).toMatch(/súlyosként/);
+    const c = await customerOf("kerdoiv2@teszt.hu");
+    expect(await sys(sql`select 1 from customer_allergies where customer_id = ${c.id}`)).toHaveLength(0);
+    expect(await sys(sql`select 1 from ai_profiles where customer_id = ${c.id}`)).toHaveLength(0);
+    expect(await getOnboarding(conn.db, g)).toMatchObject({ needsQuestionnaire: true });
+    // A wrong work type or an over-long sports text is refused by the server (and by the database).
+    expect((await ai.saveAiProfile(conn.db, g, { ...profile, workType: "uszo" as never }, noRisk)).ok).toBe(false);
+    expect((await ai.saveAiProfile(conn.db, g, { ...profile, sports: "x".repeat(201) }, noRisk)).ok).toBe(false);
+    await expect(raw(contextOf(g), sql`insert into ai_profiles (customer_id, sex, age, height_cm, weight_kg, goal, activity, work_type, questionnaire_version, formula_version)
+      values (app_customer_id(), 'no', 30, 170, 70, 'tartas', 'ulo', 'uszo', 'v', 'v')`)).rejects.toThrow(/ai_profiles_work/);
+  });
+
+  it("a nem kedvelt ételt a tervező nem választja, és csereként sem kínálja", async () => {
+    expect((await registerCustomer(conn.db, reg("nemszeret@teszt.hu", { path: "onallo", acceptAiPlanning: true, goal: "fogyas" }))).ok).toBe(true);
+    const g = await login("nemszeret@teszt.hu");
+    expect((await ai.saveAiProfile(conn.db, g, profile, noRisk)).ok).toBe(true);
+    const first = await ai.generatePlan(conn.db, g, { weeks: 1 });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const used = await sys(sql`select slot::text as slot, recipe_id from diet_meals where diet_id = ${first.value} and recipe_id is not null`);
+    const lunch = used.find((m) => m.slot === "ebed")!.recipe_id as number;
+    expect((await ai.saveAiProfile(conn.db, g, { ...profile, dislikedRecipes: [lunch] }, noRisk)).ok).toBe(true);
+    const plan = await ai.getAiPlan(conn.db, g, first.value);
+    expect((plan!.options.ebed ?? []).map((o) => o.recipeId)).not.toContain(lunch);
+    const again = await ai.generatePlan(conn.db, g, { weeks: 1 });
+    expect(again.ok).toBe(true);
+    if (!again.ok) return;
+    const now = await sys(sql`select recipe_id from diet_meals where diet_id = ${again.value}`);
+    expect(now.map((m) => m.recipe_id)).not.toContain(lunch);
   });
 });
 

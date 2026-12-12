@@ -79,6 +79,13 @@ export default async function AdminGuestPage({ params }: { params: Promise<{ id:
                 <span className="text-muted">Nincs edzője.</span>
               )}
             </p>
+            {g.requestedTrainerName && (
+              // The name the guest gave at registration: only a note – the link is made here, by an admin.
+              <p className="mb-3 text-[13.5px] text-ink-soft" data-requested-trainer>
+                Regisztrációkor megadott edző: <span className="font-medium text-ink">{g.requestedTrainerName}</span>
+                {!g.trainer && <span className="text-muted"> – ellenőrzés után rendeld hozzá.</span>}
+              </p>
+            )}
             <AdminForm op="guest.trainer" hidden={{ customerId: g.customerId }} layout="inline" submitLabel="Mentés" variant="secondary">
               <Select label="Edző" name="trainerId" defaultValue={g.trainerId ? String(g.trainerId) : ""} options={trainerOptions} className="w-48" />
               <Input label="Indoklás" name="reason" required className="w-52" placeholder="pl. vendég kérése" />

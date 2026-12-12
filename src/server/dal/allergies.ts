@@ -106,39 +106,45 @@ export function parseHealthInput(raw: unknown): HealthInput | null {
 export function saveMyHealthProfile(db: Database, user: AuthUser, raw: unknown, now: Date | number = Date.now()): Promise<SaveHealthResult> {
   const input = parseHealthInput(raw);
   if (!input) return Promise.resolve({ ok: false, errors: ["Hibás adatok."] });
-  const today = todayIso(now);
-  return run(db, user, async (tx, customerId): Promise<SaveHealthResult> => {
-    if (!(await activeConsent(tx, user.userId))) {
-      if (!input.consent) return { ok: false, errors: ["A mentéshez szükséges, hogy hozzájárulj az egészségügyi adataid kezeléséhez."] };
-      await tx.execute(sql`insert into consents (user_id, kind, version) values (${user.userId}, 'egeszsegugyi', ${CONSENT_VERSION})`);
-    }
-    if (input.dislikes.length > 0) {
-      const [known] = await tx.select({ n: sql<number>`count(*)::int` }).from(t.ingredients).where(inArray(t.ingredients.id, input.dislikes));
-      if (known.n !== input.dislikes.length) return { ok: false, errors: ["Ismeretlen alapanyag."] };
-    }
-    const before = (await futureConflicts(tx, customerId, today)).length;
+  return run(db, user, (tx, customerId) => applyHealthInput(tx, user.userId, customerId, input, todayIso(now)));
+}
 
-    const current = await tx
-      .select({ allergen: t.customerAllergies.allergen, severity: t.customerAllergies.severity })
-      .from(t.customerAllergies)
-      .where(eq(t.customerAllergies.customerId, customerId));
-    const had = new Map(current.map((c) => [c.allergen, c.severity]));
-    for (const [allergen, severity] of had) {
-      if (!input.allergies[allergen]) await tx.execute(sql`delete from customer_allergies where customer_id = ${customerId} and allergen = ${allergen}`);
-      else if (input.allergies[allergen] !== severity)
-        await tx.execute(sql`update customer_allergies set severity = ${input.allergies[allergen]}::allergy_severity, updated_at = now()
-          where customer_id = ${customerId} and allergen = ${allergen}`);
-    }
-    for (const [allergen, severity] of Object.entries(input.allergies) as [Allergen, Severity][]) {
-      if (!had.has(allergen))
-        await tx.execute(sql`insert into customer_allergies (customer_id, allergen, severity) values (${customerId}, ${allergen}::allergen, ${severity}::allergy_severity)`);
-    }
+/**
+ * The save itself, inside the caller's guest transaction (the allergies page, and the planner's
+ * questionnaire, which asks the same questions): the same consent rule and the same re-check of orders.
+ * A refusal is returned before anything is written, except the consent row (the caller rolls back).
+ */
+export async function applyHealthInput(tx: Tx, userId: number, customerId: number, input: HealthInput, today: string): Promise<SaveHealthResult> {
+  if (!(await activeConsent(tx, userId))) {
+    if (!input.consent) return { ok: false, errors: ["A mentéshez szükséges, hogy hozzájárulj az egészségügyi adataid kezeléséhez."] };
+    await tx.execute(sql`insert into consents (user_id, kind, version) values (${userId}, 'egeszsegugyi', ${CONSENT_VERSION})`);
+  }
+  if (input.dislikes.length > 0) {
+    const [known] = await tx.select({ n: sql<number>`count(*)::int` }).from(t.ingredients).where(inArray(t.ingredients.id, input.dislikes));
+    if (known.n !== input.dislikes.length) return { ok: false, errors: ["Ismeretlen alapanyag."] };
+  }
+  const before = (await futureConflicts(tx, customerId, today)).length;
 
-    const oldDislikes = new Set((await tx.select({ id: t.customerDislikes.ingredientId }).from(t.customerDislikes).where(eq(t.customerDislikes.customerId, customerId))).map((d) => d.id));
-    for (const id of oldDislikes) if (!input.dislikes.includes(id)) await tx.execute(sql`delete from customer_dislikes where customer_id = ${customerId} and ingredient_id = ${id}`);
-    for (const id of input.dislikes) if (!oldDislikes.has(id)) await tx.execute(sql`insert into customer_dislikes (customer_id, ingredient_id) values (${customerId}, ${id})`);
+  const current = await tx
+    .select({ allergen: t.customerAllergies.allergen, severity: t.customerAllergies.severity })
+    .from(t.customerAllergies)
+    .where(eq(t.customerAllergies.customerId, customerId));
+  const had = new Map(current.map((c) => [c.allergen, c.severity]));
+  for (const [allergen, severity] of had) {
+    if (!input.allergies[allergen]) await tx.execute(sql`delete from customer_allergies where customer_id = ${customerId} and allergen = ${allergen}`);
+    else if (input.allergies[allergen] !== severity)
+      await tx.execute(sql`update customer_allergies set severity = ${input.allergies[allergen]}::allergy_severity, updated_at = now()
+        where customer_id = ${customerId} and allergen = ${allergen}`);
+  }
+  for (const [allergen, severity] of Object.entries(input.allergies) as [Allergen, Severity][]) {
+    if (!had.has(allergen))
+      await tx.execute(sql`insert into customer_allergies (customer_id, allergen, severity) values (${customerId}, ${allergen}::allergen, ${severity}::allergy_severity)`);
+  }
 
-    const after = (await futureConflicts(tx, customerId, today)).length;
-    return { ok: true, conflicts: after, newConflicts: Math.max(0, after - before) };
-  });
+  const oldDislikes = new Set((await tx.select({ id: t.customerDislikes.ingredientId }).from(t.customerDislikes).where(eq(t.customerDislikes.customerId, customerId))).map((d) => d.id));
+  for (const id of oldDislikes) if (!input.dislikes.includes(id)) await tx.execute(sql`delete from customer_dislikes where customer_id = ${customerId} and ingredient_id = ${id}`);
+  for (const id of input.dislikes) if (!oldDislikes.has(id)) await tx.execute(sql`insert into customer_dislikes (customer_id, ingredient_id) values (${customerId}, ${id})`);
+
+  const after = (await futureConflicts(tx, customerId, today)).length;
+  return { ok: true, conflicts: after, newConflicts: Math.max(0, after - before) };
 }

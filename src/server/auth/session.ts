@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getDb, isDatabaseConfigured } from "@/server/db";
+import { getOnboarding } from "@/server/dal/onboarding";
 import { resolveSession, type AuthUser, type Role } from "./core";
 
 /*
@@ -76,6 +77,19 @@ export async function liveCustomer() {
   if (!isDatabaseConfigured()) return null;
   const user = await requireUser("ugyfel");
   return { db: getDb()!, user };
+}
+
+/**
+ * For the guest's everyday screens (today, week, ordering, diet upload): the signed-in guest, as
+ * liveCustomer. A guest who chose their own (MI) diet and has not filled in the questionnaire yet is sent
+ * to it first (docs/regisztracio-kerdoiv.md); the account, delivery and planner pages stay open.
+ */
+export async function liveGuest() {
+  const live = await liveCustomer();
+  if (!live) return null;
+  const onboarding = await getOnboarding(live.db, live.user);
+  if (onboarding.needsQuestionnaire) redirect("/etrend-tervezo/kerdoiv");
+  return { ...live, onboarding };
 }
 
 /** For the admin pages: the signed-in admin (or a redirect); 404 without a database. */

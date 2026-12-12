@@ -3,13 +3,13 @@ import { connection } from "next/server";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { OrderFlow } from "@/components/order/OrderFlow";
 import { LiveOrderFlow } from "@/components/order/live/LiveOrderFlow";
-import { liveCustomer } from "@/server/auth/session";
+import { liveGuest } from "@/server/auth/session";
 import { getOrderContext } from "@/server/dal/orders";
 
 export const metadata: Metadata = { title: "Rendelés" };
 
 export default async function OrderPage() {
-  const live = await liveCustomer();
+  const live = await liveGuest();
   if (live) {
     // Per request: the ordering window, the guest's diet, the menu and the prices are read now.
     await connection();

@@ -78,14 +78,17 @@ export async function registerAction(_prev: AuthFormState, data: FormData): Prom
     acceptHealthData: data.get("healthData") === "on",
     path: pathOf(text(data, "path")),
     acceptAiPlanning: data.get("aiPlanning") === "on",
+    trainerName: text(data, "trainerName"),
+    goal: (text(data, "goal") || undefined) as "fogyas" | "tartas" | "izomepites" | undefined,
   });
   if (!result.ok) return { errors: result.errors };
   scheduleDelivery(db);
   const { token, expiresAt } = await createSession(db, result.userId);
   await setSessionCookie(token, expiresAt, false);
-  // The self-service path continues with the questionnaire (the consent was given with the registration).
+  // Own diet: straight on to the questionnaire (the consent and the goal came with the registration; it
+  // cannot be skipped – see liveGuest). Ordering only: straight to the order screen. Trainer: home.
   const chosen = text(data, "path");
-  redirect(chosen === "onallo" && !text(data, "trainerCode") ? "/etrend-tervezo/kerdoiv" : HOME_OF.ugyfel);
+  redirect(chosen === "onallo" && !result.linked ? "/etrend-tervezo/kerdoiv" : chosen === "rendeles" && !result.linked ? "/rendeles" : HOME_OF.ugyfel);
 }
 
 export async function logoutAction(): Promise<void> {

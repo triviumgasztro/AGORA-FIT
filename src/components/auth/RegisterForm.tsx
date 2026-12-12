@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/Button";
 import { ChoiceCard } from "@/components/ui/ChoiceCard";
 import { Checkbox, TextField } from "@/components/ui/Field";
 import { AI_CONSENT_TEXT } from "@/components/ai/AiForms";
+import { cn } from "@/lib/cn";
+import { GOALS, GOAL_LABEL, type Goal } from "@/lib/ai-planner/targets";
 import { registerAction } from "@/app/actions/auth";
 import { EMAIL_RE, MIN_PASSWORD_LENGTH, PHONE_RE } from "@/lib/auth-rules";
 import { AuthPreviewResult } from "./AuthResult";
@@ -20,6 +22,8 @@ export function RegisterForm({ live = false, trainerCode = "" }: { live?: boolea
   const [submitted, setSubmitted] = useState(false);
   // The three paths: with a trainer (an invitation link implies it), own diet with the planner, ordering only.
   const [path, setPath] = useState<string>(trainerCode ? "edzoi" : "");
+  // Own diet: the goal is chosen here, the questionnaire (straight after registration) starts from it.
+  const [goal, setGoal] = useState<Goal | "">("");
   const [state, formAction, pending] = useActionState(registerAction, null);
   // The server checks everything again (and knows whether the e-mail or the code is taken).
   const server = state?.errors ?? {};
@@ -46,7 +50,8 @@ export function RegisterForm({ live = false, trainerCode = "" }: { live?: boolea
     if (!d.get("terms")) next.terms = "A regisztrációhoz el kell fogadnod a feltételeket.";
     if (!d.get("healthData")) next.healthData = "Az étrend feldolgozásához szükséges a hozzájárulásod.";
     if (!path) next.path = "Válaszd ki, hogyan szeretnéd használni az AGORA FIT-et.";
-    if (path === "edzoi" && !get("trainerCode")) next.trainerCode = "Add meg az edződ ajánlói kódját (az edződtől kapod).";
+    if (path === "edzoi" && get("trainerName").length < 2) next.trainerName = "Add meg a személyi edződ nevét.";
+    if (path === "onallo" && !goal) next.goal = "Válaszd ki a célodat.";
     if (path === "onallo" && !d.get("aiPlanning")) next.aiPlanning = "Az automatikus étrendtervezéshez szükséges a hozzájárulásod.";
 
     setErrors(next);
@@ -81,8 +86,8 @@ export function RegisterForm({ live = false, trainerCode = "" }: { live?: boolea
             checked={path === "edzoi"}
             onChange={setPath}
             icon={<Dumbbell className="size-5" strokeWidth={1.75} aria-hidden />}
-            title="Személyi edzővel dolgozom"
-            description="Az étrendedet az edződ készíti el; te rendelsz belőle."
+            title="Van személyi edzőm"
+            description="Az edződtől kapott étrend alapján szeretnék étkezni."
           />
           <ChoiceCard
             name="path"
@@ -90,7 +95,7 @@ export function RegisterForm({ live = false, trainerCode = "" }: { live?: boolea
             checked={path === "onallo"}
             onChange={setPath}
             icon={<Sparkles className="size-5" strokeWidth={1.75} aria-hidden />}
-            title="AI segítségével szeretnék saját étrendet készíteni"
+            title="Nincs személyi edzőm, saját étrendet szeretnék"
             description="Néhány kérdés után a jóváhagyott AGORA-ételekből összeállítjuk a heti étrendedet."
           />
           <ChoiceCard
@@ -99,20 +104,42 @@ export function RegisterForm({ live = false, trainerCode = "" }: { live?: boolea
             checked={path === "rendeles"}
             onChange={setPath}
             icon={<ShoppingBag className="size-5" strokeWidth={1.75} aria-hidden />}
-            title="Most csak rendelni szeretnék"
-            description="Étrend nélkül, közvetlenül az étlapról."
+            title="Csak ételt szeretnék rendelni"
+            description="Étrend és kérdőív nélkül, közvetlenül az étlapról."
           />
           {errors.path && <p className="type-small text-danger">{errors.path}</p>}
         </fieldset>
         {path === "edzoi" && (
-          <TextField
-            label="Személyi edzői ajánlói kód"
-            name="trainerCode"
-            defaultValue={trainerCode}
-            placeholder="pl. SZABO-D-24"
-            hint="Az edződtől kapod. Rendeléskor 10% edzői kedvezményt választhatsz."
-            error={errors.trainerCode}
-          />
+          <div className="flex flex-col gap-4" data-trainer-fields>
+            <TextField label="Személyi edző neve" name="trainerName" autoComplete="off" placeholder="pl. Szabó Dávid" error={errors.trainerName} />
+            <TextField
+              label="Edzői ajánlói vagy meghívókód (ha kaptál)"
+              name="trainerCode"
+              defaultValue={trainerCode}
+              placeholder="pl. SZABO-D-24"
+              hint="Az edződtől kapod. Ha az edződ erre az e-mail-címre küldött meghívót, kód nélkül is összekapcsolunk vele; egyébként az AGORA munkatársa teszi meg."
+              error={errors.trainerCode}
+            />
+          </div>
+        )}
+        {path === "onallo" && (
+          <fieldset className="flex flex-col gap-2" data-register-goal>
+            <legend className="mb-2 type-small font-medium text-ink-soft">Mi a célod?</legend>
+            {GOALS.map((g) => (
+              <label
+                key={g}
+                className={cn(
+                  "press flex min-h-12 cursor-pointer items-center gap-3 rounded-[var(--radius-control)] border bg-white px-4 py-2.5 type-small text-ink",
+                  goal === g ? "border-forest-800 shadow-[inset_0_0_0_1px_var(--color-forest-800)]" : "border-sand-200",
+                )}
+              >
+                <input type="radio" name="goal" value={g} checked={goal === g} onChange={() => setGoal(g)} className="accent-forest-800" />
+                {GOAL_LABEL[g]}
+              </label>
+            ))}
+            {errors.goal && <p className="type-small text-danger">{errors.goal}</p>}
+            <p className="type-small text-muted">Regisztráció után egy rövid kérdőív következik – ebből számoljuk ki a napi céljaidat.</p>
+          </fieldset>
         )}
 
         <div className="flex flex-col gap-3 rounded-lg border border-sand-200 bg-paper p-4">

@@ -18,6 +18,7 @@ import {
   slotsFor,
   validateProfile,
   type DietStyle,
+  type Goal,
   type ProfileErrors,
   type ProfileInput,
   type Screening,
@@ -42,6 +43,7 @@ import { AI_AUTHOR, AI_DIET_TITLE } from "@/lib/ai-planner/labels";
 import { assertRole } from "./access";
 import { dbMessage, fail, ok, type Result } from "./admin-common";
 import { loadPricingData, priceDish, type PricingData } from "./orders";
+import { applyHealthInput, type HealthInput } from "./allergies";
 import { guestFacts } from "./trainer";
 import { judge } from "./trainer-diets";
 
@@ -110,6 +112,8 @@ export interface AiStatus {
   plans: { id: number; status: "piszkozat" | "jovahagyva"; validFrom: string; validTo: string }[];
   /** Ingredient categories for the "liked" question (admin data). */
   categories: string[];
+  /** The goal chosen at registration (the questionnaire starts from it until a profile is saved). */
+  startGoal: Goal | null;
   hasSevereAllergy: boolean;
 }
 
@@ -141,6 +145,8 @@ const toProfileDTO = (p: typeof t.aiProfiles.$inferSelect): AiProfileDTO => ({
   mealsPerDay: p.mealsPerDay,
   dietStyle: p.dietStyle,
   likedCategories: p.likedCategories,
+  sports: p.sports,
+  dislikedRecipes: p.dislikedRecipes,
   riskFlag: p.riskFlag,
   riskCheckedAt: p.riskCheckedAt?.toISOString() ?? null,
   targets: { kcal: p.targetKcal, protein: p.targetProtein, carbs: p.targetCarbs, fat: p.targetFat, bmr: p.bmr, tdee: p.tdee },
@@ -158,7 +164,10 @@ async function myAiDiets(tx: Tx, customerId: number) {
 
 export function getAiStatus(db: Database, user: AuthUser, today = todayIso(Date.now())): Promise<AiStatus> {
   return run(db, user, async (tx, customerId) => {
-    const [me] = await tx.select({ path: t.customers.path, trainerId: t.customers.trainerId }).from(t.customers).where(eq(t.customers.id, customerId));
+    const [me] = await tx
+      .select({ path: t.customers.path, trainerId: t.customers.trainerId, aiGoal: t.customers.aiGoal })
+      .from(t.customers)
+      .where(eq(t.customers.id, customerId));
     const [p] = await tx.select().from(t.aiProfiles).where(eq(t.aiProfiles.customerId, customerId));
     const diets = await myAiDiets(tx, customerId);
     const active = diets
@@ -179,6 +188,7 @@ export function getAiStatus(db: Database, user: AuthUser, today = todayIso(Date.
         .filter((d) => d.status === "piszkozat" || (d.status === "jovahagyva" && d.validTo >= today))
         .map((d) => ({ id: d.id, status: d.status as "piszkozat" | "jovahagyva", validFrom: d.validFrom, validTo: d.validTo })),
       categories: (cats.rows as { category: string }[]).map((r) => r.category),
+      startGoal: me?.aiGoal ?? null,
       hasSevereAllergy: facts.allergies.some((a) => a.severity === "sulyos"),
     };
   });
@@ -221,7 +231,13 @@ export type ProfileSaveResult =
  * raised a risk, when, and under which questionnaire version. Changing the profile never changes a
  * saved plan or an order – the next generated plan uses the new targets.
  */
-export async function saveAiProfile(db: Database, user: AuthUser, input: ProfileInput, screening: Screening): Promise<ProfileSaveResult> {
+export async function saveAiProfile(
+  db: Database,
+  user: AuthUser,
+  input: ProfileInput,
+  screening: Screening,
+  health?: HealthInput,
+): Promise<ProfileSaveResult> {
   const errors = validateProfile(input);
   if (Object.keys(errors).length) return { ok: false, errors };
   const risk = assessRisk(input, screening);
@@ -231,15 +247,20 @@ export async function saveAiProfile(db: Database, user: AuthUser, input: Profile
     return await run(db, user, async (tx, customerId) => {
       const [me] = await tx.select({ trainerId: t.customers.trainerId }).from(t.customers).where(eq(t.customers.id, customerId));
       if (me?.trainerId != null) return { ok: false as const, errors: { form: "Edzőhöz kapcsolt fiókban az étrendet az edződ készíti." } };
+      // The questionnaire's allergy step: saved by the same rules as the allergies page, in this transaction.
+      if (health) {
+        const h = await applyHealthInput(tx, user.userId, customerId, health, todayIso(Date.now()));
+        if (!h.ok) throw new Refusal(h.errors.join(" "));
+      }
       if (risk.needsSevereMarking) {
         const facts = await guestFacts(tx, customerId);
         if (!facts.allergies.some((a) => a.severity === "sulyos")) {
-          return {
-            ok: false as const,
-            errors: { form: "Anafilaxiás reakció után előbb jelöld az allergiádat súlyosként az Allergiák és kerülendők oldalon, csak utána készítünk étrendet." },
-          };
+          throw new Refusal("Anafilaxiás reakció után jelöld az allergiádat súlyosként (Allergiák lépés), csak utána készítünk étrendet.");
         }
       }
+      // Only dishes of the MI catalogue count as disliked ones (unknown ids are dropped).
+      const known = new Set((await plannerDishes(tx)).map((r) => r.id));
+      const disliked = [...new Set(input.dislikedRecipes ?? [])].filter((id) => known.has(id));
       const targets = !risk.risk && computed.ok ? computed.targets : null;
       const values = {
         sex: input.sex,
@@ -256,6 +277,8 @@ export async function saveAiProfile(db: Database, user: AuthUser, input: Profile
         mealsPerDay: input.mealsPerDay,
         dietStyle: input.dietStyle,
         likedCategories: [...new Set(input.likedCategories)],
+        sports: (input.sports ?? "").trim(),
+        dislikedRecipes: disliked,
         riskFlag: risk.risk,
         riskCheckedAt: new Date(),
         questionnaireVersion: QUESTIONNAIRE_VERSION,
@@ -273,11 +296,11 @@ export async function saveAiProfile(db: Database, user: AuthUser, input: Profile
         const v = values;
         await tx.execute(sql`
           insert into ai_profiles (customer_id, sex, age, height_cm, weight_kg, target_weight_kg, goal, pace, activity, work_type,
-            training_per_week, training_type, meals_per_day, diet_style, liked_categories, risk_flag, risk_checked_at,
+            training_per_week, training_type, meals_per_day, diet_style, liked_categories, sports, disliked_recipes, risk_flag, risk_checked_at,
             questionnaire_version, formula_version, bmr, tdee, target_kcal, target_protein, target_carbs, target_fat)
           values (${customerId}, ${v.sex}, ${v.age}, ${v.heightCm}, ${v.weightKg}, ${v.targetWeightKg}, ${v.goal}, ${v.pace}, ${v.activity},
             ${v.workType}, ${v.trainingPerWeek}, ${v.trainingType}, ${v.mealsPerDay}, ${v.dietStyle},
-            ${pgTextArray(v.likedCategories)}::text[], ${v.riskFlag}, ${v.riskCheckedAt},
+            ${pgTextArray(v.likedCategories)}::text[], ${v.sports}, ${`{${v.dislikedRecipes.join(",")}}`}::integer[], ${v.riskFlag}, ${v.riskCheckedAt},
             ${QUESTIONNAIRE_VERSION}, ${FORMULA_VERSION}, ${v.bmr}, ${v.tdee}, ${v.targetKcal}, ${v.targetProtein}, ${v.targetCarbs}, ${v.targetFat})`);
       }
       // Filling in the questionnaire is choosing the self-service path.
@@ -289,6 +312,7 @@ export async function saveAiProfile(db: Database, user: AuthUser, input: Profile
       return { ok: true as const, risk: true as const, reasons: risk.reasons, closedPlans: closed.rows.length };
     });
   } catch (e) {
+    if (e instanceof Refusal) return { ok: false, errors: { form: e.message } };
     const message = dbMessage(e);
     if (message) return { ok: false, errors: { form: message } };
     throw e;
@@ -296,6 +320,30 @@ export async function saveAiProfile(db: Database, user: AuthUser, input: Profile
 }
 
 /* ================================================================== the dish pool */
+
+/** The approved, active dishes of the active MI catalogue, as the guest's own context sees them. */
+function miDishes(tx: Tx) {
+  return tx
+    .select({ id: t.recipes.id, name: t.recipes.name, slot: t.recipes.slot, description: t.recipes.description, position: t.catalogRecipes.position })
+    .from(t.catalogRecipes)
+    .innerJoin(t.catalogs, eq(t.catalogs.id, t.catalogRecipes.catalogId))
+    .innerJoin(t.recipes, eq(t.recipes.id, t.catalogRecipes.recipeId))
+    .where(and(eq(t.catalogs.kind, "mi"), eq(t.catalogs.active, true), eq(t.recipes.status, "jovahagyva"), eq(t.recipes.active, true)))
+    .orderBy(asc(t.catalogRecipes.position), asc(t.recipes.id));
+}
+
+/**
+ * The planner's dishes by name, for "what do you not like" – already before the first questionnaire
+ * (the database gives only ids, names and slots, and only to a guest on the own-diet path with consent).
+ */
+async function plannerDishes(tx: Tx): Promise<{ id: number; name: string; slot: Slot }[]> {
+  const r = await tx.execute(sql`select id, name, slot from app_planner_dishes()`);
+  return (r.rows as { id: number; name: string; slot: Slot }[]).map((x) => ({ id: Number(x.id), name: x.name, slot: x.slot }));
+}
+
+export function listPlannerDishes(db: Database, user: AuthUser): Promise<{ id: number; name: string; slot: Slot }[]> {
+  return run(db, user, plannerDishes);
+}
 
 interface PoolEntry extends Candidate {
   description: string;
@@ -321,14 +369,8 @@ const styleBlocks = (style: DietStyle, categories: string[]) =>
  * allergen data, no contained allergen or avoided ingredient, severe allergy only with an approved
  * assessment (the same rules as ordering: `judge`), and the diet style.
  */
-async function loadPool(tx: Tx, customerId: number, style: DietStyle): Promise<Pool> {
-  const recipes = await tx
-    .select({ id: t.recipes.id, name: t.recipes.name, slot: t.recipes.slot, description: t.recipes.description, position: t.catalogRecipes.position })
-    .from(t.catalogRecipes)
-    .innerJoin(t.catalogs, eq(t.catalogs.id, t.catalogRecipes.catalogId))
-    .innerJoin(t.recipes, eq(t.recipes.id, t.catalogRecipes.recipeId))
-    .where(and(eq(t.catalogs.kind, "mi"), eq(t.catalogs.active, true), eq(t.recipes.status, "jovahagyva"), eq(t.recipes.active, true)))
-    .orderBy(asc(t.catalogRecipes.position), asc(t.recipes.id));
+async function loadPool(tx: Tx, customerId: number, style: DietStyle, disliked: readonly number[] = []): Promise<Pool> {
+  const recipes = await miDishes(tx);
   const ids = recipes.map((r) => r.id);
   const items = ids.length
     ? await tx
@@ -364,6 +406,10 @@ async function loadPool(tx: Tx, customerId: number, style: DietStyle): Promise<P
   const pool: Pool = { bySlot: {}, byId: new Map(), blocked: new Map() };
   for (const r of recipes) {
     const lines = items.filter((i) => i.recipeId === r.id);
+    if (disliked.includes(r.id)) {
+      pool.blocked.set(r.id, "A kérdőívben megjelölted, hogy nem szereted.");
+      continue;
+    }
     if (lines.length === 0) {
       pool.blocked.set(r.id, "A receptnek nincsenek összetevői.");
       continue;
@@ -553,7 +599,7 @@ const SLOT_ORDER: Slot[] = ["reggeli", "tizorai", "ebed", "uzsonna", "vacsora"];
 async function buildPlan(tx: Tx, customerId: number, dietId: number, pd: PricingData | null): Promise<AiPlanDTO> {
   const d = await ownAiDiet(tx, customerId, dietId);
   const [p] = await tx.select().from(t.aiProfiles).where(eq(t.aiProfiles.customerId, customerId));
-  const pool = await loadPool(tx, customerId, p?.dietStyle ?? "mindenevo");
+  const pool = await loadPool(tx, customerId, p?.dietStyle ?? "mindenevo", p?.dislikedRecipes);
   const meals = await mealsOf(tx, dietId);
   const targets: MacroTargets = { kcal: d.kcal, protein: d.protein, carbs: d.carbs, fat: d.fat };
   const usedSlots = new Set(meals.map((m) => m.slot));
@@ -692,7 +738,7 @@ export async function generatePlan(db: Database, user: AuthUser, input: Generate
   let failure: string | null = null;
   const result = await write(db, user, async (tx, customerId) => {
     const p = await plannable(tx, customerId, user.userId);
-    const pool = await loadPool(tx, customerId, p.dietStyle);
+    const pool = await loadPool(tx, customerId, p.dietStyle, p.dislikedRecipes);
     const slots = slotsFor(p.mealsPerDay);
     const [{ n }] = (await tx.execute(sql`select count(*)::int as n from ai_generations where customer_id = ${customerId} and kind = 'het'`)).rows as { n: number }[];
     const seed = seedOf(customerId, validFrom, FORMULA_VERSION, p.targetKcal, p.mealsPerDay, n);
@@ -763,7 +809,7 @@ export function swapMeal(db: Database, user: AuthUser, mealId: number, recipeId:
   return write(db, user, async (tx, customerId) => {
     const p = await plannable(tx, customerId, user.userId);
     const m = await editableMeal(tx, customerId, mealId);
-    const pool = await loadPool(tx, customerId, p.dietStyle);
+    const pool = await loadPool(tx, customerId, p.dietStyle, p.dislikedRecipes);
     const c = pool.byId.get(recipeId);
     if (!c) throw new Refusal(pool.blocked.get(recipeId) ? `Ez az étel számodra nem választható: ${pool.blocked.get(recipeId)}` : "Ez az étel nem szerepel a számodra választható kínálatban.");
     if (c.slot !== m.slot) throw new Refusal("Ez az étel nem ehhez az étkezéshez való.");
@@ -784,7 +830,7 @@ export function setMealPortion(db: Database, user: AuthUser, mealId: number, fac
   return write(db, user, async (tx, customerId) => {
     const p = await plannable(tx, customerId, user.userId);
     const m = await editableMeal(tx, customerId, mealId);
-    const pool = await loadPool(tx, customerId, p.dietStyle);
+    const pool = await loadPool(tx, customerId, p.dietStyle, p.dislikedRecipes);
     const c = m.recipeId !== null ? pool.byId.get(m.recipeId) : undefined;
     if (!c) throw new Refusal("Ez az étel már nem választható számodra – cseréld le egy másikra.");
     const items = portionItems(c, factor);
@@ -801,7 +847,7 @@ export async function regenerateMeal(db: Database, user: AuthUser, mealId: numbe
   const result = await write(db, user, async (tx, customerId) => {
     const p = await plannable(tx, customerId, user.userId);
     const m = await editableMeal(tx, customerId, mealId);
-    const pool = await loadPool(tx, customerId, p.dietStyle);
+    const pool = await loadPool(tx, customerId, p.dietStyle, p.dislikedRecipes);
     const options = pool.bySlot[m.slot] ?? [];
     const { othersTotal, meals, ctx } = await dayContext(tx, m.dietId, m.day, m.id, pool);
     const [{ n }] = (await tx.execute(sql`select count(*)::int as n from ai_generations where diet_id = ${m.dietId}`)).rows as { n: number }[];
@@ -829,7 +875,7 @@ export async function regenerateDay(db: Database, user: AuthUser, dietId: number
   const result = await write(db, user, async (tx, customerId) => {
     const p = await plannable(tx, customerId, user.userId);
     const diet = await ownAiDiet(tx, customerId, dietId);
-    const pool = await loadPool(tx, customerId, p.dietStyle);
+    const pool = await loadPool(tx, customerId, p.dietStyle, p.dislikedRecipes);
     const { meals, ctx } = await dayContext(tx, dietId, d, null, pool);
     const current = meals.filter((m) => m.day === d).sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
     const slots = current.length ? current.map((m) => m.slot) : slotsFor(p.mealsPerDay);

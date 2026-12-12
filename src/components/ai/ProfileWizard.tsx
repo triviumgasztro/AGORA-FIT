@@ -1,12 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
+import { AllergenFields, DislikeFields } from "@/components/account/HealthFields";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { cn } from "@/lib/cn";
 import { saveProfileAction } from "@/app/actions/ai";
+import type { Slot } from "@/lib/diet-editor";
+import type { Allergen } from "@/server/db/schema";
+import type { Severity } from "@/server/dal/allergies";
 import {
   ACTIVITIES,
   ACTIVITY_LABEL,
@@ -24,11 +27,12 @@ import {
   WORK_LABEL,
   WORK_TYPES,
   suggestedActivity,
+  type Goal,
   type ProfileInput,
   type WorkType,
 } from "@/lib/ai-planner/targets";
 
-const STEPS = ["Alapadatok", "Cél", "Mozgás", "Étkezés", "Egészség"] as const;
+const STEPS = ["Alapadatok", "Cél", "Mozgás", "Étkezés", "Allergiák", "Egészség"] as const;
 
 /** Which step holds each field (to jump to the first error). */
 const STEP_OF: Record<string, number> = {
@@ -43,10 +47,21 @@ const STEP_OF: Record<string, number> = {
   workType: 2,
   trainingPerWeek: 2,
   trainingType: 2,
+  sports: 2,
   mealsPerDay: 3,
   dietStyle: 3,
   likedCategories: 3,
+  dislikedRecipes: 3,
 };
+
+/** What the guest has recorded on the allergies page: the questionnaire asks the same and saves it there too. */
+export interface WizardHealth {
+  allergies: Partial<Record<Allergen, Severity>>;
+  dislikes: number[];
+  ingredients: { id: number; name: string; category: string }[];
+  /** The consent to health data is active (else it is asked in the allergy step). */
+  consent: boolean;
+}
 
 function Radios<T extends string | number>({
   name,
@@ -95,22 +110,31 @@ function Question({ title, hint, children }: { title: string; hint?: ReactNode; 
 }
 
 /**
- * The planner's questionnaire in five short steps (one form; the steps only hide parts of it, so
- * nothing typed is lost). The health questions are answered yes/no and are not stored.
+ * The planner's questionnaire in six short steps (one form; the steps only hide parts of it, so
+ * nothing typed is lost). The allergies are saved by the allergies page's rules; the health questions are
+ * answered yes/no and are not stored.
  */
 export function ProfileWizard({
   initial,
+  startGoal = null,
   categories,
-  allergySummary,
+  dishes,
+  health,
 }: {
   initial: ProfileInput | null;
+  /** The goal chosen at registration, until the questionnaire is saved. */
+  startGoal?: Goal | null;
   categories: string[];
-  allergySummary: string;
+  /** The planner's dishes (MI catalogue), for "what do you not like". */
+  dishes: { id: number; name: string; slot: Slot }[];
+  health: WizardHealth;
 }) {
   const [step, setStep] = useState(0);
   const [state, formAction, pending] = useActionState(saveProfileAction, null);
   const [sex, setSex] = useState<ProfileInput["sex"] | "">(initial?.sex ?? "");
-  const [goal, setGoal] = useState<ProfileInput["goal"] | "">(initial?.goal ?? "");
+  const [goal, setGoal] = useState<ProfileInput["goal"] | "">(initial?.goal ?? startGoal ?? "");
+  const [allergies, setAllergies] = useState(health.allergies);
+  const [avoided, setAvoided] = useState<number[]>(health.dislikes);
   const [pace, setPace] = useState<ProfileInput["pace"]>(initial?.pace ?? "lassu");
   const [activity, setActivity] = useState<ProfileInput["activity"] | "">(initial?.activity ?? "");
   const [work, setWork] = useState<WorkType | "">(initial?.workType ?? "");
@@ -246,6 +270,15 @@ export function ProfileWizard({
             </select>
           </label>
         </div>
+        <TextField
+          label="Milyen sportot végzel? (nem kötelező)"
+          name="sports"
+          maxLength={200}
+          placeholder="pl. futás, konditerem, úszás"
+          hint="Ha nem sportolsz, hagyd üresen."
+          defaultValue={initial?.sports ?? ""}
+          error={errors.sports}
+        />
         <Question
           title="Mennyire vagy aktív egy átlagos napon?"
           hint={suggestion ? `A munkád és az edzéseid alapján javaslatunk: „${ACTIVITY_LABEL[suggestion]}”.` : undefined}
@@ -269,7 +302,7 @@ export function ProfileWizard({
           <Radios name="dietStyle" options={DIET_STYLES} labels={DIET_STYLE_LABEL} value={style} onChange={setStyle} error={errors.dietStyle} />
         </Question>
         {categories.length > 0 && (
-          <Question title="Mit szeretsz? (nem kötelező)" hint="Ezeket előnyben részesítjük, ha a célértékeid engedik.">
+          <Question title="Milyen ételeket szeretsz? (nem kötelező)" hint="Ezeket előnyben részesítjük, ha a célértékeid engedik.">
             <div className="flex flex-wrap gap-2">
               {categories.map((c) => (
                 <label key={c} className="press flex cursor-pointer items-center gap-2 rounded-full border border-sand-200 bg-white px-3.5 py-2 type-small text-ink">
@@ -280,16 +313,64 @@ export function ProfileWizard({
             </div>
           </Question>
         )}
-        <Notice tone="rule" title="Allergiák, intoleranciák, kerülendő alapanyagok">
-          {allergySummary}{" "}
-          <Link href="/profil/allergiak" className="font-medium text-forest-800 underline underline-offset-2">
-            Módosítás
-          </Link>
-          . Az ezeket tartalmazó ételeket a tervező soha nem választja. Az ételek közös konyhában készülnek, ezért nem garantáltan allergénmentesek.
-        </Notice>
+        {dishes.length > 0 && (
+          <Question title="Milyen ételeket nem szeretsz? (nem kötelező)" hint="Ezeket az ételeket a tervező nem választja.">
+            <div className="flex flex-wrap gap-2" data-disliked-dishes>
+              {dishes.map((d) => (
+                <label key={d.id} data-slot={d.slot} className="press flex cursor-pointer items-center gap-2 rounded-full border border-sand-200 bg-white px-3.5 py-2 type-small text-ink">
+                  <input
+                    type="checkbox"
+                    name="disliked"
+                    value={d.id}
+                    defaultChecked={initial?.dislikedRecipes?.includes(d.id)}
+                    className="accent-forest-800"
+                  />
+                  {d.name}
+                </label>
+              ))}
+            </div>
+            {errors.dislikedRecipes && <p className="type-small text-danger">{errors.dislikedRecipes}</p>}
+          </Question>
+        )}
       </section>
 
-      <section hidden={step !== 4} className="flex flex-col gap-5">
+      <section hidden={step !== 4} className="flex flex-col gap-8" data-allergy-step>
+        <Notice tone="rule" title="Allergiák, intoleranciák, kerülendő alapanyagok">
+          Az ezeket tartalmazó ételeket a tervező soha nem választja, és nem is rendelhetők. Ha nincs ilyen, hagyd mindenhol a „Nincs”
+          beállítást. Az ételek közös konyhában készülnek, ezért nem garantáltan allergénmentesek. Később a Fiók › Allergiák és kerülendők oldalon
+          is módosíthatod.
+        </Notice>
+        <input type="hidden" name="health" value="1" />
+        {(Object.entries(allergies) as [Allergen, Severity][]).map(([a, sev]) => (
+          <input key={a} type="hidden" name="allergy" value={`${a}:${sev}`} />
+        ))}
+        {avoided.map((id) => (
+          <input key={id} type="hidden" name="avoid" value={id} />
+        ))}
+        <AllergenFields
+          value={allergies}
+          onChange={(a, sev) =>
+            setAllergies((prev) => {
+              const next = { ...prev };
+              if (sev) next[a] = sev;
+              else delete next[a];
+              return next;
+            })
+          }
+        />
+        <DislikeFields ingredients={health.ingredients} value={avoided} onChange={setAvoided} />
+        {!health.consent && (
+          <label className="press flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] bg-sand-100 px-3.5 py-3 type-small text-ink">
+            <input type="checkbox" name="healthConsent" className="mt-0.5 size-4 shrink-0 accent-[var(--color-forest-800)]" />
+            <span>
+              Kifejezetten hozzájárulok, hogy az AGORA FIT az allergiáimra és a kerülendő alapanyagaimra vonatkozó egészségügyi adataimat az
+              étkezéseim összeállításához és elkészítéséhez kezelje.
+            </span>
+          </label>
+        )}
+      </section>
+
+      <section hidden={step !== 5} className="flex flex-col gap-5">
         <p className="type-small text-muted">
           Ezekre a kérdésekre csak igennel vagy nemmel válaszolj. A válaszaidat nem tároljuk – csak azt, hogy készíthetünk-e automatikus étrendet.
         </p>

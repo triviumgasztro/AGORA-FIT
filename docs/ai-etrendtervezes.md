@@ -23,19 +23,20 @@ Az „MI” egy **saját, szabályalapú tervező**: az AGORA szerverén fut. Ni
 
 ### Vendég
 
-**Három út a regisztrációnál** (`/regisztracio`), mindhárom kötelező választás:
-- **„Személyi edzővel dolgozom”**
-  - Az edzői ajánlói kód ilyenkor kötelező.
+**Három út a regisztrációnál** (`/regisztracio`), mindhárom kötelező választás. A 2026-12-12-i javítás óta (részletek: [regisztracio-kerdoiv.md](regisztracio-kerdoiv.md)):
+- **„Van személyi edzőm”**
+  - Az edző neve kötelező; az ajánlói kód csak „ha kaptál”.
+  - Kóddal, vagy az edző e-mailes meghívója alapján összekapcsoljuk; név alapján soha – kód és meghívó nélkül az admin kapcsol.
   - A meghívó link automatikusan ezt az utat választja.
-- **„AI segítségével szeretnék saját étrendet készíteni”**
-  - Külön hozzájárulás kell az automatikus tervezéshez.
-  - Regisztráció után a kérdőívre visz.
-- **„Most csak rendelni szeretnék”**
-  - Étlapról rendel; később bármikor átválthat az önálló útra.
+- **„Nincs személyi edzőm, saját étrendet szeretnék”**
+  - Cél (fogyás / testsúly megtartása / izomtömeg-növelés) és külön hozzájárulás kell.
+  - Regisztráció után a kérdőívre visz, amely **kötelező**: amíg nincs kitöltve, a vendégoldalak oda irányítanak.
+- **„Csak ételt szeretnék rendelni”**
+  - Egyenesen a rendelésre visz; később bármikor átválthat az önálló útra.
 
 A meglévő, útvonal nélküli vendégek a Céljaim oldalon választhatnak utat. Edző automatikusan nem rendelődik senkihez, és edzőhöz csak a meglévő módon (kód, illetve admin) lehet kapcsolódni.
 
-**Kérdőív** (`/etrend-tervezo/kerdoiv`), öt rövid, mobilbarát lépésben:
+**Kérdőív** (`/etrend-tervezo/kerdoiv`), hat rövid, mobilbarát lépésben (2026-12-12 óta; az alábbi lista az eredeti öt lépést írja le, az újakat lásd: [regisztracio-kerdoiv.md](regisztracio-kerdoiv.md)):
 - Alapadatok: nem, életkor, magasság, testsúly.
 - Cél:
   - fogyás, tartás vagy izomépítés;
@@ -49,7 +50,7 @@ A meglévő, útvonal nélküli vendégek a Céljaim oldalon választhatnak utat
   - napi 3, 4 vagy 5 étkezés;
   - étrendi irány: mindenevő, pescetáriánus vagy vegetáriánus;
   - kedvelt kategóriák.
-  - Az allergiákat és a kerülendőket a meglévő Allergiák oldal kezeli; erre a lépés hivatkozik.
+  - Az allergiákat és a kerülendőket 2026-12-12 óta a kérdőív külön „Allergiák” lépése kérdezi (ugyanazokkal a szabályokkal menti, mint az Allergiák oldal).
 - Egészség: hat igen/nem kérdés.
   - A válaszokat **nem tároljuk**, csak azt, hogy volt-e kockázati jelzés.
 
@@ -336,8 +337,8 @@ A tervező ilyenkor helyesen **nem ad ki pontatlan tervet** (4.3/4.):
 
 **Vendégként:**
 1. Nyisd meg a branch Preview-címét, és lépj a **Regisztráció** oldalra.
-2. Töltsd ki az adatokat, és válaszd az **„AI segítségével szeretnék saját étrendet készíteni”** utat. Fogadd el a feltételeket és az automatikus tervezési hozzájárulást.
-3. A kérdőív öt lépése. Javasolt próbaprofil:
+2. Töltsd ki az adatokat, és válaszd a **„Nincs személyi edzőm, saját étrendet szeretnék”** utat és a célt. Fogadd el a feltételeket és az automatikus tervezési hozzájárulást.
+3. A kérdőív hat lépése. Javasolt próbaprofil:
    - nő, 32 év, 168 cm, 72 kg;
    - fogyás, lassú tempó, célsúly 65 kg;
    - ülőmunka, heti 3 erősítő edzés, mérsékelten aktív;
@@ -363,4 +364,4 @@ A tervező ilyenkor helyesen **nem ad ki pontatlan tervet** (4.3/4.):
    - az MI-kínálat ellenőrzését.
 4. Az MI által használható ételeket a **Kínálatok és étlap → MI-kínálat** oldalon szerkesztheted.
 
-**A sikertelen tervezés kipróbálása:** a kérdőívben a „Testsúly tartása” célt választva a jelenlegi demókínálattal a tervezés tájékoztatással elutasul, és az admin listájában megjelenik.
+**A sikertelen tervezés kipróbálása:** a kérdőívben a „Testsúly megtartása” célt választva a jelenlegi demókínálattal a tervezés tájékoztatással elutasul, és az admin listájában megjelenik.

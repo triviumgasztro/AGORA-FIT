@@ -67,7 +67,13 @@ export interface RegistrationInput {
   path?: "edzoi" | "onallo" | "rendeles";
   /** The automated (MI) planning consent – required for the "onallo" path. */
   acceptAiPlanning?: boolean;
+  /** The trainer's name (trainer path; required there). A note for AGORA – never a link by itself. */
+  trainerName?: string;
+  /** The goal on the own-diet path (required there): the questionnaire starts from it. */
+  goal?: "fogyas" | "tartas" | "izomepites";
 }
+
+const START_GOALS = ["fogyas", "tartas", "izomepites"] as const;
 
 export type FieldErrors = Partial<Record<keyof RegistrationInput | "form", string>>;
 
@@ -85,20 +91,72 @@ export function validateRegistration(input: RegistrationInput): FieldErrors {
   if (!input.acceptTerms) e.acceptTerms = "A regisztrációhoz el kell fogadnod a feltételeket.";
   if (!input.acceptHealthData) e.acceptHealthData = "Az étrend feldolgozásához szükséges a hozzájárulásod.";
   if (input.path !== undefined && !["edzoi", "onallo", "rendeles"].includes(input.path)) e.path = "Válaszd ki, hogyan szeretnéd használni az AGORA FIT-et.";
-  if (input.path === "edzoi" && !code && !e.trainerCode) e.trainerCode = "Add meg az edződ ajánlói kódját (az edződtől kapod).";
+  const trainerName = (input.trainerName ?? "").trim();
+  if (input.path === "edzoi" && (trainerName.length < 2 || trainerName.length > 80)) e.trainerName = "Add meg a személyi edződ nevét.";
+  if (input.path === "onallo" && !(START_GOALS as readonly string[]).includes(input.goal ?? "")) e.goal = "Válaszd ki a célodat.";
   if (input.path === "onallo" && !input.acceptAiPlanning) e.acceptAiPlanning = "Az automatikus étrendtervezéshez szükséges a hozzájárulásod.";
   return e;
 }
 
-/** Creates a customer account. A valid trainer code links the customer to that trainer for good (D6). */
 /** Version of the terms / privacy notice the registration form refers to. Raise it when they change. */
 export const CONSENT_VERSION = "2026-12";
+
+/** A name compared loosely: case, accents, spacing and the order of the words do not matter. */
+const nameKey = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .split(/[\s.,-]+/)
+    .filter(Boolean)
+    .sort()
+    .join(" ");
+
+/**
+ * The trainer who invited this e-mail address (package 6: the trainer's invitation, recorded in the
+ * outbox), when there is exactly one such active trainer with an active code – or, if several invited it,
+ * the one whose name the guest gave. Never a trainer the address was not invited by: the name alone links
+ * no one, so no guest can reach another trainer's guests or be seen by a trainer they did not choose.
+ */
+async function invitingTrainer(tx: Tx, email: string, trainerName: string, today: string) {
+  const r = await tx.execute(sql`
+    select distinct tr.id, tr.display_name as name
+    from notifications n
+    join trainers tr on tr.user_id = n.created_by and tr.active
+    where n.event = 'edzoi_meghivo' and n.email = ${email}
+      and exists (select 1 from trainer_codes tc where tc.trainer_id = tr.id and tc.active
+        and (tc.valid_from is null or tc.valid_from <= ${today}) and (tc.valid_to is null or tc.valid_to >= ${today}))
+    order by tr.id`);
+  const rows = r.rows as { id: number; name: string }[];
+  const named = rows.filter((x) => nameKey(x.name) === nameKey(trainerName));
+  const pick = rows.length === 1 ? rows[0] : named.length === 1 ? named[0] : undefined;
+  if (!pick) return undefined;
+  const [code] = await tx
+    .select({ id: t.trainerCodes.id })
+    .from(t.trainerCodes)
+    .where(
+      and(
+        eq(t.trainerCodes.trainerId, pick.id),
+        eq(t.trainerCodes.active, true),
+        sql`(${t.trainerCodes.validFrom} is null or ${t.trainerCodes.validFrom} <= ${today})`,
+        sql`(${t.trainerCodes.validTo} is null or ${t.trainerCodes.validTo} >= ${today})`,
+      ),
+    )
+    .orderBy(t.trainerCodes.id)
+    .limit(1);
+  return { id: code.id, trainerId: pick.id, reason: "Regisztráció edzői meghívó alapján" };
+}
+
+/**
+ * Creates a customer account. A valid trainer code – or, on the trainer path, the trainer's invitation to
+ * this e-mail address – links the customer to that trainer for good (D6).
+ */
 
 export async function registerCustomer(
   db: Database,
   input: RegistrationInput,
   now = new Date(),
-): Promise<{ ok: true; userId: number } | { ok: false; errors: FieldErrors }> {
+): Promise<{ ok: true; userId: number; linked: boolean } | { ok: false; errors: FieldErrors }> {
   const errors = validateRegistration(input);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
 
@@ -111,7 +169,7 @@ export async function registerCustomer(
     const [taken] = await tx.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, email));
     if (taken) return { ok: false as const, errors: { email: "Ezzel az e-mail-címmel már van fiók. Lépj be, vagy kérj új jelszót." } };
 
-    let trainerCode: { id: number; trainerId: number } | undefined;
+    let trainerCode: { id: number; trainerId: number; reason?: string } | undefined;
     if (code) {
       [trainerCode] = await tx
         .select({ id: t.trainerCodes.id, trainerId: t.trainerCodes.trainerId })
@@ -127,6 +185,8 @@ export async function registerCustomer(
           ),
         );
       if (!trainerCode) return { ok: false as const, errors: { trainerCode: "Ezt az ajánlói kódot nem ismerjük, vagy már nem érvényes." } };
+    } else if (input.path === "edzoi") {
+      trainerCode = await invitingTrainer(tx, email, input.trainerName ?? "", today);
     }
 
     const [user] = await tx
@@ -145,7 +205,9 @@ export async function registerCustomer(
         trainerCodeId: trainerCode?.id ?? null,
         trainerLinkedAt: trainerCode ? now : null,
         // A trainer's code always means the trainer path; otherwise the path the guest chose (or none yet).
-        path: trainerCode ? "edzoi" : input.path === "onallo" || input.path === "rendeles" ? input.path : null,
+        path: trainerCode ? "edzoi" : (input.path ?? null),
+        requestedTrainerName: input.path === "edzoi" ? (input.trainerName ?? "").trim() : null,
+        aiGoal: !trainerCode && input.path === "onallo" ? (input.goal ?? null) : null,
       })
       .returning();
     // The consents given on the form, by kind and document version (stage 4: consents table).
@@ -163,7 +225,7 @@ export async function registerCustomer(
         customerId: customer.id,
         toTrainerId: trainerCode.trainerId,
         source: "kod",
-        reason: "Regisztráció ajánlói kóddal",
+        reason: trainerCode.reason ?? "Regisztráció ajánlói kóddal",
         changedBy: user.id,
       });
     }
@@ -178,7 +240,7 @@ export async function registerCustomer(
       payload: { firstName: input.firstName.trim(), trainerName: trainer?.name ?? "" },
       createdBy: user.id,
     });
-    return { ok: true as const, userId: user.id };
+    return { ok: true as const, userId: user.id, linked: Boolean(trainerCode) };
   });
 }
 

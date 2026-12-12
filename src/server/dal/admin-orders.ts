@@ -428,6 +428,7 @@ export function searchGuests(db: Database, user: AuthUser, q: string | null) {
         path: t.customers.path,
         trainerId: t.customers.trainerId,
         trainer: t.trainers.displayName,
+        requestedTrainerName: t.customers.requestedTrainerName,
         createdAt: t.customers.createdAt,
         orders: sql<number>`(select count(*)::int from orders o where o.customer_id = ${t.customers.id})`,
       })
@@ -464,6 +465,7 @@ export function getGuestForAdmin(db: Database, user: AuthUser, customerId: numbe
         trainerId: t.customers.trainerId,
         trainer: t.trainers.displayName,
         trainerLinkedAt: t.customers.trainerLinkedAt,
+        requestedTrainerName: t.customers.requestedTrainerName,
         createdAt: t.customers.createdAt,
         acceptedTermsAt: t.customers.acceptedTermsAt,
         healthDataConsentAt: t.customers.healthDataConsentAt,

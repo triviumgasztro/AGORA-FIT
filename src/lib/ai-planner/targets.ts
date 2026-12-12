@@ -11,13 +11,13 @@ import type { Slot } from "@/lib/diet-editor";
 /** Raise when a formula, a factor or a limit below changes. Stored with the computed targets. */
 export const FORMULA_VERSION = "mi-celertek-2026-12-v1";
 /** Raise when the questions (or the screening) change. Stored with the risk flag. */
-export const QUESTIONNAIRE_VERSION = "mi-kerdoiv-2026-12-v1";
+export const QUESTIONNAIRE_VERSION = "mi-kerdoiv-2026-12-v2";
 
 export const SEXES = ["no", "ferfi", "nem_adom_meg"] as const;
 export const GOALS = ["fogyas", "tartas", "izomepites"] as const;
 export const PACES = ["lassu", "kozepes"] as const;
 export const ACTIVITIES = ["ulo", "enyhe", "mersekelt", "aktiv", "nagyon_aktiv"] as const;
-export const WORK_TYPES = ["ulo", "vegyes", "fizikai"] as const;
+export const WORK_TYPES = ["ulo", "allo", "fizikai", "vegyes"] as const;
 export const TRAINING_TYPES = ["nincs", "ero", "allokepesseg", "vegyes"] as const;
 export const DIET_STYLES = ["mindenevo", "pescetarianus", "vegetarianus"] as const;
 export const MEALS_PER_DAY = [3, 4, 5] as const;
@@ -31,7 +31,7 @@ export type TrainingType = (typeof TRAINING_TYPES)[number];
 export type DietStyle = (typeof DIET_STYLES)[number];
 
 export const SEX_LABEL: Record<Sex, string> = { no: "Nő", ferfi: "Férfi", nem_adom_meg: "Nem adom meg" };
-export const GOAL_LABEL: Record<Goal, string> = { fogyas: "Fogyás", tartas: "Testsúly tartása", izomepites: "Izomépítés" };
+export const GOAL_LABEL: Record<Goal, string> = { fogyas: "Fogyás", tartas: "Testsúly megtartása", izomepites: "Izomtömeg-növelés" };
 export const PACE_LABEL: Record<Pace, string> = { lassu: "Lassú, fenntartható", kozepes: "Közepes" };
 export const ACTIVITY_LABEL: Record<Activity, string> = {
   ulo: "Ülő életmód, alig mozgok",
@@ -40,7 +40,7 @@ export const ACTIVITY_LABEL: Record<Activity, string> = {
   aktiv: "Aktív (heti 6–7 edzés vagy fizikai munka)",
   nagyon_aktiv: "Nagyon aktív (napi kemény edzés és fizikai munka)",
 };
-export const WORK_LABEL: Record<WorkType, string> = { ulo: "Ülőmunka", vegyes: "Vegyes (ülés és járkálás)", fizikai: "Fizikai munka" };
+export const WORK_LABEL: Record<WorkType, string> = { ulo: "Ülőmunka", allo: "Álló munka", fizikai: "Fizikai munka", vegyes: "Vegyes (ülés és járkálás)" };
 export const TRAINING_LABEL: Record<TrainingType, string> = { nincs: "Nem edzek", ero: "Erősítő", allokepesseg: "Állóképességi (futás, kerékpár…)", vegyes: "Vegyes" };
 export const DIET_STYLE_LABEL: Record<DietStyle, string> = { mindenevo: "Mindenevő", pescetarianus: "Hal igen, hús nem", vegetarianus: "Vegetáriánus (hús és hal nélkül)" };
 
@@ -63,6 +63,10 @@ export interface ProfileInput {
   mealsPerDay: number;
   dietStyle: DietStyle;
   likedCategories: string[];
+  /** The sports the guest does, in their own words (informative only). */
+  sports?: string;
+  /** Dishes of the MI catalogue the guest does not like (recipe ids): never planned. */
+  dislikedRecipes?: number[];
 }
 
 /**
@@ -108,9 +112,12 @@ export function validateProfile(p: ProfileInput): ProfileErrors {
   if (!(MEALS_PER_DAY as readonly number[]).includes(p.mealsPerDay)) e.mealsPerDay = "Napi 3, 4 vagy 5 étkezést választhatsz.";
   if (!DIET_STYLES.includes(p.dietStyle)) e.dietStyle = "Válassz étrendi irányt.";
   if (p.likedCategories.length > 20 || p.likedCategories.some((c) => typeof c !== "string" || c.length > 40)) e.likedCategories = "Hibás kedvelt kategóriák.";
+  if (p.sports !== undefined && (typeof p.sports !== "string" || p.sports.length > 200)) e.sports = "A sportokat legfeljebb 200 karakterben írd le.";
+  if (p.dislikedRecipes !== undefined && (p.dislikedRecipes.length > 50 || !p.dislikedRecipes.every((id) => Number.isInteger(id) && id > 0)))
+    e.dislikedRecipes = "Hibás ételválasztás.";
   if (!e.weightKg && !e.targetWeightKg && p.targetWeightKg !== null) {
     if (p.goal === "fogyas" && p.targetWeightKg >= p.weightKg) e.targetWeightKg = "Fogyásnál a célsúly legyen kisebb a jelenlegi testsúlynál.";
-    if (p.goal === "izomepites" && p.targetWeightKg < p.weightKg) e.targetWeightKg = "Izomépítésnél a célsúly ne legyen kisebb a jelenlegi testsúlynál.";
+    if (p.goal === "izomepites" && p.targetWeightKg < p.weightKg) e.targetWeightKg = "Izomtömeg-növelésnél a célsúly ne legyen kisebb a jelenlegi testsúlynál.";
   }
   return e;
 }
@@ -154,7 +161,7 @@ export const ACTIVITY_FACTOR: Record<Activity, number> = { ulo: 1.2, enyhe: 1.37
  * question; the formula uses the level the guest chooses.
  */
 export function suggestedActivity(work: WorkType, trainingsPerWeek: number): Activity {
-  const level = (work === "ulo" ? 0 : work === "vegyes" ? 1 : 2) + (trainingsPerWeek === 0 ? 0 : trainingsPerWeek <= 2 ? 1 : trainingsPerWeek <= 5 ? 2 : 3);
+  const level = (work === "ulo" ? 0 : work === "fizikai" ? 2 : 1) + (trainingsPerWeek === 0 ? 0 : trainingsPerWeek <= 2 ? 1 : trainingsPerWeek <= 5 ? 2 : 3);
   return ACTIVITIES[Math.min(4, level)];
 }
 

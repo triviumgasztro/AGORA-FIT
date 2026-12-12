@@ -45,8 +45,11 @@ export function TodayView({
   serverNow,
   delivery,
   diet = currentDiet,
+  pendingTrainer = null,
 }: {
   firstName: string;
+  /** Trainer path, not linked yet: the trainer's name the guest gave (see NoDiet). */
+  pendingTrainer?: string | null;
   /** The diet to show; the preview's sample diet unless the page loaded the customer's own (null: none yet). */
   diet?: DietPlan | null;
   /** The server's clock, so the first paint already matches the time of day. */
@@ -162,7 +165,7 @@ export function TodayView({
               </div>
             </>
           ) : diet === null ? (
-            <NoDiet />
+            <NoDiet pendingTrainer={pendingTrainer} />
           ) : (
             <p className="type-body text-muted">Erre a napra nincs érvényes étrended.</p>
           )}

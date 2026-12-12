@@ -4,7 +4,7 @@ import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { DietUploadForm } from "@/components/diet/DietUploadForm";
 import { uploadedDiets } from "@/data/customer";
 import { formatDateLong, formatDateRange } from "@/lib/format";
-import { liveCustomer } from "@/server/auth/session";
+import { liveGuest } from "@/server/auth/session";
 import { listMyDiets } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Étrend feltöltése" };
@@ -40,7 +40,7 @@ const statusLabel = {
 };
 
 export default async function DietUploadPage() {
-  const live = await liveCustomer();
+  const live = await liveGuest();
   // Live: the customer's own diets (documents are not stored yet, so the validity is shown instead of a file name).
   const diets = live
     ? (await listMyDiets(live.db, live.user)).map((d) => ({
