@@ -237,9 +237,16 @@ A meglévő megjelenés nem változott. Az új képernyők a meglévő komponens
 | `tsc --noEmit` | hibátlan |
 | `eslint` (teljes) | hibátlan |
 | `vitest` teljes, PGlite | 23 fájl, 274/274 |
-| DB-tesztek PostgreSQL 16-on | folyamatban (eddig minden sikeres) |
-| `next build` | folyamatban |
-| E2E `e2e-ai` (16 lépés, élő szerver + PostgreSQL 16) | 16/16, konzolhiba nélkül |
+| DB-tesztek PostgreSQL 16-on (Neon-szerű jogosultságokkal) | 16 fájl, 196/196 |
+| `next build` (helyi, production) | sikeres; az új útvonalak: `/etrend-tervezo`, `/etrend-tervezo/kerdoiv`, `/etrend-tervezo/[id]`, `/admin/mi-etrendek` |
+| **E2E `e2e-ai`** (új; regisztráció → kérdőív → generálás → szerkesztés → aktiválás → rendelés → admin; kockázat; elkülönítés; csak rendelés út) | **16/16**, konzolhiba nélkül |
+| E2E regresszió: teljes folyamat, rendelés, allergia, admin-rendelések, konyha, edző, értesítések, demó | 16 + 20 + 7 + 14 + 9 + 5 + 10 + 35 lépés, mind sikeres |
+| E2E regresszió: régi admin, edzői felület, vendég-ételválasztás | 21 + 13 + 4 lépés, mind sikeres |
+| Vercel Preview build (`510a602`) | sikeres. A build első lépése a Preview-adatbázis migrációja (`scripts/preview-db.ts`), így a 0011-es migráció is lefutott. |
+
+Az E2E-szkriptek közül négyet az új, kötelező útválasztáshoz kellett igazítani. A régi szkriptek nem választottak utat, a regisztrációs űrlap pedig most megköveteli.
+- Az `e2e-notify` az `e2e-order` után fut, mert annak rendeléseit ellenőrzi.
+- A Preview-cím Vercel-bejelentkezéssel védett, ezért innen nem nyitható meg; a kipróbálás lépései a 10. pontban vannak.
 
 A konyhai DB-teszt (`kitchen.test.ts`) korábbi, dátumfüggő hibája szombaton és vasárnap jött elő: a „ma + 2” a demóadatok következő heti rendelésére esett. A teszt referencianapját javítottuk; a teszt nem lett kihagyva.
 
