@@ -170,7 +170,7 @@ A kérdőív verziója `mi-kerdoiv-2026-12-v2` lett. A képlet verziója nem vá
 | `next build` | sikeres |
 | E2E `e2e-reg` (új; A1 név, A2 meghívó, A3 kód, B kapu és kilépés, C csak rendelés, D utólagos választás) | 6/6 |
 | E2E `e2e-ai` (B út: regisztráció → kapu → 6 lépéses kérdőív → étrend → szerkesztés → rendelés → admin) | 16/16, konzolhiba nélkül |
-| E2E regresszió (`run-e2e.sh` és a 3301-es csomagok) | lásd a 7. pontot |
+| E2E regresszió (13 csomag, 207 ellenőrzés) | mind sikeres, részletek a 7. pontban |
 
 **Új DB-tesztek** (`src/server/dal/__tests__/ai-plan.test.ts`):
 - **A három út külön-külön:**
@@ -193,7 +193,27 @@ A kérdőív verziója `mi-kerdoiv-2026-12-v2` lett. A képlet verziója nem vá
 
 ## 7. Regresszió és Preview
 
-A teljes E2E-regresszió eredménye és a Vercel Preview állapota a commit üzenetében és az összefoglalóban szerepel.
+Minden csomag a saját, frissen feltöltött helyi PostgreSQL-adatbázisán futott, nem Production-adatbázison.
+
+| E2E-csomag | Mit fed le | Eredmény |
+| --- | --- | --- |
+| e2e-full-flow | Vendég teljes útja | 16/16 |
+| e2e-order | Rendelés, 2000 Ft-os minimum, kétnapos határidő | 20/20 |
+| e2e-allergy | Allergiák, intoleranciák, kerülendők | 7/7 |
+| e2e-admin-orders | Admin rendeléskezelés | 14/14 |
+| e2e-kitchen | Konyhai gyártás | 9/9 |
+| e2e-trainer5 | Edzői funkciók, ismeretlen kód elutasítása | 5/5 |
+| e2e-notify | Értesítések (Preview: semmi nem megy ki) | 10/10 (az e2e-order után, ugyanazon az adatbázison, ahogy eddig) |
+| e2e-demo | Demóadatok, mindhárom szerepkör | 35/35 |
+| e2e-ai | B út végig | 16/16 |
+| e2e-reg | A, B, C és D út | 6/6 |
+| e2e-admin (3301) | Alapanyag, recept, négy szem elv, kínálat, edző | 21/21 |
+| e2e-edzo (3301) | Edzői felület, étrend-szerkesztő | 13/13 |
+| e2e-guestfood (3301) | Edzői étrend a vendégnél, meghívó linkkel | 4/4 |
+
+Megjegyzés: az e2e-guestfood egyik lépése 13:00 és 16:00 között a „Következő” kártya címére kattintott, ami nem gomb. A teszt most a napi lista elemére kattint. Az alkalmazás viselkedése nem változott.
+
+**Vercel Preview:** a `d874113` commit buildje sikeres (Vercel: success). A Preview-build futtatja a 0012-es migrációt is.
 
 ## 8. Kipróbálás Preview-ban
 
