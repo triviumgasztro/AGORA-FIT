@@ -170,7 +170,7 @@ A kérdőív verziója `mi-kerdoiv-2026-12-v2` lett. A képlet verziója nem vá
 | `next build` | sikeres |
 | E2E `e2e-reg` (új; A1 név, A2 meghívó, A3 kód, B kapu és kilépés, C csak rendelés, D utólagos választás) | 6/6 |
 | E2E `e2e-ai` (B út: regisztráció → kapu → 6 lépéses kérdőív → étrend → szerkesztés → rendelés → admin) | 16/16, konzolhiba nélkül |
-| E2E regresszió (13 csomag, 207 ellenőrzés) | mind sikeres, részletek a 7. pontban |
+| E2E regresszió (13 csomag, 176 ellenőrzés) | mind sikeres, részletek a 7. pontban |
 
 **Új DB-tesztek** (`src/server/dal/__tests__/ai-plan.test.ts`):
 - **A három út külön-külön:**
