@@ -6,12 +6,13 @@ import { Notice } from "@/components/ui/Notice";
 import { savedDeliveryPreferences } from "@/data/customer";
 import type { DeliveryPreferences } from "@/lib/types";
 import { saveDeliveryAction } from "@/app/actions/account";
+import { DEFAULT_TOWN } from "@/lib/delivery-rules";
 import { DeliveryPreferencesForm, validateDeliveryPreferences } from "./DeliveryPreferencesForm";
 
 /** A sensible start for a customer who has not saved any preferences yet. */
 const EMPTY: DeliveryPreferences = {
   mode: "kiszallitas",
-  address: { postalCode: "", city: "Budapest", street: "", note: "" },
+  address: { ...DEFAULT_TOWN, street: "", note: "" },
   timeSlotId: savedDeliveryPreferences.timeSlotId,
   frequency: savedDeliveryPreferences.frequency,
   packaging: savedDeliveryPreferences.packaging,
@@ -50,6 +51,8 @@ export function DeliverySettings({ live = false, saved = null }: { live?: boolea
           setValue(v);
           setSubmitted(false);
           setSaveState(null);
+          // Errors already shown follow the typing: a field that is right now is no longer marked.
+          setErrors((prev) => (Object.keys(prev).length ? validateDeliveryPreferences(v) : prev));
         }}
         errors={errors}
       />

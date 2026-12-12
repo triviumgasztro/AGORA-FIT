@@ -92,6 +92,13 @@
       "when": 1797080546418,
       "tag": "0012_regisztracio_kerdoiv",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797094178260,
+      "tag": "0013_cim_alapertelmezes",
+      "breakpoints": true
     }
   ]
 }

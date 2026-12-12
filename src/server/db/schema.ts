@@ -297,8 +297,8 @@ export const deliveryProfiles = pgTable("delivery_profiles", {
     .primaryKey()
     .references(() => customers.id, { onDelete: "cascade" }),
   mode: fulfilmentEnum("mode").notNull().default("kiszallitas"),
-  postalCode: text("postal_code").notNull().default(""),
-  city: text("city").notNull().default("Budapest"),
+  postalCode: text("postal_code").notNull().default("2800"),
+  city: text("city").notNull().default("Tatabánya"),
   street: text("street").notNull().default(""),
   note: text("note").notNull().default(""),
   timeSlotId: text("time_slot_id").notNull().default("reggel-6-8"),

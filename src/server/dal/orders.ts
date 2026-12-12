@@ -19,7 +19,7 @@ import {
 } from "@/lib/ordering/live";
 import type { DiscountRule, DiscountSettings } from "@/lib/ordering/discounts";
 import { dayKeyOf, todayIso } from "@/lib/ordering/calendar";
-import { validateDeliveryPreferences } from "@/lib/delivery-rules";
+import { DEFAULT_TOWN, validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { formatFt } from "@/lib/format";
 import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, PACKAGING_OPTIONS, PICKUP_TIME_SLOTS } from "@/data/ordering";
@@ -506,7 +506,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
 
 const DEFAULT_DELIVERY: DeliveryPreferences = {
   mode: "kiszallitas",
-  address: { postalCode: "", city: "Budapest", street: "", note: "" },
+  address: { ...DEFAULT_TOWN, street: "", note: "" },
   timeSlotId: "reggel-6-8",
   frequency: "ketnaponta",
   packaging: "komposztalhato",

@@ -6,7 +6,8 @@ import { seedReference } from "@/server/db/seed";
 import { seedPreviewDemo } from "@/server/db/demo";
 import { authenticate, contextOf, createSession, resolveSession, registerCustomer, type AuthUser } from "@/server/auth/core";
 import { getOrderContext, getMyOrderDetail, placeMyOrder, quoteMyOrder, type OrderRequest } from "@/server/dal/orders";
-import { listMyOrders } from "@/server/dal/customer";
+import { listMyOrders, saveMyDeliveryProfile } from "@/server/dal/customer";
+import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { addDays, dayKeyOf, todayIso } from "@/lib/ordering/calendar";
 import { PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import * as arak from "@/server/dal/admin-arak";
@@ -283,6 +284,36 @@ describe("placing an order", () => {
     // package 6: the order confirmation is in the outbox, written by the same transaction
     const notes = await sys(sql`select event, payload ->> 'total' as total from notifications where payload ->> 'orderNumber' = ${r.number}`);
     expect(notes).toEqual([{ event: "rendeles_leadva", total: String(q.quote?.total) }]);
+  });
+
+  it("the address from the Preview report (2800 Tatabánya, Szent Borbála tér 1.) is accepted; the order's address leaves the profile's alone", async () => {
+    const address = { postalCode: "2800", city: "Tatabánya", street: "Szent Borbála tér 1.", note: "" };
+    expect(validateDeliveryPreferences({ mode: "kiszallitas", address, timeSlotId: "reggel-6-8", frequency: "ketnaponta", packaging: "komposztalhato" })).toEqual({});
+    // A guest with no saved address starts in Tatabánya, 2800 (both editable).
+    const fresh = await getOrderContext(conn.db, u.uj);
+    expect(fresh.delivery.address).toEqual({ postalCode: "2800", city: "Tatabánya", street: "", note: "" });
+    // The profile's own address: another town, typed by hand.
+    const saved = await saveMyDeliveryProfile(conn.db, u.uj, { ...fresh.delivery, address: { postalCode: "1061", city: "Budapest", street: "Teljes utca 8.", note: "" } });
+    expect(saved.ok).toBe(true);
+    const ctx = await getOrderContext(conn.db, u.uj);
+    expect(ctx.delivery.address.city).toBe("Budapest");
+    const lunch = ctx.menu.ebed.find((m) => m.blocked === null)!;
+    const dinner = ctx.menu.vacsora.find((m) => m.blocked === null)!;
+    const req = base({
+      choices: [
+        { date: d(3), slot: "ebed", source: "etlap", recipeId: lunch.recipeId },
+        { date: d(3), slot: "vacsora", source: "etlap", recipeId: dinner.recipeId },
+      ],
+      mode: "kiszallitas",
+      timeSlotId: "reggel-6-8",
+      address,
+    });
+    const r = await place(u.uj, req);
+    if (!r.ok) throw new Error(r.errors.join(" "));
+    const [o] = await sys(sql`select status, address_snapshot from orders where number = ${r.number}`);
+    expect(o).toMatchObject({ status: "leadva", address_snapshot: address });
+    const [p] = await sys(sql`select postal_code, city, street from delivery_profiles where customer_id = ${u.uj.customerId}`);
+    expect(p).toEqual({ postal_code: "1061", city: "Budapest", street: "Teljes utca 8." });
   });
 
   it("marks the guest's future items when a new allergy clashes with them", async () => {

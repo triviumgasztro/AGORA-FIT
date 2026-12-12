@@ -1,6 +1,9 @@
 import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, PACKAGING_OPTIONS, PICKUP_TIME_SLOTS } from "@/data/ordering";
 import type { DeliveryPreferences } from "@/lib/types";
 
+/** The town a new address starts with (both fields stay editable: any other town can be typed). */
+export const DEFAULT_TOWN = { postalCode: "2800", city: "Tatabánya" } as const;
+
 export type DeliveryErrors = Partial<Record<"postalCode" | "city" | "street" | "timeSlot" | "form", string>>;
 
 /** Shared by the form and the server; the server also rejects values the form never offers. */

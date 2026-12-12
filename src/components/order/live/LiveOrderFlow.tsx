@@ -206,6 +206,18 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
   }
 
   const deliveryErrorKeys = ["postalCode", "city", "street", "timeSlot"];
+  /** The errors with the delivery fields' ones replaced by what `value` has wrong now (none when it is right). */
+  const withDeliveryErrors = (prev: Record<string, string>, value: DeliveryPreferences) => {
+    const kept = Object.fromEntries(Object.entries(prev).filter(([k]) => !deliveryErrorKeys.includes(k)));
+    const now = Object.entries(validateDeliveryPreferences(value)).filter(([k, v]) => v && deliveryErrorKeys.includes(k));
+    return { ...kept, ...Object.fromEntries(now) } as Record<string, string>;
+  };
+  /** "Kész": closes the sheet, back to the order, only when the details are right; otherwise it marks what is wrong. */
+  function finishDelivery() {
+    const e = withDeliveryErrors(errors, delivery);
+    setErrors(e);
+    if (!deliveryErrorKeys.some((k) => e[k])) setDeliveryOpen(false);
+  }
 
   function next() {
     if (step === 0) {
@@ -733,7 +745,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
         title="Átvétel"
         description="Csak erre a rendelésre módosítod."
         footer={
-          <Button className="w-full" onClick={() => setDeliveryOpen(false)}>
+          <Button className="w-full" onClick={finishDelivery}>
             Kész
           </Button>
         }
@@ -743,6 +755,9 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
           onChange={(v) => {
             setDelivery(v);
             setServer(null);
+            setServerErrors([]);
+            // Errors already shown follow the typing: a field that is right now is no longer marked.
+            setErrors((prev) => (deliveryErrorKeys.some((k) => prev[k]) ? withDeliveryErrors(prev, v) : prev));
           }}
           errors={errors}
           showFrequency={orderedDates.length > 1}
