@@ -411,8 +411,17 @@ describe("discount and price rules of a placed order", () => {
 
   it("keeps a placed order's prices when the pricing version or an ingredient's price changes later", async () => {
     const admin = await login("admin@example.hu");
-    const [c, other] = await freeDays(u.bence);
-    const r = await place(u.bence, base({ choices: plan(c, "ebed", "vacsora") }));
+    // Menu dishes on two free days of the order window: the plan's own days run out on some weekdays (the demo
+    // plan ends on the Sunday of next week and the tests above take its days), the menu's do not.
+    const [c, other] = await freeDays(u.bence, false);
+    const menu = (await getOrderContext(conn.db, u.bence)).menu;
+    const lunch = menu.ebed.find((m) => m.blocked === null)!;
+    const dinner = menu.vacsora.find((m) => m.blocked === null)!;
+    const fromMenu = (date: string) => [
+      { date, slot: "ebed" as const, source: "etlap" as const, recipeId: lunch.recipeId },
+      { date, slot: "vacsora" as const, source: "etlap" as const, recipeId: dinner.recipeId },
+    ];
+    const r = await place(u.bence, base({ choices: fromMenu(c) }));
     if (!r.ok) throw new Error(r.errors.join(" "));
     const read = async () => {
       const [o] = await sys(sql`select id, meals_subtotal, packaging_total, delivery_total, discount_total, total, pricing_settings_id from orders where number = ${r.number}`);
@@ -420,7 +429,7 @@ describe("discount and price rules of a placed order", () => {
       return { o, items };
     };
     const before = await read();
-    const otherReq = base({ choices: plan(other, "ebed", "vacsora") });
+    const otherReq = base({ choices: fromMenu(other) });
     const quoteBefore = (await quoteMyOrder(conn.db, u.bence, otherReq)).quote!;
 
     // A new, dearer pricing version takes over, and an ingredient of the order gets twice as expensive.
