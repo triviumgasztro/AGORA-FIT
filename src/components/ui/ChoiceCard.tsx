@@ -32,6 +32,7 @@ export function ChoiceCard({
 }) {
   return (
     <label
+      data-haptic={disabled ? undefined : "select"}
       className={cn(
         "press group relative flex cursor-pointer gap-3 rounded-[var(--radius-control)] border bg-white px-4 py-3.5 transition-colors",
         checked

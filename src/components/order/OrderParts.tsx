@@ -123,6 +123,7 @@ export function DayCell({
       data-state={open ? (chosen ? "chosen" : "open") : day.status}
       disabled={!open}
       onClick={onPress}
+      data-haptic={open ? "select" : undefined}
       aria-label={`${name}${isToday ? " (ma)" : ""}: ${state}`}
       title={open ? `Rendelési határidő: ${deadlineText(day.date)}` : undefined}
       className={cn("group flex w-full flex-col items-center gap-[5px]", open && "press cursor-pointer")}

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ALLERGEN_LABEL } from "@/lib/admin-labels";
 import { Check, ChevronLeft, ChevronRight, Send, Store, Truck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Bump } from "@/components/ui/Bump";
 import { Sheet } from "@/components/app/Sheet";
 import { MealImage, mealTone } from "@/components/meals/MealImage";
 import { MEAL_SLOTS, dayLabel, slotLabel } from "@/data/meal-plan";
@@ -19,6 +20,8 @@ import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { useNow } from "@/lib/ordering/use-now";
 import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
 import { cn } from "@/lib/cn";
+import { haptic } from "@/lib/interaction/haptics";
+import { useHaptic } from "@/lib/interaction/use-haptic";
 import type { DiscountChoice, Dish, OrderContext, QuoteResult } from "@/server/dal/orders";
 import { placeMyOrderAction, quoteMyOrderAction } from "@/app/(fiok)/rendeles/actions";
 import { DeliveryPreferencesForm } from "../DeliveryPreferencesForm";
@@ -81,6 +84,8 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
   const [detail, setDetail] = useState<{ dish: Dish; when: string } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverErrors, setServerErrors] = useState<string[]>([]);
+  // A refusal from the server (price changed, day closed, ...) is felt as well as read.
+  useHaptic("warning", serverErrors.length > 0 ? serverErrors : null);
   const [server, setServer] = useState<QuoteResult | null>(null);
   const [acceptRisk, setAcceptRisk] = useState(false);
   const [severeAccepted, setSevereAccepted] = useState(false);
@@ -217,6 +222,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
     const e = withDeliveryErrors(errors, delivery);
     setErrors(e);
     if (!deliveryErrorKeys.some((k) => e[k])) setDeliveryOpen(false);
+    else haptic("warning");
   }
 
   function next() {
@@ -227,6 +233,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
         e.minimum = `A minimális kosárérték ${formatFt(ctx.pricing.minOrderValue)} (az ételek ára kedvezmény előtt). Még ${formatFt(preview.minimumShortfall)} hiányzik.`;
       setErrors(e);
       if (Object.keys(e).length === 0) goTo(1);
+      else haptic("warning");
       return;
     }
     // Step 2: the delivery details here, then everything once more on the server, with its prices.
@@ -234,6 +241,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
     if ((discount === "edzoi_ajanlas" || discount === "kupon") && !code.trim()) e.code = discount === "kupon" ? "Add meg a kuponkódot." : "Add meg az edződ ajánlói kódját.";
     setErrors(e);
     if (Object.keys(e).length > 0) {
+      haptic("warning");
       if (deliveryErrorKeys.some((k) => e[k])) setDeliveryOpen(true);
       return;
     }
@@ -253,7 +261,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
     if (!acceptRisk) e.risk = "A rendeléshez el kell fogadnod a kockázati tájékoztatót.";
     if (severe && !severeAccepted) e.severe = "Súlyos allergia esetén a külön megerősítés is szükséges.";
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
+    if (Object.keys(e).length > 0) return void haptic("warning");
     const expectedTotal = server.quote.total;
     startPending(async () => {
       const result = await placeMyOrderAction({ ...request(), riskNoticeId: ctx.riskNotice!.id, acceptRisk, acceptSevere: severeAccepted, expectedTotal });
@@ -401,20 +409,20 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
                           {diet && planDays.length > 0 && (
                             <div className="flex shrink-0 gap-1.5">
                               {inWeek > 0 ? (
-                                <button type="button" className="press h-7 rounded-full bg-white px-3 text-[12.5px] font-medium text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)] transition-colors hover:text-ink" onClick={() => setWeekDays(w, () => false)}>
+                                <button type="button" data-haptic="select" className="press h-7 rounded-full bg-white px-3 text-[12.5px] font-medium text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)] transition-colors hover:text-ink" onClick={() => setWeekDays(w, () => false)}>
                                   Hét törlése
                                 </button>
                               ) : (
                                 <button
                                   type="button"
-                                  className="press h-7 rounded-full bg-white px-3 text-[12.5px] font-medium text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)] transition-colors hover:text-ink"
+                                  data-haptic="select" className="press h-7 rounded-full bg-white px-3 text-[12.5px] font-medium text-ink-soft shadow-[inset_0_0_0_1px_var(--color-sand-200)] transition-colors hover:text-ink"
                                   onClick={() => setWeekDays(w, (d) => !["szombat", "vasarnap"].includes(dayKeyOf(d)))}
                                 >
                                   Hétköznapok
                                 </button>
                               )}
                               {inWeek < planDays.length && (
-                                <button type="button" className="press h-7 rounded-full bg-forest-800 px-3 text-[12.5px] font-medium text-cream" onClick={() => setWeekDays(w, () => true)}>
+                                <button type="button" data-haptic="select" className="press h-7 rounded-full bg-forest-800 px-3 text-[12.5px] font-medium text-cream" onClick={() => setWeekDays(w, () => true)}>
                                   Teljes hét
                                 </button>
                               )}
@@ -460,7 +468,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
                       {MEAL_SLOTS.map((s) => {
                         const on = defaultSlots.includes(s.id);
                         return (
-                          <label key={s.id} className="press flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-forest-700 sm:w-16">
+                          <label key={s.id} data-haptic="select" className="press flex min-w-0 cursor-pointer flex-col items-center gap-1.5 rounded-2xl has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-4 has-[:focus-visible]:outline-forest-700 sm:w-16">
                             <input type="checkbox" name="slots" value={s.id} checked={on} onChange={() => toggleDefaultSlot(s.id)} className="sr-only" />
                             <span className="relative">
                               <MealImage
@@ -534,7 +542,7 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
                   <h3 id="fulfilment-title" className="eyebrow mb-2.5">
                     Átvétel
                   </h3>
-                  <button type="button" onClick={() => setDeliveryOpen(true)} className="press surface flex w-full items-center gap-4 p-[18px] text-left">
+                  <button type="button" onClick={() => setDeliveryOpen(true)} className="lift surface flex w-full items-center gap-4 p-[18px] text-left">
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-forest-50 text-forest-800">
                       {isDelivery ? <Truck className="size-5" strokeWidth={1.5} aria-hidden /> : <Store className="size-5" strokeWidth={1.5} aria-hidden />}
                     </span>
@@ -702,8 +710,10 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
       <div className="fixed inset-x-0 z-30 border-t border-sand-300/50 bg-cream/95 backdrop-blur-xl lg:hidden" style={{ bottom: "calc(63px + env(safe-area-inset-bottom))" }}>
         <div className="mx-auto flex max-w-[1120px] items-center gap-4 px-5 py-3">
           <div className="min-w-0 flex-1" aria-live="polite">
-            <p key={quote.total} className="type-title animate-fade text-ink tabular">
-              {formatFt(quote.total)}
+            <p className="type-title text-ink tabular">
+              <Bump value={quote.total} className="origin-left">
+                {formatFt(quote.total)}
+              </Bump>
             </p>
             {quote.minimumShortfall > 0 && lines.length > 0 ? (
               <p className="type-small truncate font-medium text-brass">Még {formatFt(quote.minimumShortfall)} a minimumig</p>
@@ -803,7 +813,9 @@ function Totals({ quote, isDelivery, compact = false }: { quote: LiveQuote; isDe
       <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-3">
         <dt className="font-medium text-ink">Végösszeg</dt>
         <dd className={cn("whitespace-nowrap text-forest-800 tabular", compact ? "type-display" : "type-title")} data-total={quote.total}>
-          {formatFt(quote.total)}
+          <Bump value={quote.total} className="origin-right">
+            {formatFt(quote.total)}
+          </Bump>
         </dd>
       </div>
     </dl>

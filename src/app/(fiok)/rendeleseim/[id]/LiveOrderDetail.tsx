@@ -1,6 +1,6 @@
-import { CircleCheck } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { ButtonLink } from "@/components/ui/Button";
+import { SuccessMark } from "@/components/ui/SuccessMark";
 import { SourceTag } from "@/components/order/live/SourceTag";
 import { dayLabel, slotLabel } from "@/data/meal-plan";
 import { PACKAGING_OPTIONS, RESTAURANT } from "@/data/ordering";
@@ -44,7 +44,7 @@ export function LiveOrderDetail({ order, justPlaced }: { order: MyOrderDetail; j
 
       {justPlaced && (
         <div role="status" data-confirmation className="animate-rise mb-8 flex gap-3 rounded-[1.25rem] bg-forest-50 px-4 py-4 text-forest-900">
-          <CircleCheck className="mt-0.5 size-5 shrink-0 text-forest-700" strokeWidth={1.75} aria-hidden />
+          <SuccessMark className="mt-0.5 size-6" />
           <div className="type-small leading-relaxed">
             <p className="type-body font-semibold">Köszönjük, a rendelésedet rögzítettük.</p>
             <p className="mt-0.5">

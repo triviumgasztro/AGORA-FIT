@@ -53,6 +53,8 @@
   --animate-pulse-soft: pulse-soft 1.4s ease-in-out infinite;
   --animate-pop: pop 300ms var(--ease-spring) both;
   --animate-rise-slow: rise 420ms var(--ease-out-soft) both;
+  /* A count or total that just changed (basket, portion): one soft swell. */
+  --animate-bump: bump 320ms var(--ease-spring);
 }
 
 @layer base {
@@ -167,6 +169,44 @@
   }
 }
 
+/*
+ * Cards that open something: a quiet 2 px lift with a deeper shadow under a mouse (never on touch,
+ * where hover sticks), a soft press when tapped. Uses `translate`/`scale`, so it composes with entry
+ * animations on `transform`. Replaces `press` on such cards.
+ */
+@utility lift {
+  transition:
+    translate 220ms var(--ease-out-soft),
+    scale 140ms var(--ease-out-soft),
+    box-shadow 220ms var(--ease-out-soft),
+    background-color 160ms var(--ease-out-soft);
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      translate: 0 -2px;
+      /* A card with its own shadow sets a deeper version of it in --lift-shadow. */
+      box-shadow: var(--lift-shadow, 0 1px 2px rgb(24 34 31 / 0.05), 0 22px 40px -26px rgb(24 34 31 / 0.45));
+    }
+  }
+  &:active:not(:disabled) {
+    scale: 0.985;
+  }
+}
+
+/* Loading placeholder: a sand block with a slow, faint light sweep (compositor-only translate). */
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--color-sand-200);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    translate: -100% 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent);
+    animation: shimmer 1.8s var(--ease-out-soft) infinite;
+  }
+}
+
 @utility no-scrollbar {
   scrollbar-width: none;
   &::-webkit-scrollbar {
@@ -202,6 +242,47 @@
 @keyframes pulse-soft {
   50% {
     opacity: 0.55;
+  }
+}
+
+@keyframes bump {
+  40% {
+    transform: scale(1.07);
+  }
+}
+
+@keyframes shimmer {
+  60%,
+  100% {
+    translate: 100% 0;
+  }
+}
+
+/* Success state (SuccessMark): the disc settles in, then the check draws itself. */
+.success-mark circle {
+  fill: var(--color-forest-800);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: success-disc 360ms var(--ease-spring) both;
+}
+.success-mark path {
+  fill: none;
+  stroke: var(--color-cream);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: success-check 280ms var(--ease-out-soft) 170ms both;
+}
+@keyframes success-disc {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+@keyframes success-check {
+  from {
+    stroke-dashoffset: 1;
   }
 }
 
@@ -394,6 +475,8 @@ dialog.sheet {
   *::after {
     animation-duration: 0.01ms !important;
     animation-delay: 0s !important;
+    /* Endless loops (skeleton, pulse) run once and stop instead of flickering at 0.01 ms. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

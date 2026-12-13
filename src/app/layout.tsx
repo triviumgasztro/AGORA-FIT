@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist } from "next/font/google";
+import { InteractionLayer } from "@/components/app/InteractionLayer";
 import { ServiceWorker } from "@/components/app/ServiceWorker";
 import "./globals.css";
 
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh">
         {children}
         <ServiceWorker />
+        <InteractionLayer />
       </body>
     </html>
   );

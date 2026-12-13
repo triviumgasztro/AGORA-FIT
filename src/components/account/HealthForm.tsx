@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Notice } from "@/components/ui/Notice";
+import { SuccessMark } from "@/components/ui/SuccessMark";
+import { useHaptic } from "@/lib/interaction/use-haptic";
 import { saveHealthAction } from "@/app/actions/account";
 import { AllergenFields, DislikeFields } from "./HealthFields";
 import type { Allergen } from "@/server/db/schema";
@@ -17,6 +19,7 @@ export function HealthForm({ profile }: { profile: HealthProfile }) {
   const [dislikes, setDislikes] = useState<number[]>(profile.dislikes);
   const [consent, setConsent] = useState(false);
   const [result, setResult] = useState<SaveHealthResult | null>(null);
+  useHaptic("warning", result && !result.ok ? result : null);
   const [pending, start] = useTransition();
   const severe = Object.values(allergies).includes("sulyos");
 
@@ -84,12 +87,15 @@ export function HealthForm({ profile }: { profile: HealthProfile }) {
           </p>
         )}
         {result?.ok && (
-          <p role="status" data-saved className="type-small rounded-[var(--radius-control)] bg-forest-50 px-4 py-3 text-forest-900">
-            <b className="font-semibold">Mentve.</b>{" "}
-            {result.newConflicts > 0
-              ? `${result.newConflicts} leadott, jövőbeli étkezésed ütközik az új adatokkal – megjelöltük, az AGORA egyeztet veled.`
-              : "A leadott, jövőbeli étkezéseid közül egyik sem ütközik az új adatokkal."}
-            {severe && " Súlyos allergiánál csak kockázatértékelt ételt rendelhetsz."}
+          <p role="status" data-saved className="type-small flex gap-2.5 rounded-[var(--radius-control)] bg-forest-50 px-4 py-3 text-forest-900">
+            <SuccessMark className="mt-px size-4.5" signal={result} />
+            <span>
+              <b className="font-semibold">Mentve.</b>{" "}
+              {result.newConflicts > 0
+                ? `${result.newConflicts} leadott, jövőbeli étkezésed ütközik az új adatokkal – megjelöltük, az AGORA egyeztet veled.`
+                : "A leadott, jövőbeli étkezéseid közül egyik sem ütközik az új adatokkal."}
+              {severe && " Súlyos allergiánál csak kockázatértékelt ételt rendelhetsz."}
+            </span>
           </p>
         )}
         <Button size="lg" className="w-full sm:w-auto" onClick={save} disabled={pending || (!profile.consent && !consent)}>

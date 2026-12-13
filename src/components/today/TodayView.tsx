@@ -121,7 +121,7 @@ export function TodayView({
                 type="button"
                 onClick={() => setOpen(next)}
                 aria-label={`${next.meal.name} – részletek`}
-                className="press relative -mx-1 block w-[calc(100%+0.5rem)] animate-rise-slow overflow-hidden rounded-[1.875rem] text-left shadow-[0_30px_50px_-36px_rgb(40_30_15/0.55)] [animation-delay:60ms] lg:mx-0 lg:w-full"
+                className="lift relative -mx-1 block w-[calc(100%+0.5rem)] animate-rise-slow overflow-hidden rounded-[1.875rem] text-left shadow-[0_30px_50px_-36px_rgb(40_30_15/0.55)] [--lift-shadow:0_34px_56px_-34px_rgb(40_30_15/0.62)] [animation-delay:60ms] lg:mx-0 lg:w-full"
               >
                 <MealImage
                   src={next.meal.image}

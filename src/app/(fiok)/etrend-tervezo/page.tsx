@@ -111,9 +111,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
       {header}
       <div className="flex flex-col gap-8">
         {params.mentve === "1" && !p.riskFlag && (
-          <div role="status">
-            <Notice tone="rule">Az adataidat elmentettük, a napi célértékeidet újraszámoltuk.</Notice>
-          </div>
+          <Notice tone="success">Az adataidat elmentettük, a napi célértékeidet újraszámoltuk.</Notice>
         )}
 
         {p.riskFlag ? (
@@ -174,7 +172,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                 <li key={d.id}>
                   <Link
                     href={`/etrend-tervezo/${d.id}`}
-                    className="press flex items-center gap-3.5 rounded-[var(--radius-photo)] bg-white p-4 shadow-[0_1px_2px_rgb(16_22_20/0.04)] hover:bg-sand-100/50"
+                    className="lift flex items-center gap-3.5 rounded-[var(--radius-photo)] bg-white p-4 shadow-[0_1px_2px_rgb(16_22_20/0.04)] hover:bg-sand-100/50"
                     data-plan-card={d.status}
                   >
                     <CalendarRange className="size-5 shrink-0 text-forest-700" strokeWidth={1.75} aria-hidden />

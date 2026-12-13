@@ -7,6 +7,8 @@ import { savedDeliveryPreferences } from "@/data/customer";
 import type { DeliveryPreferences } from "@/lib/types";
 import { saveDeliveryAction } from "@/app/actions/account";
 import { DEFAULT_TOWN } from "@/lib/delivery-rules";
+import { haptic } from "@/lib/interaction/haptics";
+import { useHaptic } from "@/lib/interaction/use-haptic";
 import { DeliveryPreferencesForm, validateDeliveryPreferences } from "./DeliveryPreferencesForm";
 
 /** A sensible start for a customer who has not saved any preferences yet. */
@@ -26,7 +28,9 @@ export function DeliverySettings({ live = false, saved = null }: { live?: boolea
   const [value, setValue] = useState<DeliveryPreferences>(live ? (saved ?? EMPTY) : savedDeliveryPreferences);
   const [errors, setErrors] = useState<ReturnType<typeof validateDeliveryPreferences>>({});
   const [submitted, setSubmitted] = useState(false);
-  const [saveState, setSaveState] = useState<"saved" | "failed" | null>(null);
+  // A new object per answer, so a second save replays the success state.
+  const [saveState, setSaveState] = useState<{ ok: boolean } | null>(null);
+  useHaptic("warning", saveState && !saveState.ok ? saveState : null);
   const [pending, startTransition] = useTransition();
 
   function handleSubmit(event: FormEvent) {
@@ -34,12 +38,13 @@ export function DeliverySettings({ live = false, saved = null }: { live?: boolea
     const e = validateDeliveryPreferences(value);
     setErrors(e);
     const valid = Object.keys(e).length === 0;
+    if (!valid) haptic("warning");
     if (!valid || !live) return setSubmitted(valid);
     startTransition(async () => {
       const result = await saveDeliveryAction(value);
-      if (result?.ok) return setSaveState("saved");
+      if (result?.ok) return setSaveState({ ok: true });
       setErrors(result ? result.errors : {});
-      setSaveState("failed");
+      setSaveState({ ok: false });
     });
   }
 
@@ -62,12 +67,12 @@ export function DeliverySettings({ live = false, saved = null }: { live?: boolea
           {pending ? "Mentés…" : "Beállítások mentése"}
         </Button>
       </div>
-      {saveState === "saved" && (
-        <Notice tone="rule" className="mt-4">
+      {saveState?.ok && (
+        <Notice tone="success" signal={saveState} className="mt-4">
           Elmentettük. A következő rendelésedbe ezeket töltjük be.
         </Notice>
       )}
-      {saveState === "failed" && (
+      {saveState && !saveState.ok && (
         <Notice tone="warning" className="mt-4">
           Nem sikerült menteni – nézd át a megjelölt mezőket.
         </Notice>

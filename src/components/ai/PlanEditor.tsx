@@ -3,8 +3,11 @@
 import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, RefreshCw, Repeat2 } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import { Bump } from "@/components/ui/Bump";
 import { Notice } from "@/components/ui/Notice";
 import { cn } from "@/lib/cn";
+import { haptic } from "@/lib/interaction/haptics";
+import { useHaptic } from "@/lib/interaction/use-haptic";
 import { formatDateRange, formatFt } from "@/lib/format";
 import { ALLERGEN_LABEL, SLOT_LABEL } from "@/lib/admin-labels";
 import { DAY_LABEL, type Per100 } from "@/lib/diet-editor";
@@ -55,12 +58,16 @@ function MealCard({ meal, plan, submit, pending }: { meal: AiMealDTO; plan: AiPl
             {meal.name}
           </h3>
           <p className="type-small text-muted">
-            {r0(meal.nutrition.kcal)} kcal · F {r0(meal.nutrition.protein)} g · Sz {r0(meal.nutrition.carbs)} g · Zs {r0(meal.nutrition.fat)} g
+            <Bump value={meal.portionFactor} className="origin-left">
+              {r0(meal.nutrition.kcal)} kcal · F {r0(meal.nutrition.protein)} g · Sz {r0(meal.nutrition.carbs)} g · Zs {r0(meal.nutrition.fat)} g
+            </Bump>
           </p>
         </div>
         <div className="shrink-0 text-right">
           <p className="type-body font-semibold tabular text-forest-800" data-meal-price>
-            {meal.price !== null ? formatFt(meal.price) : "–"}
+            <Bump value={meal.portionFactor} className="origin-right">
+              {meal.price !== null ? formatFt(meal.price) : "–"}
+            </Bump>
           </p>
           <p className="type-small text-muted">{factorLabel(meal.portionFactor)} adag</p>
         </div>
@@ -106,7 +113,10 @@ function MealCard({ meal, plan, submit, pending }: { meal: AiMealDTO; plan: AiPl
             aria-label={`${SLOT_LABEL[meal.slot]} adagja`}
             value={String(meal.portionFactor)}
             disabled={pending || meal.blocked !== null}
-            onChange={(e) => submit({ op: "portion", mealId: meal.id, factor: e.target.value })}
+            onChange={(e) => {
+              haptic("select");
+              submit({ op: "portion", mealId: meal.id, factor: e.target.value });
+            }}
             className="h-9 rounded-full border border-sand-300 bg-white px-3 type-small"
             data-portion
           >
@@ -184,6 +194,7 @@ function DaySummary({ day, plan, children }: { day: AiDayDTO; plan: AiPlanDTO; c
  */
 export function PlanEditor({ plan, orderable }: { plan: AiPlanDTO; orderable: boolean }) {
   const [state, formAction, pending] = useActionState(editPlanAction, null);
+  useHaptic("warning", state && !state.ok ? state : null);
   const [view, setView] = useState<"nap" | "het">("nap");
   const firstFilled = plan.days.findIndex((d) => d.meals.length > 0);
   const [dayIdx, setDayIdx] = useState(Math.max(firstFilled, 0));
@@ -224,8 +235,14 @@ export function PlanEditor({ plan, orderable }: { plan: AiPlanDTO; orderable: bo
       </div>
 
       {state && (
-        <div role={state.ok ? "status" : "alert"} data-plan-message>
-          {state.ok ? <Notice tone="rule">{state.message}</Notice> : <Notice tone="warning">{state.error}</Notice>}
+        <div role={state.ok ? undefined : "alert"} data-plan-message>
+          {state.ok ? (
+            <Notice tone="success" signal={state}>
+              {state.message}
+            </Notice>
+          ) : (
+            <Notice tone="warning">{state.error}</Notice>
+          )}
         </div>
       )}
       {pending && <p className="type-small text-muted">Mentés…</p>}

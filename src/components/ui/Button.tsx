@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import type { HapticKind } from "@/lib/interaction/haptics";
 
 type Variant = "primary" | "secondary" | "ghost" | "light";
 type Size = "sm" | "md" | "lg";
@@ -26,7 +27,15 @@ interface StyleProps {
   size?: Size;
   className?: string;
   children: ReactNode;
+  /**
+   * Haptic pulse on press (InteractionLayer; only where the device has haptics). Primary buttons, the
+   * important actions, give a light "tap" by default; `false` silences one.
+   */
+  haptic?: HapticKind | false;
 }
+
+const hapticOf = (variant: Variant = "primary", haptic?: HapticKind | false) =>
+  haptic === false ? undefined : (haptic ?? (variant === "primary" ? "tap" : undefined));
 
 export function buttonClasses({ variant = "primary", size = "md", className }: Omit<StyleProps, "children">) {
   return cn(base, variants[variant], sizes[size], className);
@@ -38,10 +47,11 @@ export function Button({
   className,
   children,
   type = "button",
+  haptic,
   ...props
 }: StyleProps & ComponentProps<"button">) {
   return (
-    <button type={type} className={buttonClasses({ variant, size, className })} {...props}>
+    <button type={type} className={buttonClasses({ variant, size, className })} data-haptic={hapticOf(variant, haptic)} {...props}>
       {children}
     </button>
   );
@@ -52,10 +62,11 @@ export function ButtonLink({
   size,
   className,
   children,
+  haptic,
   ...props
 }: StyleProps & ComponentProps<typeof Link>) {
   return (
-    <Link className={buttonClasses({ variant, size, className })} {...props}>
+    <Link className={buttonClasses({ variant, size, className })} data-haptic={hapticOf(variant, haptic)} {...props}>
       {children}
     </Link>
   );

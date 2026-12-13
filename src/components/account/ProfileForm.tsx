@@ -6,6 +6,8 @@ import { TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { customer } from "@/data/customer";
 import { updateProfileAction } from "@/app/actions/account";
+import { haptic } from "@/lib/interaction/haptics";
+import { useHaptic } from "@/lib/interaction/use-haptic";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^\+?[\d\s()-]{8,20}$/;
@@ -23,6 +25,7 @@ export function ProfileForm({ account }: { account?: Person }) {
   const [submitted, setSubmitted] = useState(false);
   const [state, formAction, pending] = useActionState(updateProfileAction, null);
   const errors: Record<string, string | undefined> = { ...clientErrors, ...(state && !state.ok ? state.errors : {}) };
+  useHaptic("warning", state && !state.ok ? state : null);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,6 +37,7 @@ export function ProfileForm({ account }: { account?: Person }) {
     if (!PHONE_RE.test(String(d.get("phone") ?? "").trim())) next.phone = "Adj meg egy érvényes telefonszámot.";
     setErrors(next);
     const valid = Object.keys(next).length === 0;
+    if (!valid) haptic("warning");
     if (valid && live) startTransition(() => formAction(d));
     else setSubmitted(valid);
   }
@@ -61,7 +65,7 @@ export function ProfileForm({ account }: { account?: Person }) {
         </Button>
       </div>
       {live && state?.ok && (
-        <Notice tone="rule" className="mt-1">
+        <Notice tone="success" signal={state} className="mt-1">
           Elmentettük.
         </Notice>
       )}

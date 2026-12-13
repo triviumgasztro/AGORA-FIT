@@ -3,6 +3,7 @@
 import { ViewTransition, addTransitionType, startTransition, useMemo, useState, useTransition } from "react";
 import { Check, ChevronLeft, ChevronRight, ShieldCheck, Store, Truck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { Sheet } from "@/components/app/Sheet";
 import { MealImage, mealTone } from "@/components/meals/MealImage";
 import { MealSheet } from "@/components/meals/MealSheet";
@@ -216,7 +217,7 @@ export function OrderFlow() {
                 {!now ? (
                   <div className="flex flex-col gap-3" role="status" aria-label="Rendelhető napok betöltése">
                     {[0, 1, 2, 3].map((i) => (
-                      <div key={i} className="h-12 animate-pulse-soft rounded-full bg-sand-100" />
+                      <Skeleton key={i} className="h-12 rounded-full" />
                     ))}
                   </div>
                 ) : (
@@ -412,7 +413,7 @@ export function OrderFlow() {
                   <button
                     type="button"
                     onClick={() => setDeliveryOpen(true)}
-                    className="press surface flex w-full items-center gap-4 p-[18px] text-left"
+                    className="lift surface flex w-full items-center gap-4 p-[18px] text-left"
                   >
                     <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-forest-50 text-forest-800">
                       {isDelivery ? <Truck className="size-5" strokeWidth={1.5} aria-hidden /> : <Store className="size-5" strokeWidth={1.5} aria-hidden />}

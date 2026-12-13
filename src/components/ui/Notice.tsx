@@ -1,8 +1,9 @@
 import { Info, ShieldCheck, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { SuccessMark } from "./SuccessMark";
 
-type Tone = "info" | "rule" | "warning";
+type Tone = "info" | "rule" | "warning" | "success";
 
 const styles: Record<Tone, { box: string; icon: ReactNode }> = {
   info: {
@@ -17,6 +18,11 @@ const styles: Record<Tone, { box: string; icon: ReactNode }> = {
     box: "bg-brass-light text-[#5f4718]",
     icon: <TriangleAlert className="size-4.5 text-brass" strokeWidth={1.75} aria-hidden />,
   },
+  /** A finished save: the animated check (and a success pulse where the device has haptics). */
+  success: {
+    box: "bg-forest-50 text-forest-900",
+    icon: null,
+  },
 };
 
 export function Notice({
@@ -24,16 +30,22 @@ export function Notice({
   title,
   children,
   className,
+  signal,
 }: {
   tone?: Tone;
   title?: string;
   children: ReactNode;
   className?: string;
+  /** tone="success": a new value (e.g. the next save's result) replays the check and the pulse. */
+  signal?: unknown;
 }) {
   const s = styles[tone];
   return (
-    <div className={cn("flex gap-3 rounded-[var(--radius-control)] px-4 py-3.5 type-body leading-relaxed", s.box, className)}>
-      <span className="mt-0.5 shrink-0">{s.icon}</span>
+    <div
+      role={tone === "success" ? "status" : undefined}
+      className={cn("flex gap-3 rounded-[var(--radius-control)] px-4 py-3.5 type-body leading-relaxed", s.box, className)}
+    >
+      <span className="mt-0.5 shrink-0">{tone === "success" ? <SuccessMark className="size-4.5" signal={signal ?? true} /> : s.icon}</span>
       <div>
         {title && <p className="font-semibold">{title}</p>}
         <div className={cn(title && "mt-0.5")}>{children}</div>

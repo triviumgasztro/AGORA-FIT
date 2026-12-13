@@ -68,6 +68,11 @@ export function LiveDaySheet({
     pick?.source === "terv" ? dietMeal(slot) : pick?.source === "etlap" ? menu[slot].find((d) => d.recipeId === pick.recipeId) : undefined;
   const chosen = MEAL_SLOTS.map((s) => dishOf(s.id, picks[s.id])).filter((d): d is Dish => !!d);
   const subtotal = chosen.reduce((s, d) => s + (d.price ?? 0), 0);
+  // The day's subtotal swells once when it changed since the guest last saw this day's list (a meal added
+  // from the menu or toggled); the footer is rebuilt per view, so the count lives here. A new day starts still.
+  const [seen, setSeen] = useState({ date, subtotal, bumps: 0 });
+  if (seen.date !== date) setSeen({ date, subtotal, bumps: 0 });
+  else if (view.kind === "day" && seen.subtotal !== subtotal) setSeen({ date, subtotal, bumps: seen.bumps + 1 });
   const close = () => {
     setView({ kind: "day" });
     onClose();
@@ -96,7 +101,11 @@ export function LiveDaySheet({
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
           <p className="type-small text-muted">{chosen.length} / 5 étkezés</p>
-          <p className="type-title text-ink tabular">{formatFt(subtotal)}</p>
+          <p className="type-title text-ink tabular">
+            <span key={seen.bumps} data-bump={seen.bumps > 0 || undefined} className={cn("inline-block origin-left", seen.bumps > 0 && "animate-bump")}>
+              {formatFt(subtotal)}
+            </span>
+          </p>
         </div>
         <Button onClick={close} className="min-w-28">
           Kész
@@ -190,6 +199,7 @@ function DayView({
                   disabled={!canToggle && !(!plan && !isTaken)}
                   onClick={() => (canToggle ? toggle() : onMenu(slot))}
                   aria-pressed={canToggle ? on : undefined}
+                  data-haptic="select"
                   className="press flex min-w-0 flex-1 items-center gap-3.5 text-left disabled:cursor-default"
                 >
                   <MealImage src={undefined} alt="" slot={slot} sizes="56px" className={cn("size-16 shrink-0 rounded-2xl transition-opacity duration-150", (!on || isTaken) && "opacity-45")} />
@@ -215,7 +225,7 @@ function DayView({
                       aria-hidden
                       className={cn(
                         "flex size-7 shrink-0 items-center justify-center rounded-full border transition-colors duration-150",
-                        on ? "border-forest-800 bg-forest-800 text-cream" : "border-sand-300 bg-transparent text-transparent",
+                        on ? "animate-pop border-forest-800 bg-forest-800 text-cream" : "border-sand-300 bg-transparent text-transparent",
                       )}
                     >
                       <Check className="size-4" strokeWidth={2.25} />

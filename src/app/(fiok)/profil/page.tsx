@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { FileText, HeartPulse, LogOut, ReceiptText, Scale, ShieldCheck, Target, Truck, UserRound } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { SettingsGroup, SettingsRow } from "@/components/app/Settings";
+import { HapticsToggle } from "@/components/app/HapticsToggle";
 import { customer, customerFullName, savedDeliveryPreferences } from "@/data/customer";
 import { DELIVERY_TIME_SLOTS, PICKUP_TIME_SLOTS } from "@/data/ordering";
 import { currentDiet } from "@/data/meal-plan";
@@ -69,6 +70,7 @@ export default async function ProfilePage() {
           <SettingsRow href="/etrend-tervezo" icon={Target} title="Céljaim és saját étrend" detail="Napi célértékek, MI-vel tervezett heti étrend" />
           <SettingsRow href="/etrend-feltoltes" icon={FileText} title="Étrend és feltöltés" detail={diet ? `Aktív: ${diet.title}` : "Még nincs jóváhagyott étrend"} />
           <SettingsRow href="/rendeleseim" icon={ReceiptText} title="Rendelések és fizetések" detail="Korábbi rendelések, fizetési állapot" />
+          <HapticsToggle />
         </SettingsGroup>
 
         <SettingsGroup title="Jogi információk">
