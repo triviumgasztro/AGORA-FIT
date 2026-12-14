@@ -454,6 +454,28 @@ export const recipeCrossContact = pgTable(
 );
 
 /**
+ * Cross-contact risk of an ingredient itself, e.g. a bought product's "may contain" from its supplier's
+ * documentation. Every meal that uses the ingredient inherits it – with or without a recipe – so a diet's
+ * composed or uploaded meals carry it to the order, the kitchen and the label too. No row = not assessed.
+ */
+export const ingredientCrossContact = pgTable(
+  "ingredient_cross_contact",
+  {
+    id: serial("id").primaryKey(),
+    ingredientId: integer("ingredient_id")
+      .notNull()
+      .references(() => ingredients.id, { onDelete: "cascade" }),
+    allergen: allergenEnum("allergen").notNull(),
+    risk: crossContactRiskEnum("risk").notNull(),
+    source: crossContactSourceEnum("source").notNull().default("alapanyag_dokumentacio"),
+    reason: text("reason").notNull(),
+    recordedBy: integer("recorded_by").references(() => users.id, { onDelete: "set null" }),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("ingredient_cross_contact_uq").on(t.ingredientId, t.allergen)],
+);
+
+/**
  * Documented risk assessment for serving a recipe to guests with a severe allergy to one
  * allergen. Default: not orderable. Four eyes (preparer ≠ approver), limited validity,
  * revoked automatically when the recipe, its ingredients or the allergen data change.

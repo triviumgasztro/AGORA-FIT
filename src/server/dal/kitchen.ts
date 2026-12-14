@@ -11,8 +11,8 @@ import { assertRole } from "./access";
 /*
  * The kitchen's daily production (package 4). Runs in the kitchen's own database role, which has no
  * table at all, only the read functions of drizzle/0007: so this module sees exactly what they return –
- * a short guest name, the order's hand-over data, the portions, the ingredients' allergen and yield data
- * and the recipes' recorded storage note, cross-contact risks and severe-allergy measures. No prices,
+ * a short guest name, the order's hand-over data, the portions, the ingredients' allergen, cross-contact and
+ * yield data and the recipes' recorded storage note, cross-contact risks and severe-allergy measures. No prices,
  * no addresses, no other health data. An admin may open the same view.
  *
  * Which orders are produced: only confirmed ones (visszaigazolva and later). Orders still waiting for the
@@ -53,6 +53,8 @@ interface IngredientRow {
   yield_factor: string | number;
   piece_weight: string | number | null;
   category: string;
+  /** „Nyomokban” risks recorded on the ingredient itself (0014): inherited by every meal using it, recipe or not. */
+  traces: Allergen[];
 }
 
 interface RecipeRow {
@@ -84,9 +86,12 @@ export interface Label {
   ingredients: { name: string; allergen: boolean }[];
   portionWeight: number | null;
   allergens: Allergen[];
+  /** „Nyomokban” risks: the recipe's and every ingredient's own, minus what the meal contains anyway. */
   traces: Allergen[];
   /** True when an ingredient's allergen data is missing: the label must not claim anything. */
   allergenDataMissing: boolean;
+  /** No recipe behind the meal: the kitchen-process cross-contact was never assessed for it (only the ingredients'). */
+  crossContactUnassessed: boolean;
   storageNote: string;
   fulfilment: Row["fulfilment"];
   timeSlotLabel: string;
@@ -127,16 +132,29 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
         const ing = typeof s.ingredientId === "number" ? ingredients.get(s.ingredientId) : undefined;
         return { ingredientId: ing?.id ?? null, name: ing?.name ?? s.ingredient, amount: s.amount, unit: s.unit, pieces: s.pieces };
       });
+    /*
+     * What a portion contains and may contain. Contained: every snapshot ingredient's allergens. May contain:
+     * the recipe's recorded risks and – for every meal, with or without a recipe – each ingredient's own.
+     * A meal without a recipe has had no kitchen-process assessment: that is flagged, never read as "free".
+     */
     const allergenInfo = (r: Row) => {
       const found = new Set<Allergen>();
+      const traces = new Set<Allergen>();
       let missing = false;
       for (const s of r.items_snapshot) {
         const ing = typeof s.ingredientId === "number" ? ingredients.get(s.ingredientId) : undefined;
         if (!ing || ing.allergens === null) missing = true;
         for (const a of ing?.allergens ?? []) found.add(a);
+        for (const a of ing?.traces ?? []) traces.add(a);
       }
       const recipe = r.recipe_id !== null ? recipes.get(r.recipe_id) : undefined;
-      return { allergens: sortAllergens(found), traces: sortAllergens((recipe?.traces ?? []).filter((a) => !found.has(a))), missing };
+      for (const a of recipe?.traces ?? []) traces.add(a);
+      return {
+        allergens: sortAllergens(found),
+        traces: sortAllergens([...traces].filter((a) => !found.has(a))),
+        missing,
+        unassessed: r.recipe_id === null,
+      };
     };
     const portionText = (r: Row) => lines(r).map((l) => `${l.name} ${l.amount} ${l.unit}${l.pieces ? ` (${l.pieces} db)` : ""}`).join(", ");
 
@@ -151,6 +169,7 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
       allergens: Allergen[];
       traces: Allergen[];
       allergenDataMissing: boolean;
+      crossContactUnassessed: boolean;
       preparation: string;
     };
     const dishes = new Map<string, Dish>();
@@ -169,6 +188,7 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
           allergens: [],
           traces: [],
           allergenDataMissing: false,
+          crossContactUnassessed: false,
           preparation: r.recipe_id !== null ? recipes.get(r.recipe_id)?.preparation ?? "" : "",
         } satisfies Dish);
       d.portions += r.quantity;
@@ -179,6 +199,7 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
       d.allergens = sortAllergens([...d.allergens, ...info.allergens]);
       d.traces = sortAllergens([...d.traces, ...info.traces].filter((a) => !d.allergens.includes(a)));
       d.allergenDataMissing ||= info.missing;
+      d.crossContactUnassessed ||= info.unassessed;
       dishes.set(key, d);
     }
     const dishList = [...dishes.values()].sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot) || a.name.localeCompare(b.name, "hu"));
@@ -276,6 +297,7 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
           allergens: info.allergens,
           traces: info.traces,
           allergenDataMissing: info.missing,
+          crossContactUnassessed: info.unassessed,
           storageNote: recipe?.storage_note.trim() ?? "",
           fulfilment: r.fulfilment,
           timeSlotLabel: r.time_slot_label,

@@ -87,7 +87,7 @@ export default async function KitchenProductionPage({ searchParams }: { searchPa
           </section>
         )}
 
-        <Section title="Ételek" description="Étkezésenként, az adagméretekkel. Az allergének az alapanyagok rögzített adataiból származnak.">
+        <Section title="Ételek" description="Étkezésenként, az adagméretekkel. Az allergének az alapanyagok rögzített adataiból, a „nyomokban” kockázatok a recept és az alapanyagok rögzített bejegyzéseiből származnak.">
           {day.dishes.length === 0 ? (
             <p className="text-[14px] text-muted" data-kitchen-empty>
               Erre a napra nincs visszaigazolt rendelés.
@@ -108,10 +108,19 @@ export default async function KitchenProductionPage({ searchParams }: { searchPa
                   </td>
                   <td className="px-3 py-2 align-top text-[12.5px]">
                     {d.allergens.length > 0 ? <span className="font-semibold">{allergenList(d.allergens)}</span> : <span className="text-muted">nincs rögzített allergén</span>}
-                    {d.traces.length > 0 && <p className="text-ink-soft">Nyomokban: {allergenList(d.traces)}</p>}
+                    {d.traces.length > 0 && (
+                      <p className="text-ink-soft" data-kitchen-traces>
+                        Nyomokban: {allergenList(d.traces)}
+                      </p>
+                    )}
                     {d.allergenDataMissing && (
                       <p className="mt-1">
                         <Badge tone="bad">allergénadat hiányzik</Badge>
+                      </p>
+                    )}
+                    {d.crossContactUnassessed && (
+                      <p className="mt-1" data-kitchen-unassessed>
+                        <Badge tone="warn">nem recepthez kötött – a konyhai keresztszennyeződés nincs felmérve</Badge>
                       </p>
                     )}
                   </td>

@@ -99,6 +99,13 @@
       "when": 1797094178260,
       "tag": "0013_cim_alapertelmezes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797254516617,
+      "tag": "0014_alapanyag_keresztszennyezodes",
+      "breakpoints": true
     }
   ]
 }

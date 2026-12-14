@@ -28,6 +28,7 @@ import { AI_AUTHOR } from "@/lib/ai-planner/labels";
 import { assertRole } from "./access";
 import { guestFacts } from "./trainer";
 import { judge } from "./trainer-diets";
+import { ingredientTraces, mealTraces, withTraces } from "./cross-contact";
 
 /*
  * Stage 4d: the guest orders from their approved diet and from the menu (docs/4-szakasz-terv.md 3.6, 3.7).
@@ -98,7 +99,7 @@ export interface Dish {
   allergens: Allergen[];
   /** An ingredient's allergen data is not filled in. */
   allergenDataMissing: boolean;
-  /** Recorded cross-contact entries ("nyomokban tartalmazhat"). */
+  /** Recorded cross-contact entries ("nyomokban tartalmazhat"): the recipe's and its ingredients' own. */
   mayContain: Allergen[];
   /** Gross selling price, HUF; null when it cannot be priced now (see priceIssue). */
   price: number | null;
@@ -421,6 +422,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
 
   const planRecipeIds = [...new Set(planRows.map((r) => r.recipeId).filter((x): x is number => x !== null))];
   const { cross, severeOk } = await crossAndSevere(tx, [...new Set([...planRecipeIds, ...menuIds])], severe);
+  const traces = await ingredientTraces(tx, [...planRows, ...recipeItemRows].map((r) => r.ingredientId));
 
   const makeDish = (
     source: OrderSource,
@@ -432,10 +434,17 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     ownPrice: number | null,
   ): Dish => {
     const allergens = [...new Set(items.flatMap((i) => i.allergens ?? []))];
-    const mayContain = cross.filter((c) => c.recipeId === recipeId && c.risk === "nyomokban").map((c) => c.allergen);
+    const parts = withTraces(
+      items.map((i) => ({ ingredientId: i.ingredientId, allergens: i.allergens })),
+      traces,
+    );
+    const mayContain = mealTraces(
+      parts,
+      cross.filter((c) => c.recipeId === recipeId && c.risk === "nyomokban").map((c) => c.allergen),
+    );
     const verdict = judge(
       facts,
-      items.map((i) => ({ ingredientId: i.ingredientId, allergens: i.allergens })),
+      parts,
       recipeId === null ? null : { crossContact: cross.filter((c) => c.recipeId === recipeId), severeOk: severeOk.get(recipeId) ?? [] },
     );
     const priced = priceDish(pd, slot, items, ownPrice);

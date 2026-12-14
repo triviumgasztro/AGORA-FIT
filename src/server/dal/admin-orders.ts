@@ -12,6 +12,7 @@ import { todayIso } from "@/lib/ordering/calendar";
 import type { DietPlan } from "@/lib/types";
 import { adminRead, adminWrite, fail, ok, type Result } from "./admin-common";
 import { getCustomerDietsForAdmin } from "./admin";
+import { ingredientTraces } from "./cross-contact";
 
 /*
  * Admin order handling (package 3): the order list with filters, one order with its lines, allergen
@@ -189,9 +190,11 @@ interface ItemForWarnings {
 }
 
 /**
- * Per item: which of the guest's allergens or avoided ingredients it holds, by its ingredients
- * (the recipe's, or the stored portion's) and the recipe's recorded cross-contact risks. Missing
- * allergen data is a warning of its own: it is not "free of" anything.
+ * Per item: which of the guest's allergens or avoided ingredients it holds, by its ingredients (the
+ * stored portion's – what the kitchen produces – and, for a recipe, the recipe's current ones too) and
+ * the recorded cross-contact risks: the recipe's and every ingredient's own, so a recipe-less meal is
+ * covered as well. Missing allergen data is a warning of its own: it is not "free of" anything. A meal
+ * without a recipe had no kitchen-process assessment: a guest with an allergy is told so.
  */
 async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealth): Promise<string[][]> {
   const recipeIds = [...new Set(items.map((i) => i.recipeId).filter((x): x is number => x !== null))];
@@ -207,11 +210,14 @@ async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealt
         .from(t.recipeCrossContact)
         .where(and(inArray(t.recipeCrossContact.recipeId, recipeIds), eq(t.recipeCrossContact.risk, "nyomokban")))
     : [];
-  const ingredientIdsOf = (i: ItemForWarnings) =>
-    i.recipeId !== null
-      ? recipeIngredients.filter((r) => r.recipeId === i.recipeId).map((r) => r.ingredientId)
-      : i.snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number");
+  const ingredientIdsOf = (i: ItemForWarnings) => [
+    ...new Set([
+      ...i.snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number"),
+      ...(i.recipeId !== null ? recipeIngredients.filter((r) => r.recipeId === i.recipeId).map((r) => r.ingredientId) : []),
+    ]),
+  ];
   const allIds = [...new Set(items.flatMap(ingredientIdsOf))];
+  const traces = await ingredientTraces(tx, allIds);
   const ingredients = allIds.length
     ? new Map(
         (await tx
@@ -238,11 +244,19 @@ async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealt
       const d = disliked.get(id);
       if (d) out.push(`Kerülendő alapanyag: ${d}`);
     }
+    const contained = new Set(ids.flatMap((id) => ingredients.get(id)?.allergens ?? []));
     for (const c of cross.filter((x) => x.recipeId === item.recipeId)) {
       const s = severity.get(c.allergen);
       if (s) out.push(`${ALLERGEN_LABEL[c.allergen]} (${SEVERITY_LABEL[s]}) – nyomokban tartalmazhat`);
     }
+    for (const id of ids) {
+      for (const a of traces.get(id) ?? []) {
+        const s = severity.get(a);
+        if (s && !contained.has(a)) out.push(`${ALLERGEN_LABEL[a]} (${SEVERITY_LABEL[s]}) – nyomokban tartalmazhat: ${ingredients.get(id)?.name ?? "összetevő"}`);
+      }
+    }
     if (unknownSnapshot) out.push("Az adag egy összetevője nem azonosítható az alapanyagok között.");
+    if (item.recipeId === null && health.allergies.length > 0) out.push("Nem recepthez kötött étel: a konyhai keresztszennyeződés nincs felmérve.");
     return [...new Set(out)];
   });
 }

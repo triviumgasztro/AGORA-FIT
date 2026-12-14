@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Címkék" };
 
 /**
  * One label per portion, ready to print. Only recorded data goes on it: the ingredients and their allergens
- * from the ingredient data, "may contain" only where AGORA recorded a cross-contact risk, the storage note
+ * from the ingredient data, "may contain" only where AGORA recorded a cross-contact risk (on the recipe or on an
+ * ingredient – so recipe-less meals get theirs too), the storage note
  * only as the admin entered it on the recipe – otherwise a blank line to fill in. No "free from" claim, no
  * best-before date worked out here.
  */
@@ -21,6 +22,7 @@ export default async function KitchenLabelsPage({ searchParams }: { searchParams
   const date = kitchenDate((await searchParams).nap);
   const day = await getKitchenDay(db, user, date);
   const missing = day.labels.filter((l) => l.allergenDataMissing).length;
+  const unassessed = day.labels.filter((l) => l.crossContactUnassessed).length;
 
   return (
     <>
@@ -33,6 +35,13 @@ export default async function KitchenLabelsPage({ searchParams }: { searchParams
         {missing > 0 && (
           <Notice tone="warning" title="Hiányos allergénadat" className="mb-5">
             {missing} címkén hiányzik egy összetevő allergénadata. Ezeket ne használd: szólj az adminnak, hogy pótolja.
+          </Notice>
+        )}
+        {unassessed > 0 && (
+          <Notice tone="warning" title="Nem recepthez kötött ételek" className="mb-5">
+            {unassessed} címke recept nélküli étkezéshez tartozik: rajta a „nyomokban” sor csak az alapanyagok rögzített
+            adataiból áll, a konyhai keresztszennyeződést senki nem mérte fel. Az adagot a szokásos allergénkezelési
+            szabályok szerint készítsd, és ha bizonytalan vagy, szólj az adminnak.
           </Notice>
         )}
       </div>
@@ -90,9 +99,14 @@ function FoodLabel({ label: l }: { label: Label }) {
         </p>
       )}
       {l.traces.length > 0 && (
-        <p>
+        <p data-label-traces>
           <span className="font-semibold">Nyomokban tartalmazhat: </span>
           {l.traces.map((a) => ALLERGEN_LABEL[a]).join(", ")}
+        </p>
+      )}
+      {l.crossContactUnassessed && (
+        <p className="mt-1 rounded bg-brass-light px-1.5 py-0.5 text-[11px] font-semibold text-[#5f4718] print:hidden" data-label-unassessed>
+          Konyhának: nem recepthez kötött étel – a konyhai keresztszennyeződés nincs felmérve.
         </p>
       )}
       <p className="mt-1 text-[11px] text-ink-soft">Konyhánkban mind a 14 fő allergénnel dolgozunk.</p>

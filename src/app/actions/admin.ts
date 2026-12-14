@@ -166,6 +166,17 @@ const OPS: Record<string, Op> = {
       "Keresztszennyeződési bejegyzés mentve.",
     ),
   "crossContact.delete": async (db, user, d) => saved(await K.deleteCrossContact(db, user, id(d)), "Bejegyzés törölve."),
+  "ingredientCrossContact.save": async (db, user, d) =>
+    saved(
+      await K.saveIngredientCrossContact(db, user, id(d, "ingredientId"), {
+        allergen: str(d, "allergen") as Allergen,
+        risk: str(d, "risk") as K.CrossContactInput["risk"],
+        source: str(d, "source") as K.CrossContactInput["source"],
+        reason: str(d, "reason"),
+      }),
+      "Keresztszennyeződési bejegyzés mentve.",
+    ),
+  "ingredientCrossContact.delete": async (db, user, d) => saved(await K.deleteIngredientCrossContact(db, user, id(d)), "Bejegyzés törölve."),
   "assessment.create": async (db, user, d) =>
     saved(
       await K.createAssessment(db, user, id(d, "recipeId"), {

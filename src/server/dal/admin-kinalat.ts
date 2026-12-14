@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "@/server/db/connect";
 import type { Tx } from "@/server/db/context";
@@ -115,7 +115,22 @@ export function getIngredient(db: Database, user: AuthUser, id: number) {
       .innerJoin(t.recipes, eq(t.recipes.id, t.recipeItems.recipeId))
       .where(eq(t.recipeItems.ingredientId, id))
       .orderBy(asc(t.recipes.name));
-    return { ...row, history, usedIn };
+    const recorder = alias(t.users, "recorder");
+    const crossContact = await tx
+      .select({
+        id: t.ingredientCrossContact.id,
+        allergen: t.ingredientCrossContact.allergen,
+        risk: t.ingredientCrossContact.risk,
+        source: t.ingredientCrossContact.source,
+        reason: t.ingredientCrossContact.reason,
+        recordedAt: t.ingredientCrossContact.recordedAt,
+        recordedBy: sql<string | null>`${recorder.lastName} || ' ' || ${recorder.firstName}`,
+      })
+      .from(t.ingredientCrossContact)
+      .leftJoin(recorder, eq(recorder.id, t.ingredientCrossContact.recordedBy))
+      .where(eq(t.ingredientCrossContact.ingredientId, id))
+      .orderBy(asc(t.ingredientCrossContact.allergen));
+    return { ...row, history, usedIn, crossContact };
   });
 }
 
@@ -286,7 +301,17 @@ export function getRecipe(db: Database, user: AuthUser, id: number) {
       },
       { kcal: 0, protein: 0, carbs: 0, fat: 0 },
     );
-    return { recipe, items, crossContact, assessments, catalogs, allergens, allergenDataMissing: items.some((i) => i.allergens === null), totals };
+    // What the ingredients' own entries add (0014): every meal with this recipe inherits them.
+    const inherited = items.length
+      ? await tx
+          .select({ allergen: t.ingredientCrossContact.allergen, ingredient: t.ingredients.name })
+          .from(t.ingredientCrossContact)
+          .innerJoin(t.ingredients, eq(t.ingredients.id, t.ingredientCrossContact.ingredientId))
+          .where(and(inArray(t.ingredientCrossContact.ingredientId, items.map((i) => i.ingredientId)), eq(t.ingredientCrossContact.risk, "nyomokban")))
+          .orderBy(asc(t.ingredientCrossContact.allergen), asc(t.ingredients.name))
+      : [];
+    const inheritedTraces = inherited.filter((x) => !allergens.includes(x.allergen));
+    return { recipe, items, crossContact, inheritedTraces, assessments, catalogs, allergens, allergenDataMissing: items.some((i) => i.allergens === null), totals };
   });
 }
 
@@ -393,12 +418,21 @@ export interface CrossContactInput {
   reason: string;
 }
 
+const crossContactError = (input: CrossContactInput) =>
+  !isAllergen(input.allergen)
+    ? "Válassz allergént."
+    : !["nyomokban", "nem_azonositott"].includes(input.risk)
+      ? "Válaszd ki a kockázatot."
+      : !["alapanyag_dokumentacio", "konyhai_folyamat"].includes(input.source)
+        ? "Válaszd ki a forrást."
+        : input.reason.trim().length < 5
+          ? "Írj rövid indoklást (legalább 5 karakter)."
+          : null;
+
 /** Records (or replaces) the cross-contact entry of one recipe and allergen. */
 export function saveCrossContact(db: Database, user: AuthUser, recipeId: number, input: CrossContactInput): Promise<Result<number>> {
-  if (!isAllergen(input.allergen)) return Promise.resolve(fail("Válassz allergént."));
-  if (!["nyomokban", "nem_azonositott"].includes(input.risk)) return Promise.resolve(fail("Válaszd ki a kockázatot."));
-  if (!["alapanyag_dokumentacio", "konyhai_folyamat"].includes(input.source)) return Promise.resolve(fail("Válaszd ki a forrást."));
-  if (input.reason.trim().length < 5) return Promise.resolve(fail("Írj rövid indoklást (legalább 5 karakter)."));
+  const error = crossContactError(input);
+  if (error) return Promise.resolve(fail(error));
   const values = { risk: input.risk, source: input.source, reason: input.reason.trim(), recordedBy: user.userId, recordedAt: new Date() };
   return adminWrite(db, user, async (tx) => {
     const [row] = await tx
@@ -407,6 +441,37 @@ export function saveCrossContact(db: Database, user: AuthUser, recipeId: number,
       .onConflictDoUpdate({ target: [t.recipeCrossContact.recipeId, t.recipeCrossContact.allergen], set: values })
       .returning({ id: t.recipeCrossContact.id });
     return ok(row.id);
+  });
+}
+
+/**
+ * Records (or replaces) an ingredient's own cross-contact entry (e.g. the supplier's "may contain"). Every
+ * meal using the ingredient inherits it – recipe-linked or not –, and the database revokes the severe-allergy
+ * assessments of the recipes using it for that allergen (0014).
+ */
+export function saveIngredientCrossContact(db: Database, user: AuthUser, ingredientId: number, input: CrossContactInput): Promise<Result<number>> {
+  const error = crossContactError(input);
+  if (error) return Promise.resolve(fail(error));
+  const values = { risk: input.risk, source: input.source, reason: input.reason.trim(), recordedBy: user.userId, recordedAt: new Date() };
+  return adminWrite(db, user, async (tx) => {
+    const [ing] = await tx.select({ id: t.ingredients.id }).from(t.ingredients).where(eq(t.ingredients.id, ingredientId));
+    if (!ing) return fail("Nincs ilyen alapanyag.");
+    const [row] = await tx
+      .insert(t.ingredientCrossContact)
+      .values({ ingredientId, allergen: input.allergen, ...values })
+      .onConflictDoUpdate({ target: [t.ingredientCrossContact.ingredientId, t.ingredientCrossContact.allergen], set: values })
+      .returning({ id: t.ingredientCrossContact.id });
+    return ok(row.id);
+  });
+}
+
+export function deleteIngredientCrossContact(db: Database, user: AuthUser, id: number): Promise<Result<number>> {
+  return adminWrite(db, user, async (tx) => {
+    const [row] = await tx
+      .delete(t.ingredientCrossContact)
+      .where(eq(t.ingredientCrossContact.id, id))
+      .returning({ ingredientId: t.ingredientCrossContact.ingredientId });
+    return row ? ok(row.ingredientId) : fail("Nincs ilyen bejegyzés.");
   });
 }
 

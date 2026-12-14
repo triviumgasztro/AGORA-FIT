@@ -103,10 +103,12 @@ describe("the production of one day", () => {
     const day = await getKitchenDay(conn.db, u.kitchen, d(2));
     const egg = day.labels.find((l) => /tojás/i.test(l.name));
     if (egg) expect(egg.allergens).toContain("tojas");
-    // Bence's hummus is a recipe with a recorded "may contain tree nuts"; composed meals have no recipe record.
+    // Bence's hummus is a recipe with a recorded "may contain tree nuts". The recipe-less meals have no recipe
+    // record and the demo records nothing on their ingredients: no trace, but flagged as not assessed
+    // (the ingredient-level path is covered in cross-contact.test.ts).
     const hummus = day.dishes.find((x) => x.recipeId !== null && /Hummusz/.test(x.name));
     expect(hummus?.traces).toEqual(["diofelek"]);
-    expect(day.dishes.filter((x) => x.recipeId === null).every((x) => x.traces.length === 0)).toBe(true);
+    expect(day.dishes.filter((x) => x.recipeId === null).every((x) => x.traces.length === 0 && x.crossContactUnassessed)).toBe(true);
     for (const l of day.labels) {
       expect(l.ingredients.length).toBeGreaterThan(0);
       expect(l.allergenDataMissing).toBe(false);

@@ -9,6 +9,7 @@ import { DAYS, DAY_LABEL, PORTION_FACTORS, SLOTS, nutritionOf as per100Of, addNu
 import { ForbiddenError } from "./access";
 import { fail, ok, type Result } from "./admin-common";
 import { assertAssigned, guestFacts, trainerRead, trainerWrite, type GuestAllergy } from "./trainer";
+import { ingredientTraces, withTraces } from "./cross-contact";
 
 /*
  * The trainer's diet editor (stage 4c). A trainer composes weekly diets for their own
@@ -273,12 +274,14 @@ export interface Verdict {
 }
 
 type Facts = { allergies: GuestAllergy[]; dislikes: { id: number; name: string }[] };
-type Part = { ingredientId: number; allergens: Allergen[] | null };
+/** `traces`: the ingredient's own recorded „nyomokban” risks (cross-contact.ts), if loaded. */
+type Part = { ingredientId: number; allergens: Allergen[] | null; traces?: readonly Allergen[] };
 
 /**
  * The guest's allergies against a meal (3.6). Contained allergen or avoided ingredient: never.
  * Unknown allergen data: never, if the guest has any. Severe allergy: only a recipe with a valid,
- * approved assessment for that allergen – a composed meal never.
+ * approved assessment for that allergen – a composed meal never. Other allergies: a recorded
+ * „nyomokban” risk – the recipe's or any ingredient's own – is a warning, recipe or not.
  */
 export function judge(facts: Facts, parts: Part[], recipe: { crossContact: { allergen: Allergen; risk: string }[]; severeOk: Allergen[] } | null): Verdict {
   const mine = new Set(facts.allergies.map((a) => a.allergen));
@@ -298,7 +301,10 @@ export function judge(facts: Facts, parts: Part[], recipe: { crossContact: { all
       if (!recipe) return { blocked: `Súlyos allergia (${label}): összeállított étel nem adható`, warnings: [] };
       if (!recipe.severeOk.includes(a.allergen)) return { blocked: `Súlyos allergia (${label}): nincs érvényes, jóváhagyott kockázatértékelés`, warnings: [] };
       warnings.push(`Súlyos allergia (${label}): jóváhagyott kockázatértékelés alapján adható`);
-    } else if (recipe?.crossContact.some((c) => c.allergen === a.allergen && c.risk === "nyomokban")) {
+    } else if (
+      recipe?.crossContact.some((c) => c.allergen === a.allergen && c.risk === "nyomokban") ||
+      parts.some((p) => p.traces?.includes(a.allergen))
+    ) {
       warnings.push(`Nyomokban tartalmazhat: ${label}`);
     }
   }
@@ -469,8 +475,9 @@ export function getDietEditor(db: Database, user: AuthUser, dietId: number) {
 
     const allRecipeIds = [...new Set([...recipes.map((r) => r.id), ...meals.flatMap((m) => (m.recipeId ? [m.recipeId] : []))])];
     const rf = await recipeFacts(tx, allRecipeIds, severe);
+    const traces = await ingredientTraces(tx, [...items, ...rf.items, ...components].map((i) => i.ingredientId));
     const recipeVerdict = (rid: number, parts: Part[]) =>
-      judge(facts, parts, { crossContact: rf.cross.filter((c) => c.recipeId === rid), severeOk: rf.severeOk.get(rid) ?? [] });
+      judge(facts, withTraces(parts, traces), { crossContact: rf.cross.filter((c) => c.recipeId === rid), severeOk: rf.severeOk.get(rid) ?? [] });
 
     const editorMeals: EditorMeal[] = meals.map((m) => {
       const own = items.filter((i) => i.mealId === m.id);
@@ -482,7 +489,7 @@ export function getDietEditor(db: Database, user: AuthUser, dietId: number) {
         kind: m.kind,
         recipeId: m.recipeId,
         portionFactor: m.portionFactor,
-        verdict: m.recipeId ? recipeVerdict(m.recipeId, own) : judge(facts, own, null),
+        verdict: m.recipeId ? recipeVerdict(m.recipeId, own) : judge(facts, withTraces(own, traces), null),
         items: own.map((i) => {
           const ri = rf.items.find((r) => r.id === i.recipeItemId);
           const comp = components.find((c) => c.ingredientId === i.ingredientId);
@@ -523,7 +530,7 @@ export function getDietEditor(db: Database, user: AuthUser, dietId: number) {
       min: c.min,
       max: c.max,
       per100: { kcal: c.kcal, protein: c.protein, carbs: c.carbs, fat: c.fat },
-      verdict: judge(facts, [c], null),
+      verdict: judge(facts, withTraces([c], traces), null),
     }));
 
     return {

@@ -144,8 +144,10 @@ export function checkMiCatalog(db: Database, user: AuthUser): Promise<MiCatalogC
         count(*) filter (where ri.id is not null and ri.min_amount is null and ri.max_amount is null)::int as fixed,
         (select coalesce(array_agg(distinct a order by a), '{}') from recipe_items ri2 join ingredients i2 on i2.id = ri2.ingredient_id,
           unnest(coalesce(i2.allergens, '{}')) a where ri2.recipe_id = r.id)::text[] as allergens,
-        (select coalesce(array_agg(distinct x.allergen::text order by x.allergen::text), '{}') from recipe_cross_contact x
-          where x.recipe_id = r.id and x.risk = 'nyomokban')::text[] as cross_contact,
+        (select coalesce(array_agg(distinct a order by a), '{}') from (
+          select x.allergen::text as a from recipe_cross_contact x where x.recipe_id = r.id and x.risk = 'nyomokban'
+          union select y.allergen::text from recipe_items ri3 join ingredient_cross_contact y on y.ingredient_id = ri3.ingredient_id
+          where ri3.recipe_id = r.id and y.risk = 'nyomokban') tr)::text[] as cross_contact,
         (select count(distinct m.diet_id)::int from diet_meals m join diets d on d.id = m.diet_id
           where m.recipe_id = r.id and d.source = 'ai' and d.status in ('piszkozat', 'jovahagyva')) as used
       from catalog_recipes cr

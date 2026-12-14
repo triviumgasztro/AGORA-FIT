@@ -46,6 +46,7 @@ import { loadPricingData, priceDish, type PricingData } from "./orders";
 import { applyHealthInput, type HealthInput } from "./allergies";
 import { guestFacts } from "./trainer";
 import { judge } from "./trainer-diets";
+import { ingredientTraces, mealTraces, withTraces } from "./cross-contact";
 
 /*
  * Self-service (MI) diet planning for a guest without a trainer (docs/ai-etrendtervezes.md).
@@ -400,6 +401,7 @@ async function loadPool(tx: Tx, customerId: number, style: DietStyle, disliked: 
         .from(t.recipeCrossContact)
         .where(inArray(t.recipeCrossContact.recipeId, ids))
     : [];
+  const traces = await ingredientTraces(tx, items.map((i) => i.ingredientId));
   const facts = await guestFacts(tx, customerId);
   const severe = facts.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
 
@@ -428,11 +430,11 @@ async function loadPool(tx: Tx, customerId: number, style: DietStyle, disliked: 
       if ((res.rows[0] as { ok: boolean }).ok) severeOk.push(a);
     }
     const crossContact = cross.filter((c) => c.recipeId === r.id);
-    const verdict = judge(
-      facts,
+    const parts = withTraces(
       lines.map((l) => ({ ingredientId: l.ingredientId, allergens: l.allergens })),
-      { crossContact, severeOk },
+      traces,
     );
+    const verdict = judge(facts, parts, { crossContact, severeOk });
     if (verdict.blocked) {
       pool.blocked.set(r.id, verdict.blocked);
       continue;
@@ -457,7 +459,10 @@ async function loadPool(tx: Tx, customerId: number, style: DietStyle, disliked: 
         per100: { kcal: l.kcal, protein: l.protein, carbs: l.carbs, fat: l.fat },
       })),
       allergens: [...new Set(lines.flatMap((l) => l.allergens ?? []))],
-      mayContain: crossContact.filter((c) => c.risk === "nyomokban").map((c) => c.allergen),
+      mayContain: mealTraces(
+        parts,
+        crossContact.filter((c) => c.risk === "nyomokban").map((c) => c.allergen),
+      ),
       warnings: verdict.warnings,
     };
     (pool.bySlot[r.slot] ??= []).push(entry);

@@ -20,7 +20,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
   const data = await getRecipe(db, user, id);
   if (!data) notFound();
-  const { recipe, items, crossContact, assessments, catalogs, allergens, allergenDataMissing, totals } = data;
+  const { recipe, items, crossContact, inheritedTraces, assessments, catalogs, allergens, allergenDataMissing, totals } = data;
   const options = await ingredientOptions(db, user);
   const status = RECIPE_STATUS[recipe.status];
   const today = new Date();
@@ -110,6 +110,12 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
               "–"
             )}
           </p>
+          {inheritedTraces.length > 0 && (
+            <p className="mt-1 text-[14px]" data-inherited-traces>
+              <span className="font-medium">Az összetevőktől örökölt „nyomokban”: </span>
+              {inheritedTraces.map((x) => `${ALLERGEN_LABEL[x.allergen]} (${x.ingredient})`).join(", ")}
+            </p>
+          )}
           <div className="mt-4">
             <Table head={["Allergén", "Kockázat", "Forrás", "Indoklás", "Rögzítette", ""]} empty={crossContact.length === 0}>
               {crossContact.map((c) => (
