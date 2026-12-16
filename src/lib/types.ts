@@ -1,5 +1,7 @@
 /** Shared domain types for AGORA FIT. */
 
+import type { MealSafety } from "@/server/dal/meal-safety";
+
 export type MealSlot = "reggeli" | "tizorai" | "ebed" | "uzsonna" | "vacsora";
 
 export type DayKey =
@@ -48,6 +50,11 @@ export interface Meal {
   items: PrescribedItem[];
   /** Optional path of a real dish photo, e.g. /images/meals/zabkasa.jpg */
   image?: string;
+  /**
+   * Allergens, „nyomokban” risks and the guest's verdict, from the same rule the order flow, the trainer's
+   * editor and the kitchen use (server/dal/meal-safety). Diets from the database always carry it.
+   */
+  safety?: MealSafety;
 }
 
 export interface DayPlan {

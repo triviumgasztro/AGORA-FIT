@@ -1,13 +1,9 @@
-import { TriangleAlert } from "lucide-react";
 import { MealImage } from "@/components/meals/MealImage";
 import { MEAL_SLOTS, slotLabel } from "@/data/meal-plan";
-import { ALLERGEN_LABEL } from "@/lib/admin-labels";
-import { UNASSESSED_GUEST_TEXT, UNASSESSED_WARNING } from "@/lib/allergen-warnings";
+import { AllergenFacts } from "@/components/meals/AllergenFacts";
 import { formatFt, formatNumber } from "@/lib/format";
 import type { Dish } from "@/server/dal/orders";
 import { SourceTag } from "./SourceTag";
-
-const allergenList = (list: Dish["allergens"]) => list.map((a) => ALLERGEN_LABEL[a].toLowerCase()).join(", ");
 
 /** Values of the base portion, from the ingredients' recorded values per 100 g/ml. */
 export function dishNutrition(dish: Dish) {
@@ -45,47 +41,7 @@ export function DishDetails({ dish, when }: { dish: Dish; when?: string }) {
         <h3 className="type-title mt-2 text-ink">{dish.name}</h3>
         {dish.description && <p className="type-small mt-1.5 leading-relaxed text-ink-soft">{dish.description}</p>}
 
-        {dish.blocked && (
-          <p role="alert" className="type-small mt-4 flex gap-2 rounded-[var(--radius-control)] bg-brass-light px-3.5 py-3 text-[#5f4718]">
-            <TriangleAlert className="mt-px size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
-            <span>
-              <b className="font-semibold">Számodra nem rendelhető.</b> {dish.blocked}.
-            </span>
-          </p>
-        )}
-
-        <dl className="type-small mt-4 flex flex-col gap-2 rounded-[var(--radius-control)] bg-sand-100 px-3.5 py-3 text-ink-soft">
-          <div>
-            <dt className="inline font-semibold text-ink">Allergének (összetevőként): </dt>
-            <dd className="inline">
-              {dish.allergens.length > 0
-                ? allergenList(dish.allergens)
-                : dish.allergenDataMissing
-                  ? "egy összetevő allergénadata hiányzik"
-                  : "a rögzített összetevők között a 14 fő allergén egyike sem szerepel"}
-            </dd>
-          </div>
-          <div>
-            <dt className="inline font-semibold text-ink">Nyomokban tartalmazhat: </dt>
-            <dd className="inline">{dish.mayContain.length > 0 ? allergenList(dish.mayContain) : "nincs rögzített bejegyzés"}</dd>
-          </div>
-          {dish.crossContactUnassessed && (
-            <p className="flex gap-2 font-medium text-[#5f4718]" data-unassessed>
-              <TriangleAlert className="mt-px size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
-              <span>
-                <b className="font-semibold">Keresztszennyeződési kockázat: nincs felmérve.</b> {UNASSESSED_GUEST_TEXT}
-              </span>
-            </p>
-          )}
-          {dish.warnings
-            .filter((w) => w !== UNASSESSED_WARNING)
-            .map((w) => (
-              <div key={w} className="text-[#5f4718]" data-dish-warning>
-                {w}
-              </div>
-            ))}
-          <p className="text-muted">Konyhánkban mind a 14 fő allergénnel dolgozunk, ezért allergénmentességet nem tudunk garantálni.</p>
-        </dl>
+        <AllergenFacts safety={dish} />
 
         <div className="mt-4 flex items-baseline justify-between gap-4">
           <p className="type-small text-muted">Ár (bruttó, adagonként)</p>

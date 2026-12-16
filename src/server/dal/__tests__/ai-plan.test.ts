@@ -400,11 +400,24 @@ describe("3–8. tervezés, mentés, szerkesztés", () => {
   });
 
   it("8. allergénütköző étel nem választható – sem a szerveren, sem nyers SQL-lel", async () => {
+    // A fish dish already in the plan, chosen before the allergy is recorded.
+    const [salmon] = await sys(sql`select r.id from recipes r where r.name like 'Lazac%'`);
+    const kept = (await ai.getAiPlan(conn.db, u.self, dietId))!.days[3].meals.find((m) => m.slot === "ebed")!;
+    const keptRecipe = kept.recipeId!;
+    if (keptRecipe !== salmon.id) expect((await ai.swapMeal(conn.db, u.self, kept.id, salmon.id as number)).ok).toBe(true);
     // The guest records a fish allergy: fish dishes leave the options, and a fish swap is refused.
     await raw(contextOf(u.self), sql`insert into customer_allergies (customer_id, allergen, severity) values (app_customer_id(), 'hal', 'allergia')`);
     const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
     expect(plan.options.ebed!.some((o) => o.allergens.includes("hal"))).toBe(false);
-    const [salmon] = await sys(sql`select r.id from recipes r where r.name like 'Lazac%'`);
+    // The saved fish dish is out of the options now, yet it still shows what it contains – the reason and
+    // its own allergens, not an empty list (before: the allergens came from the options only).
+    const stale = plan.days[3].meals.find((m) => m.id === kept.id)!;
+    expect(stale.blocked).toMatch(/hal/i);
+    expect(stale.allergens).toContain("hal");
+    // Nor can the plan be activated with it in (0016: publishing re-checks every meal in the database).
+    const activation = await ai.activatePlan(conn.db, u.self, dietId);
+    expect(activation.ok).toBe(false);
+    if (!activation.ok) expect(activation.error).toMatch(/nem tehető közzé/);
     const meal = plan.days[4].meals.find((m) => m.slot === "ebed")!;
     const r = await ai.swapMeal(conn.db, u.self, meal.id, salmon.id as number);
     expect(r.ok).toBe(false);
@@ -423,8 +436,9 @@ describe("3–8. tervezés, mentés, szerkesztés", () => {
       }),
     ).rejects.toThrow();
     void item;
-    // Clean up for the next steps: the allergy goes, every flagged meal gets a new dish.
+    // Clean up for the next steps: the allergy goes, the fish dish is swapped back.
     await raw(contextOf(u.self), sql`delete from customer_allergies where customer_id = app_customer_id()`);
+    if (keptRecipe !== salmon.id) expect((await ai.swapMeal(conn.db, u.self, kept.id, keptRecipe)).ok).toBe(true);
   });
 });
 

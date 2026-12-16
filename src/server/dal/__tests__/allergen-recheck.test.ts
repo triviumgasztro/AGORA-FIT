@@ -9,6 +9,7 @@ import { getKitchenDay } from "@/server/dal/kitchen";
 import { getOrderContext, placeMyOrder, quoteMyOrder } from "@/server/dal/orders";
 import { getOrderForAdmin, setOrderStatus } from "@/server/dal/admin-orders";
 import { addRecipeItem, removeRecipeItem, saveIngredientCrossContact } from "@/server/dal/admin-kinalat";
+import { getMyHealthProfile } from "@/server/dal/allergies";
 import { addDays, mondayOf, todayIso } from "@/lib/ordering/calendar";
 
 /*
@@ -80,6 +81,9 @@ describe("an ingredient gains an allergen after the order", () => {
     // The guest sees it on her order, the admin too (the item's status).
     const [o] = await sys(sql`select id from orders where number = 'AF-2026-0412'`);
     expect((await getOrderForAdmin(conn.db, u.admin, o.id as number))!.items.find((i) => i.id === line.id)?.status).toBe("allergia_utkozes");
+    // No way around it: even the staff role cannot put the clashing line back to "aktiv" with raw SQL.
+    await expect(asAdmin(sql`update order_items set status = 'aktiv' where id = ${line.id}`)).rejects.toThrow();
+    expect(await statusOf(line.id as number)).toBe("allergia_utkozes");
   });
 
   it("re-checks today's lines too (Budapest date), but never past or finished ones", async () => {
@@ -92,6 +96,10 @@ describe("an ingredient gains an allergen after the order", () => {
     await asAdmin(sql`update ingredients set allergens = array_append(coalesce(allergens, '{}'), 'rakfelek') where id = ${line.ing}`);
     expect(await statusOf(line.id as number)).toBe("allergia_utkozes");
     expect(await statusOf(past.id as number)).toBe("aktiv");
+    // The guest's health page lists today's held line too (before: only from tomorrow on).
+    const [{ today: dbToday }] = await sys(sql`select app_today()::text as today`);
+    const conflicts = (await getMyHealthProfile(conn.db, u.eszter)).conflicts;
+    expect(conflicts.some((c) => c.date === dbToday && c.number === "AF-2026-0412")).toBe(true);
   });
 });
 

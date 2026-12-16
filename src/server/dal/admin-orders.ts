@@ -12,7 +12,7 @@ import { todayIso } from "@/lib/ordering/calendar";
 import type { DietPlan } from "@/lib/types";
 import { adminRead, adminWrite, fail, ok, type Result } from "./admin-common";
 import { getCustomerDietsForAdmin } from "./admin";
-import { ingredientTraces } from "./cross-contact";
+import { ingredientTraces, recipeRisks } from "./cross-contact";
 import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
 
 /*
@@ -230,15 +230,7 @@ async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealt
     : new Map<number, { id: number; name: string; allergens: t.Allergen[] | null }>();
   const severity = new Map(health.allergies.map((a) => [a.allergen, a.severity]));
   const severe = health.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
-  const severeOk = new Map<number, t.Allergen[]>();
-  for (const rid of recipeIds) {
-    const okFor: t.Allergen[] = [];
-    for (const a of severe) {
-      const res = await tx.execute(sql`select app_recipe_severe_ok(${rid}, ${a}::allergen) as ok`);
-      if ((res.rows[0] as { ok: boolean }).ok) okFor.push(a);
-    }
-    severeOk.set(rid, okFor);
-  }
+  const { severeOk } = await recipeRisks(tx, recipeIds, severe);
   const disliked = new Map(health.dislikes.map((d) => [d.ingredientId, d.name]));
 
   return items.map((item) => {

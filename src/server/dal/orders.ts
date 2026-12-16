@@ -26,9 +26,7 @@ import { DELIVERY_FREQUENCIES, DELIVERY_TIME_SLOTS, PACKAGING_OPTIONS, PICKUP_TI
 import type { DayKey, DeliveryFrequency, DeliveryPreferences, FulfilmentMode, MealSlot, PackagingId } from "@/lib/types";
 import { AI_AUTHOR } from "@/lib/ai-planner/labels";
 import { assertRole } from "./access";
-import { guestFacts } from "./trainer";
-import { judge } from "./trainer-diets";
-import { ingredientTraces, mealTraces, withTraces } from "./cross-contact";
+import { guestFacts, mealSafety } from "./meal-safety";
 
 /*
  * Stage 4d: the guest orders from their approved diet and from the menu (docs/4-szakasz-terv.md 3.6, 3.7).
@@ -351,25 +349,6 @@ async function approvedDiet(tx: Tx, customerId: number, first: string, last: str
   return d ?? null;
 }
 
-async function crossAndSevere(tx: Tx, recipeIds: number[], severe: Allergen[]) {
-  const cross = recipeIds.length
-    ? await tx
-        .select({ recipeId: t.recipeCrossContact.recipeId, allergen: t.recipeCrossContact.allergen, risk: t.recipeCrossContact.risk })
-        .from(t.recipeCrossContact)
-        .where(inArray(t.recipeCrossContact.recipeId, recipeIds))
-    : [];
-  const severeOk = new Map<number, Allergen[]>();
-  for (const rid of recipeIds) {
-    const okFor: Allergen[] = [];
-    for (const a of severe) {
-      const res = await tx.execute(sql`select app_recipe_severe_ok(${rid}, ${a}::allergen) as ok`);
-      if ((res.rows[0] as { ok: boolean }).ok) okFor.push(a);
-    }
-    severeOk.set(rid, okFor);
-  }
-  return { cross, severeOk };
-}
-
 async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { first: string; last: string }): Promise<GuestData> {
   const facts = await guestFacts(tx, customerId);
   const severe = facts.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
@@ -422,9 +401,12 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
         .orderBy(asc(t.recipeItems.recipeId), asc(t.recipeItems.position), asc(t.recipeItems.id))
     : [];
 
-  const planRecipeIds = [...new Set(planRows.map((r) => r.recipeId).filter((x): x is number => x !== null))];
-  const { cross, severeOk } = await crossAndSevere(tx, [...new Set([...planRecipeIds, ...menuIds])], severe);
-  const traces = await ingredientTraces(tx, [...planRows, ...recipeItemRows].map((r) => r.ingredientId));
+  const safetyOf = await mealSafety(
+    tx,
+    facts,
+    [...planRows.map((r) => r.recipeId).filter((x): x is number => x !== null), ...menuIds],
+    [...planRows, ...recipeItemRows].map((r) => r.ingredientId),
+  );
 
   const makeDish = (
     source: OrderSource,
@@ -435,20 +417,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     items: DishItem[],
     ownPrice: number | null,
   ): Dish => {
-    const allergens = [...new Set(items.flatMap((i) => i.allergens ?? []))];
-    const parts = withTraces(
-      items.map((i) => ({ ingredientId: i.ingredientId, allergens: i.allergens })),
-      traces,
-    );
-    const mayContain = mealTraces(
-      parts,
-      cross.filter((c) => c.recipeId === recipeId && c.risk === "nyomokban").map((c) => c.allergen),
-    );
-    const verdict = judge(
-      facts,
-      parts,
-      recipeId === null ? null : { crossContact: cross.filter((c) => c.recipeId === recipeId), severeOk: severeOk.get(recipeId) ?? [] },
-    );
+    const safety = safetyOf(recipeId, items);
     const priced = priceDish(pd, slot, items, ownPrice);
     return {
       source,
@@ -457,14 +426,9 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
       name,
       description,
       items,
-      allergens,
-      allergenDataMissing: items.some((i) => i.allergens === null),
-      mayContain,
-      crossContactUnassessed: recipeId === null,
+      ...safety,
       price: priced.price,
       priceIssue: priced.issue,
-      blocked: verdict.blocked,
-      warnings: verdict.warnings,
     };
   };
 

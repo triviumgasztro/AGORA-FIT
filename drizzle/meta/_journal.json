@@ -113,6 +113,13 @@
       "when": 1797400000000,
       "tag": "0015_allergen_ujraellenorzes",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797400100000,
+      "tag": "0016_etrend_kozzetetel_ellenorzes",
+      "breakpoints": true
     }
   ]
 }

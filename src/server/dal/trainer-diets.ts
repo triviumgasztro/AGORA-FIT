@@ -4,13 +4,16 @@ import type { Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
 import type { Allergen } from "@/server/db/schema";
 import type { AuthUser } from "@/server/auth/core";
-import { ALLERGEN_LABEL, SLOT_LABEL } from "@/lib/admin-labels";
+import { SLOT_LABEL } from "@/lib/admin-labels";
 import { DAYS, DAY_LABEL, PORTION_FACTORS, SLOTS, nutritionOf as per100Of, addNutrition, ZERO, type Day, type Per100, type Slot } from "@/lib/diet-editor";
 import { ForbiddenError } from "./access";
 import { fail, ok, type Result } from "./admin-common";
-import { assertAssigned, guestFacts, trainerRead, trainerWrite, type GuestAllergy } from "./trainer";
-import { ingredientTraces, withTraces } from "./cross-contact";
+import { assertAssigned, trainerRead, trainerWrite } from "./trainer";
+import { guestFacts, judge, type Verdict } from "./meal-safety";
+import { ingredientTraces, recipeRisks, withTraces } from "./cross-contact";
 import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
+
+export { judge, type Verdict };
 
 /*
  * The trainer's diet editor (stage 4c). A trainer composes weekly diets for their own
@@ -268,51 +271,7 @@ export function copyMealToDays(db: Database, user: AuthUser, mealId: number, to:
 
 /* ============================================================ conflicts (mirror of the database rule) */
 
-export interface Verdict {
-  /** Why the guest may not have it; null = allowed. */
-  blocked: string | null;
-  warnings: string[];
-}
-
-type Facts = { allergies: GuestAllergy[]; dislikes: { id: number; name: string }[] };
-/** `traces`: the ingredient's own recorded „nyomokban” risks (cross-contact.ts), if loaded. */
 type Part = { ingredientId: number; allergens: Allergen[] | null; traces?: readonly Allergen[] };
-
-/**
- * The guest's allergies against a meal (3.6). Contained allergen or avoided ingredient: never.
- * Unknown allergen data: never, if the guest has any. Severe allergy: only a recipe with a valid,
- * approved assessment for that allergen – a composed meal never. Other allergies: a recorded
- * „nyomokban” risk – the recipe's or any ingredient's own – is a warning, recipe or not; and a meal
- * without a recipe is warned about as not assessed for cross-contact (its kitchen process never was).
- */
-export function judge(facts: Facts, parts: Part[], recipe: { crossContact: { allergen: Allergen; risk: string }[]; severeOk: Allergen[] } | null): Verdict {
-  const mine = new Set(facts.allergies.map((a) => a.allergen));
-  for (const p of parts) {
-    const hit = p.allergens?.find((a) => mine.has(a));
-    if (hit) return { blocked: `Összetevőként tartalmazza: ${ALLERGEN_LABEL[hit].toLowerCase()}`, warnings: [] };
-  }
-  const avoided = facts.dislikes.find((d) => parts.some((p) => p.ingredientId === d.id));
-  if (avoided) return { blocked: `A vendég kerülendő alapanyagát tartalmazza: ${avoided.name}`, warnings: [] };
-  if ((mine.size > 0 || facts.dislikes.length > 0) && parts.some((p) => p.allergens === null)) {
-    return { blocked: "Egy összetevőjének hiányzik az allergénadata", warnings: [] };
-  }
-  const warnings: string[] = [];
-  for (const a of facts.allergies) {
-    const label = ALLERGEN_LABEL[a.allergen].toLowerCase();
-    if (a.severity === "sulyos") {
-      if (!recipe) return { blocked: `Súlyos allergia (${label}): összeállított étel nem adható`, warnings: [] };
-      if (!recipe.severeOk.includes(a.allergen)) return { blocked: `Súlyos allergia (${label}): nincs érvényes, jóváhagyott kockázatértékelés`, warnings: [] };
-      warnings.push(`Súlyos allergia (${label}): jóváhagyott kockázatértékelés alapján adható`);
-    } else if (
-      recipe?.crossContact.some((c) => c.allergen === a.allergen && c.risk === "nyomokban") ||
-      parts.some((p) => p.traces?.includes(a.allergen))
-    ) {
-      warnings.push(`Nyomokban tartalmazhat: ${label}`);
-    }
-  }
-  if (!recipe && mine.size > 0) warnings.push(UNASSESSED_WARNING);
-  return { blocked: null, warnings };
-}
 
 /* ============================================================ the editor's data */
 
@@ -390,19 +349,7 @@ async function recipeFacts(tx: Tx, recipeIds: number[], severe: Allergen[]) {
     .innerJoin(t.ingredients, eq(t.ingredients.id, t.recipeItems.ingredientId))
     .where(inArray(t.recipeItems.recipeId, recipeIds))
     .orderBy(asc(t.recipeItems.recipeId), asc(t.recipeItems.position), asc(t.recipeItems.id));
-  const cross = await tx
-    .select({ recipeId: t.recipeCrossContact.recipeId, allergen: t.recipeCrossContact.allergen, risk: t.recipeCrossContact.risk })
-    .from(t.recipeCrossContact)
-    .where(inArray(t.recipeCrossContact.recipeId, recipeIds));
-  const severeOk = new Map<number, Allergen[]>();
-  for (const rid of recipeIds) {
-    const okFor: Allergen[] = [];
-    for (const a of severe) {
-      const res = await tx.execute(sql`select app_recipe_severe_ok(${rid}, ${a}::allergen) as ok`);
-      if ((res.rows[0] as { ok: boolean }).ok) okFor.push(a);
-    }
-    severeOk.set(rid, okFor);
-  }
+  const { cross, severeOk } = await recipeRisks(tx, recipeIds, severe);
   return { items, cross, severeOk };
 }
 

@@ -9,6 +9,7 @@ import { PHONE_RE } from "@/lib/auth-rules";
 import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { AI_AUTHOR, AI_AUTHOR_TITLE } from "@/lib/ai-planner/labels";
 import { assertRole } from "./access";
+import { guestFacts, mealSafety } from "./meal-safety";
 
 /*
  * The customer's own data. Two independent locks:
@@ -140,6 +141,7 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
       trainerName: t.trainers.displayName,
       trainerTitle: t.trainers.title,
       source: t.diets.source,
+      customerId: t.diets.customerId,
     })
     .from(t.diets)
     .leftJoin(t.trainers, eq(t.trainers.id, t.diets.trainerId))
@@ -150,6 +152,10 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
       day: t.dietMeals.day,
       slot: t.dietMeals.slot,
       name: t.dietMeals.name,
+      mealId: t.dietMeals.id,
+      recipeId: t.dietMeals.recipeId,
+      ingredientId: t.ingredients.id,
+      allergens: t.ingredients.allergens,
       foodId: t.ingredients.slug,
       foodName: t.ingredients.name,
       unit: t.ingredients.unit,
@@ -168,11 +174,27 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
     .where(eq(t.dietMeals.dietId, dietId))
     .orderBy(asc(t.dietMeals.id), asc(t.dietMealItems.position));
 
+  // The same verdict the order flow gives: the guest's allergies against what each meal is made of.
+  const safetyOf = await mealSafety(
+    tx,
+    await guestFacts(tx, d.customerId),
+    rows.map((r) => r.recipeId).filter((x): x is number => x !== null),
+    rows.map((r) => r.ingredientId),
+  );
+  const byMeal = new Map<number, typeof rows>();
+  for (const r of rows) byMeal.set(r.mealId, [...(byMeal.get(r.mealId) ?? []), r]);
+
   const days = new Map<DayKey, Map<MealSlot, DietPlan["days"][number]["meals"][number]>>();
   for (const r of rows) {
     const day = days.get(r.day) ?? new Map();
     days.set(r.day, day);
-    const meal = day.get(r.slot) ?? { id: `${r.day}-${r.slot}`, slot: r.slot, name: r.name, items: [] };
+    const meal = day.get(r.slot) ?? {
+      id: `${r.day}-${r.slot}`,
+      slot: r.slot,
+      name: r.name,
+      items: [],
+      safety: safetyOf(r.recipeId, byMeal.get(r.mealId) ?? []),
+    };
     day.set(r.slot, meal);
     meal.items.push({
       foodId: r.foodId,

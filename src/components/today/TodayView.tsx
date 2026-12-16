@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ChevronRight, Clock, Truck } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Clock, TriangleAlert, Truck } from "lucide-react";
 import { AccountButton, SectionTitle } from "@/components/app/Screen";
 import { MacroBars } from "@/components/app/Progress";
 import { MealImage } from "@/components/meals/MealImage";
@@ -153,6 +153,12 @@ export function TodayView({
                       · {formatNumber(nextValues.carbs)} g szénhidrát · {formatNumber(nextValues.fat)} g zsír
                     </span>
                   </p>
+                  {next.meal.safety?.blocked && (
+                    <p className="type-small mt-2 flex items-center gap-1.5 font-medium text-[#5f4718]" data-meal-card-blocked>
+                      <TriangleAlert className="size-3.5 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
+                      Allergiád miatt nem rendelhető
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"

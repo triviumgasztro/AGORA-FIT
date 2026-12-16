@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
 import { ALLERGENS, type Allergen } from "@/server/db/schema";
@@ -35,4 +35,27 @@ export function mealTraces(parts: { allergens: readonly Allergen[] | null; trace
   const contained = new Set(parts.flatMap((p) => p.allergens ?? []));
   const may = new Set<Allergen>([...recipeTraces, ...parts.flatMap((p) => p.traces ?? [])]);
   return ALLERGENS.filter((a) => may.has(a) && !contained.has(a));
+}
+
+/**
+ * The recipes' own cross-contact entries, and for each recipe the guest's severe allergens it has a valid,
+ * approved assessment for (app_recipe_severe_ok, the database's own rule) – two queries for any number.
+ */
+export async function recipeRisks(tx: Tx, recipeIds: Iterable<number>, severe: readonly Allergen[]) {
+  const ids = [...new Set(recipeIds)].filter((x) => Number.isSafeInteger(x));
+  const severeOk = new Map<number, Allergen[]>(ids.map((id) => [id, []]));
+  if (ids.length === 0) return { cross: [] as { recipeId: number; allergen: Allergen; risk: "nyomokban" | "nem_azonositott" }[], severeOk };
+  const cross = await tx
+    .select({ recipeId: t.recipeCrossContact.recipeId, allergen: t.recipeCrossContact.allergen, risk: t.recipeCrossContact.risk })
+    .from(t.recipeCrossContact)
+    .where(inArray(t.recipeCrossContact.recipeId, ids));
+  const wanted = ALLERGENS.filter((a) => severe.includes(a));
+  if (wanted.length > 0) {
+    const res = await tx.execute(
+      sql`select rid, a::text as a from unnest(${`{${ids.join(",")}}`}::int[]) rid, unnest(${`{${wanted.join(",")}}`}::allergen[]) a
+          where app_recipe_severe_ok(rid, a)`,
+    );
+    for (const r of res.rows as { rid: number; a: Allergen }[]) severeOk.get(Number(r.rid))?.push(r.a);
+  }
+  return { cross, severeOk };
 }

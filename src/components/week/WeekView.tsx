@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, TriangleAlert } from "lucide-react";
 import { MacroBars } from "@/components/app/Progress";
 import { MealImage } from "@/components/meals/MealImage";
 import { MealDetails, MealSheet } from "@/components/meals/MealSheet";
@@ -227,6 +227,12 @@ export function WeekView({
                               <span className="type-small mt-0.5 block text-muted tabular">
                                 {formatNumber(mealNutrition(meal).kcal)} kcal
                               </span>
+                              {meal.safety?.blocked && (
+                                <span className="type-small mt-1 flex items-center gap-1.5 font-medium text-[#5f4718]" data-meal-card-blocked>
+                                  <TriangleAlert className="size-3.5 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
+                                  Allergiád miatt nem rendelhető
+                                </span>
+                              )}
                             </span>
                           </button>
                         </li>

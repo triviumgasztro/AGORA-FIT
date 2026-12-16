@@ -5,7 +5,6 @@ import * as t from "@/server/db/schema";
 import { contextOf, type AuthUser } from "@/server/auth/core";
 import type { DietPlan } from "@/lib/types";
 import type { PastOrder } from "@/data/customer";
-import type { Allergen } from "@/server/db/schema";
 import { ForbiddenError, assertRole } from "./access";
 import { loadDiet, toPastOrders } from "./customer";
 import { dbMessage, fail, ok, type Result } from "./admin-common";
@@ -138,26 +137,9 @@ function myCodes(tx: Tx, trainerId: number) {
 
 /* ============================================================ stage 4c: the trainer's screens */
 
-export interface GuestAllergy {
-  allergen: Allergen;
-  severity: "intolerancia" | "allergia" | "sulyos";
-}
+import { guestFacts } from "./meal-safety";
 
-/** Allergies and avoided ingredients of one guest (the trainer may read them; never body data). */
-export async function guestFacts(tx: Tx, customerId: number) {
-  const allergies: GuestAllergy[] = await tx
-    .select({ allergen: t.customerAllergies.allergen, severity: t.customerAllergies.severity })
-    .from(t.customerAllergies)
-    .where(eq(t.customerAllergies.customerId, customerId))
-    .orderBy(asc(t.customerAllergies.allergen));
-  const dislikes = await tx
-    .select({ id: t.ingredients.id, name: t.ingredients.name })
-    .from(t.customerDislikes)
-    .innerJoin(t.ingredients, eq(t.ingredients.id, t.customerDislikes.ingredientId))
-    .where(eq(t.customerDislikes.customerId, customerId))
-    .orderBy(asc(t.ingredients.name));
-  return { allergies, dislikes };
-}
+export { guestFacts, type GuestAllergy } from "./meal-safety";
 
 /** The trainer's own card and the guests' overview for the home screen. */
 export function trainerHome(db: Database, user: AuthUser, today: string) {

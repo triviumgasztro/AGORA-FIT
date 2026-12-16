@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "@/server/db/connect";
 import { withContext, type Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
@@ -61,7 +61,7 @@ async function futureConflicts(tx: Tx, customerId: number, today: string) {
     .select({ number: t.orders.number, date: t.orderItems.date, slot: t.orderItems.slot, name: t.orderItems.mealName })
     .from(t.orderItems)
     .innerJoin(t.orders, eq(t.orders.id, t.orderItems.orderId))
-    .where(and(eq(t.orders.customerId, customerId), eq(t.orderItems.status, "allergia_utkozes"), gt(t.orderItems.date, today)))
+    .where(and(eq(t.orders.customerId, customerId), eq(t.orderItems.status, "allergia_utkozes"), gte(t.orderItems.date, today)))
     .orderBy(asc(t.orderItems.date));
 }
 

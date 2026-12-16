@@ -44,9 +44,8 @@ import { assertRole } from "./access";
 import { dbMessage, fail, ok, type Result } from "./admin-common";
 import { loadPricingData, priceDish, type PricingData } from "./orders";
 import { applyHealthInput, type HealthInput } from "./allergies";
-import { guestFacts } from "./trainer";
-import { judge } from "./trainer-diets";
-import { ingredientTraces, mealTraces, withTraces } from "./cross-contact";
+import { guestFacts, judge, mealSafety } from "./meal-safety";
+import { ingredientTraces, mealTraces, recipeRisks, withTraces } from "./cross-contact";
 
 /*
  * Self-service (MI) diet planning for a guest without a trainer (docs/ai-etrendtervezes.md).
@@ -395,15 +394,10 @@ async function loadPool(tx: Tx, customerId: number, style: DietStyle, disliked: 
         .where(inArray(t.recipeItems.recipeId, ids))
         .orderBy(asc(t.recipeItems.recipeId), asc(t.recipeItems.position), asc(t.recipeItems.id))
     : [];
-  const cross = ids.length
-    ? await tx
-        .select({ recipeId: t.recipeCrossContact.recipeId, allergen: t.recipeCrossContact.allergen, risk: t.recipeCrossContact.risk })
-        .from(t.recipeCrossContact)
-        .where(inArray(t.recipeCrossContact.recipeId, ids))
-    : [];
-  const traces = await ingredientTraces(tx, items.map((i) => i.ingredientId));
   const facts = await guestFacts(tx, customerId);
   const severe = facts.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
+  const { cross, severeOk: severeOkOf } = await recipeRisks(tx, ids, severe);
+  const traces = await ingredientTraces(tx, items.map((i) => i.ingredientId));
 
   const pool: Pool = { bySlot: {}, byId: new Map(), blocked: new Map() };
   for (const r of recipes) {
@@ -424,11 +418,7 @@ async function loadPool(tx: Tx, customerId: number, style: DietStyle, disliked: 
       pool.blocked.set(r.id, "Egy összetevője inaktív.");
       continue;
     }
-    const severeOk: Allergen[] = [];
-    for (const a of severe) {
-      const res = await tx.execute(sql`select app_recipe_severe_ok(${r.id}, ${a}::allergen) as ok`);
-      if ((res.rows[0] as { ok: boolean }).ok) severeOk.push(a);
-    }
+    const severeOk = severeOkOf.get(r.id) ?? [];
     const crossContact = cross.filter((c) => c.recipeId === r.id);
     const parts = withTraces(
       lines.map((l) => ({ ingredientId: l.ingredientId, allergens: l.allergens })),
@@ -587,6 +577,7 @@ async function mealsOf(tx: Tx, dietId: number) {
           protein: t.ingredients.protein,
           carbs: t.ingredients.carbs,
           fat: t.ingredients.fat,
+          allergens: t.ingredients.allergens,
         })
         .from(t.dietMealItems)
         .innerJoin(t.ingredients, eq(t.ingredients.id, t.dietMealItems.ingredientId))
@@ -610,6 +601,18 @@ async function buildPlan(tx: Tx, customerId: number, dietId: number, pd: Pricing
   const usedSlots = new Set(meals.map((m) => m.slot));
   const slots = SLOT_ORDER.filter((s) => usedSlots.has(s) || (p && slotsFor(p.mealsPerDay).includes(s)));
 
+  // A saved meal no longer in the pool (its recipe changed, the guest's allergies did, …) still shows what it
+  // is made of: its own allergens and risks, judged by the same rule – never an empty list.
+  const outside = meals.filter((m) => m.recipeId === null || !pool.byId.has(m.recipeId));
+  const safetyOf = outside.length
+    ? await mealSafety(
+        tx,
+        await guestFacts(tx, customerId),
+        outside.map((m) => m.recipeId).filter((x): x is number => x !== null),
+        outside.flatMap((m) => m.items.map((i) => i.ingredientId)),
+      )
+    : null;
+
   const priceOf = (slot: Slot, items: { ingredientId: number; amount: number }[]) => (pd ? priceDish(pd, slot, items, null) : { price: null, issue: "Az ár most nem számolható." });
 
   const days: AiDayDTO[] = DAYS.map((day) => {
@@ -629,10 +632,20 @@ async function buildPlan(tx: Tx, customerId: number, dietId: number, pd: Pricing
         nutrition: nutritionOfRows(m.items),
         price: priced.price,
         priceIssue: priced.issue,
-        allergens: entry?.allergens ?? [],
-        mayContain: entry?.mayContain ?? [],
-        warnings: entry?.warnings ?? [],
-        blocked: entry ? null : (m.recipeId !== null && pool.blocked.get(m.recipeId)) || "Ez az étel már nem szerepel a számodra választható kínálatban – cseréld le.",
+        ...(entry
+          ? { allergens: entry.allergens, mayContain: entry.mayContain, warnings: entry.warnings, blocked: null }
+          : (() => {
+              const own = safetyOf!(m.recipeId, m.items);
+              return {
+                allergens: own.allergens,
+                mayContain: own.mayContain,
+                warnings: own.warnings,
+                blocked:
+                  (m.recipeId !== null && pool.blocked.get(m.recipeId)) ||
+                  own.blocked ||
+                  "Ez az étel már nem szerepel a számodra választható kínálatban – cseréld le.",
+              };
+            })()),
       };
     });
     const total = out.reduce((s, m) => addNutrition(s, m.nutrition), ZERO);
