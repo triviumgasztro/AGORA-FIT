@@ -5,8 +5,6 @@ export interface NavItem {
   label: string;
   short: string;
   icon: LucideIcon;
-  /** Other routes that belong to this section (for the active state). */
-  matches?: string[];
 }
 
 /** The four everyday sections – the bottom tab bar on phones, the sidebar on large screens. */
@@ -24,11 +22,6 @@ export const ACCOUNT_ITEMS: NavItem[] = [
   { href: "/szallitas", label: "Szállítás", short: "Szállítás", icon: Truck },
   { href: "/etrend-feltoltes", label: "Étrend feltöltése", short: "Feltöltés", icon: FileText },
 ];
-
-export function isActive(pathname: string, item: NavItem): boolean {
-  const own = pathname === item.href || pathname.startsWith(`${item.href}/`);
-  return own || (item.matches ?? []).some((m) => pathname === m || pathname.startsWith(`${m}/`));
-}
 
 /** "/etrend" must not light up on "/etrend-feltoltes". */
 export function isExactSection(pathname: string, href: string): boolean {

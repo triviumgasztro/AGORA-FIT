@@ -39,5 +39,4 @@ export const BRAND = {
     cream: "#F4F2EE",
   },
 } as const;
-
 export const hasOriginalLogo = Boolean(BRAND.logo.dark);

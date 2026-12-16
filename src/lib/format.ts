@@ -2,7 +2,6 @@
 
 // "always": group 4-digit numbers too (3 960 Ft), so price columns line up.
 const numberFormat = new Intl.NumberFormat("hu-HU", { maximumFractionDigits: 0, useGrouping: "always" });
-const decimalFormat = new Intl.NumberFormat("hu-HU", { maximumFractionDigits: 1 });
 
 /** 12490 -> "12 490 Ft" */
 export function formatFt(value: number): string {
@@ -11,10 +10,6 @@ export function formatFt(value: number): string {
 
 export function formatNumber(value: number): string {
   return numberFormat.format(Math.round(value));
-}
-
-export function formatGrams(value: number): string {
-  return `${decimalFormat.format(value)} g`;
 }
 
 const longDate = new Intl.DateTimeFormat("hu-HU", {

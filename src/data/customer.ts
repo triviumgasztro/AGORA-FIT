@@ -11,8 +11,6 @@ export const customer = {
 
 export const customerFullName = `${customer.lastName} ${customer.firstName}`;
 
-/** The fixed "today" of the preview, so the sample data stays consistent. */
-export const PREVIEW_TODAY = { iso: "2026-12-07", day: "hetfo" as const };
 
 export const savedDeliveryPreferences: DeliveryPreferences = {
   mode: "kiszallitas",

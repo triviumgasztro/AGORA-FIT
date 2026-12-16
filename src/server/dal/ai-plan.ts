@@ -715,14 +715,20 @@ async function logFailure(db: Database, user: AuthUser, dietId: number | null, k
   await run(db, user, (tx, customerId) => logGeneration(tx, customerId, dietId, kind, false, reason)).catch(() => undefined);
 }
 
-async function insertMeal(tx: Tx, dietId: number, m: PlanMeal) {
+/** Writes a plan's meals and their grams in two statements, however many meals there are. */
+async function insertMeals(tx: Tx, dietId: number, meals: PlanMeal[]) {
+  if (meals.length === 0) return;
+  const rows = meals.map((m) => sql`(${dietId}, ${m.day}::day_key, ${m.slot}::meal_slot, ${m.name}, ${m.recipeId}, 'recept'::diet_meal_kind, ${m.portionFactor})`);
   const r = await tx.execute(sql`
     insert into diet_meals (diet_id, day, slot, name, recipe_id, kind, portion_factor)
-    values (${dietId}, ${m.day}::day_key, ${m.slot}::meal_slot, ${m.name}, ${m.recipeId}, 'recept'::diet_meal_kind, ${m.portionFactor})
-    returning id`);
-  const mealId = Number((r.rows[0] as { id: number }).id);
-  await insertItems(tx, mealId, m.items);
-  return mealId;
+    values ${sql.join(rows, sql`, `)}
+    returning id, day::text as day, slot::text as slot`);
+  // A diet has one meal per day and slot (diet_meals_day_slot_uq), so day and slot find each new id.
+  const idOf = new Map((r.rows as { id: number; day: string; slot: string }[]).map((x) => [`${x.day}|${x.slot}`, Number(x.id)]));
+  const items = meals.flatMap((m) =>
+    m.items.map((i, position) => sql`(${idOf.get(`${m.day}|${m.slot}`)!}, ${i.ingredientId}, ${i.amount}, ${position}, ${i.recipeItemId})`),
+  );
+  if (items.length > 0) await tx.execute(sql`insert into diet_meal_items (meal_id, ingredient_id, amount, position, recipe_item_id) values ${sql.join(items, sql`, `)}`);
 }
 
 async function insertItems(tx: Tx, mealId: number, items: PlanMeal["items"]) {
@@ -786,7 +792,7 @@ export async function generatePlan(db: Database, user: AuthUser, input: Generate
         returning id`);
       dietId = Number((r.rows[0] as { id: number }).id);
     }
-    for (const d of week.days) for (const m of d.meals) await insertMeal(tx, dietId, m);
+    await insertMeals(tx, dietId, week.days.flatMap((d) => d.meals));
     await logGeneration(tx, customerId, dietId, "het", true, "");
     return ok(dietId);
   });
@@ -906,7 +912,7 @@ export async function regenerateDay(db: Database, user: AuthUser, dietId: number
       throw new Refusal(failure);
     }
     await tx.execute(sql`delete from diet_meals where diet_id = ${dietId} and day = ${d}::day_key`);
-    for (const m of r.meals) await insertMeal(tx, dietId, m);
+    await insertMeals(tx, dietId, r.meals);
     await logGeneration(tx, customerId, dietId, "nap", true, "");
     return ok(undefined);
   });

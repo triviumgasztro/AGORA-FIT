@@ -121,9 +121,3 @@ export const currentDiet: DietPlan = {
     ]),
   ],
 };
-
-export function getDayPlan(dayKey: DayKey): DayPlan {
-  const plan = currentDiet.days.find((d) => d.day === dayKey);
-  if (!plan) throw new Error(`Nincs étrend ehhez a naphoz: ${dayKey}`);
-  return plan;
-}

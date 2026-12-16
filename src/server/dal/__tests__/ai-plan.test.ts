@@ -335,6 +335,16 @@ describe("3–8. tervezés, mentés, szerkesztés", () => {
       where m.diet_id = ${dietId} and not (r.status = 'jovahagyva' and r.active and exists (
         select 1 from catalog_recipes cr join catalogs c on c.id = cr.catalog_id where cr.recipe_id = r.id and c.kind = 'mi' and c.active))`);
     expect(bad).toHaveLength(0);
+    // Saved in one batch: every meal has its own recipe's lines, in the recipe's order, and nothing else.
+    const lines = await sys(sql`
+      select count(*)::int as meals,
+        count(*) filter (where not exists (select 1 from diet_meal_items x where x.meal_id = m.id))::int as empty,
+        (select count(*)::int from diet_meal_items x join diet_meals mm on mm.id = x.meal_id join recipe_items ri on ri.id = x.recipe_item_id
+          where mm.diet_id = ${dietId} and (ri.recipe_id <> mm.recipe_id or ri.ingredient_id <> x.ingredient_id)) as foreign_lines,
+        (select count(*)::int from diet_meals mm where mm.diet_id = ${dietId} and (select count(*) from recipe_items ri where ri.recipe_id = mm.recipe_id)
+          <> (select count(*) from diet_meal_items x where x.meal_id = mm.id)) as incomplete
+      from diet_meals m where m.diet_id = ${dietId}`);
+    expect(lines).toEqual([{ meals: 7 * 3, empty: 0, foreign_lines: 0, incomplete: 0 }]);
     // Saving never orders anything.
     expect(await sys(sql`select 1 from orders o join customers c on c.id = o.customer_id join users us on us.id = c.user_id where us.email = 'onallo@teszt.hu'`)).toHaveLength(0);
     // Read again later: the same plan.

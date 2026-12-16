@@ -18,6 +18,12 @@ Dátum: 2026-12-13. Kiinduló állapot: `claude/loving-hamilton-16yzzq`, `d9627f
 
 A rendszer szinte minden funkcióját csak demó- és tesztadatokkal ellenőriztem, valódi vendégekkel, valódi eszközökön és éles infrastruktúrán még nem.
 
+> **Frissítve 2026-12-16** – az allergénkezelés, a rendelési folyamat, a jogosultságok, az MI-tervező és a technikai
+> minőség célzott átvizsgálása. Az eredményt [lent, külön szakaszban](#frissítés-2026-12-16-allergén--rendelési--jogosultsági--mi--és-technikai-audit)
+> foglalom össze, négy csoportra bontva: kódból ellenőrizve, teszttel bizonyítva, csak kézzel ellenőrizhető, és az
+> AGORA által megadandó valós adat. Az alábbi 1–18. pont a 2026-12-13-i állapotot írja le; ahol azóta változott,
+> ott jelzem.
+
 ## Mire épül ez a jelentés
 - A kód és az adatbázisséma átnézése: 40 tábla, migrációk 0000–0013, jogosultsági (RLS) függvények.
 - A korábbi záró jelentések: `zaro-jelentes-1-8-csomag.md`, `zaro-jelentes-teljesitmeny-es-funkcionalis.md`, `rendeles-arazas-kedvezmeny-terv.md`, `integracios-terv.md`.
@@ -133,6 +139,10 @@ Jelölések: **[kész]** működik és tesztelt (tesztadatokkal) · **[demó]** 
   - kötelező kockázati tájékoztató elfogadása, naplózva;
   - utólagos allergiánál a jövőbeli tételek megjelölése;
   - a konyha látja a súlyos allergént.
+  - *2026-12-16 óta:* a „keresztszennyeződés nincs felmérve” jelzés a vendégnél és a nyomtatott címkén is; egy
+    közös allergén-ítélet minden felületen; a leadott rendelések újraellenőrzése alapanyag-, recept- és
+    értékelésváltozáskor (0015); ütköző étkezéssel étrend nem tehető közzé (0016); az allergénadat változásai
+    naplózva (0017). Részletek: `docs/allergen-adatut.md`.
 - **Hiányzik:**
   - **a kockázati tájékoztató végleges szövege** (jogi és élelmiszer-biztonsági jóváhagyás);
   - HACCP-dokumentáció kapcsolata (a rendszeren kívül).
@@ -280,7 +290,89 @@ Jelölések: **[kész]** működik és tesztelt (tesztadatokkal) · **[demó]** 
 | E-mail-szolgáltató | Nincs. A kimenő sor kész, egy új küldő bekötése kis munka. | Szolgáltató (lehet fizetős), feladó-domain, SPF, DKIM, DMARC (DNS-módosítás az AGORA engedélyével). |
 | Többhetes rendelések állapota | Egy rendelés legfeljebb 4 hétre szólhat, az állapota egy közös érték. Napi vagy szállításonkénti állapot nincs, a tételnek csak aktív, lemondott vagy allergiaütközés állapota van. | Döntés: kell-e napi vagy szállításonkénti állapot (elkészült, átadva). Ha igen, ez adatmodell-bővítés. |
 | Receptúrák kihozatala, főzési veszteség | Csak alapanyagszintű `yield_factor` (beszerzett → felhasználható) és „kész” vagy „nyers” mennyiségi alap. Receptúraszintű főzési veszteség nincs. | Döntés: a tápértéket és az árat nyers vagy kész tömegre számoljuk; kell-e receptenkénti főzési veszteségi tényező. |
+| Egy rendelés = egy étrend (2026-12-16) | A rendelés egy jóváhagyott étrendhez kötődik (`orders.diet_id`), és a rendelési nézet a 4 hetes ablakkal átfedő első jóváhagyott étrendet tölti be. Ha két egymást követő étrend is jóváhagyott (pl. a következő hétre másolt), a második napjai csak akkor rendelhetők, amikor az első kikerül az ablakból. | Döntés: kell-e egy rendelésben több étrend napjait vegyesen rendelni. Ha igen, adatmodell- és felületbővítés. |
+| Allergiaütközés miatt visszatartott tétel kezelése (2026-12-16) | Az ütköző tétel `allergia_utkozes` állapotba kerül, a konyha nem gyártja, az admin és a vendég látja. Az adminnak nincs gombja a feloldásra: nincs csere, tétel-lemondás vagy visszatérítés, a rendezés a rendszeren kívül történik. | Döntés: mi legyen a folyamat (csere más ételre, tétel lemondása és visszatérítés, vendég értesítése). |
+| Visszavont recept egy már jóváhagyott étrendben (2026-12-16) | Ha egy receptet az admin visszavon (nem aktív vagy nem jóváhagyott), a már jóváhagyott étrend étkezéseként továbbra is rendelhető. Az allergiaellenőrzés ilyenkor is lefut, a recept állapotát viszont a rendelés csak étlapos tételnél nézi. | Döntés: visszavonáskor tiltsuk-e a rendelést az étrendből, és kell-e az edzőt értesíteni. |
+| Naplónézet az adminban (2026-12-16) | Az `audit_log` minden fontos változást rögzít (allergia, allergénadat, recept, keresztszennyeződés, értékelés, rendelés), de csak adatbázisból olvasható. | Döntés: kell-e naplónézet az admin felületen, és ki láthatja (adatvédelmi kérdés is). |
 | Elegendő valódi jóváhagyott étel az MI-hez | 12 demó MI-étel, valódi egy sincs. | Étkezésenként legalább 6–10 valódi étel, tápérték- és allergénadattal, jóváhagyva. |
+
+---
+
+## Frissítés 2026-12-16: allergén-, rendelési, jogosultsági, MI- és technikai audit
+
+Ág: `claude/loving-hamilton-16yzzq`. Main és Production érintetlen. Minden ellenőrzés helyi, frissen feltöltött
+demó- és tesztadatbázison futott (PGlite és PostgreSQL 16), valódi adat nélkül.
+
+### Talált és javított hibák
+
+| # | Hiba | Javítás | Bizonyítja |
+| --- | --- | --- | --- |
+| 1 | A vendég nem látta, hogy egy recept nélküli étel keresztszennyeződési kockázata nincs felmérve (AGORA kérése). | Jelzés az étel részleteinél, a napi soron, a rendelés áttekintésében, a Hét és Ma nézetben. | `cross-contact.test.ts`, `meal-safety.test.ts`, E2E `e2e-allergen` |
+| 2 | Ugyanez hiányzott a nyomtatott címkéről (AGORA kérése). | A címkén nyomtatásban is megjelenik. | E2E `e2e-allergen` (nyomtatási nézet) |
+| 3 | Egy alapanyag allergénjének, egy jóváhagyott recept összetevőinek vagy egy súlyos allergiás értékelésnek a változása után a már leadott jövőbeli rendelések nem ellenőrződtek újra. | 0015: újraellenőrzés és `allergia_utkozes` jelölés, naplózva; a rendelésben tárolt adag és a jelenlegi recept unióján. | `allergen-recheck.test.ts` (0015 nélkül 4 teszt bukik) |
+| 4 | Ütköző tétel nyers SQL-lel visszaállítható volt aktívra. | 0015: az adatbázis aktiváláskor is ellenőriz. | `allergen-recheck.test.ts` |
+| 5 | Az admin rendelésnézetében súlyos allergiánál nem jelent meg, ha nincs érvényes kockázatértékelés, vagy ha az étel összeállított, recept nélküli. | Két új tétel-figyelmeztetés. | `admin-orders.test.ts`, `cross-contact.test.ts` |
+| 6 | A vendég, az edző, az MI-tervező és az admin külön kódrészlettel számolta az allergiaütközést; a vendég Hét és Ma nézetében nem volt allergén-ítélet. | Egy közös ítélet (`meal-safety.ts`) minden felületen. | `meal-safety.test.ts` |
+| 7 | Az MI-tervben egy utólag tiltottá vált étel üres allergén- és figyelmeztetéslistával jelent meg. | A saját ítéletét kapja. | `ai-plan.test.ts` 8. teszt (a javítás nélkül bukik) |
+| 8 | Egy étrend jóváhagyható volt úgy, hogy egy étkezése a vendég allergiája miatt nem adható (pl. másolás után megváltozott allergia). | 0016: közzétételkor az adatbázis minden étkezést ellenőriz. | `meal-safety.test.ts`, `ai-plan.test.ts` (0016 nélkül bukik) |
+| 9 | A vendég egészség-oldala nem mutatta a mai napra visszatartott tételt. | `>=` a mai napra is. | `allergen-recheck.test.ts` |
+| 10 | Egy alapanyag allergénlistájának és egy jóváhagyott recept összetevőinek változása nem került a naplóba. | 0017: naplózás (ki, mikor, régi és új érték). | `allergen-recheck.test.ts` (0017 nélkül 2 teszt bukik) |
+| 11 | Teljesítmény: a súlyos allergiás értékelést receptenként és allergénenként külön lekérdezés nézte; az MI-terv mentése étkezésenként 2 lekérdezés volt (heti tervnél kb. 40–70). | Egy közös lekérdezés (`recipeRisks`); kötegelt mentés (2 lekérdezés). | `ai-plan.test.ts` (tételek ellenőrzése, hibás leképezéssel bukik) |
+| 12 | Holt kód: használaton kívüli komponensek és segédfüggvények. | Törölve (felület nem változott). | TypeScript, ESLint, build |
+
+### Átnézve, hibát nem találtam
+- **Rendelési folyamat:** étrend → kosár → rendelés; 2 napos határidő budapesti idő szerint (téli és nyári idő
+  határán is); 4 hetes ablak; 2000 Ft-os minimum; részleges nap; egy étkezésre egy étel; adag és ár a szerveren és az
+  adatbázisban is ellenőrizve. A szabályokon nem változtattam.
+- **Jogosultságok:** nincs `route.ts` API-végpont; a 6 szerveroldali action-fájl minden függvénye a munkamenetből veszi
+  a felhasználót. Minden adatelérési függvény szerepkör-ellenőrzéssel indul (`guards.test.ts` ezt minden új
+  függvényre is kikényszeríti).
+- **MI-tervező:** csak jóváhagyott, aktív, MI-kínálatban lévő receptet ad (az adatbázis is ellenőrzi); a cél szerinti
+  kalória- és makróértékek a teljes testméret- és célrácson a képlet ígéretei szerint alakulnak. A képleteken nem
+  változtattam.
+
+### A. Kódból ellenőrizve (átnézve, de nem minden ágát bizonyítja teszt)
+- A server actionök a felhasználót a munkamenetből veszik, sosem a kérésből (`liveCustomer`, `requireUser`,
+  `getCurrentUser`).
+- A `checkOrder` csak adatbázis nélküli előnézeti árszámítás, nem ír semmit.
+- A konyha szerepkör egyetlen táblát sem olvas közvetlenül, csak SECURITY DEFINER függvényeken át
+  (`kitchen_day_items`, `kitchen_ingredients`, `kitchen_recipes`). Ezek a gyártáshoz szükséges adatot adják:
+  rendelésszám, étel, adag, allergének, nyomok, a vendég rövid neve (vezetéknév + kezdőbetű) és – az adag biztonságos
+  elkészítéséhez – a vendég súlyos allergiái. Címet, telefonszámot, árat és más egészségügyi adatot nem.
+- Minden allergén-ítélet egy függvényen (`judge`, `mealSafety`) és az adatbázis `app_meal_conflict` szabályán megy át.
+- Dátumfüggő SQL: a függvények `app_today()`-t (budapesti dátum) használnak, `current_date`-et nem.
+
+### B. Teszttel bizonyítva
+
+| Terület | Tesztek |
+| --- | --- |
+| Allergén-adatút, keresztszennyeződés, címke, admin, vendég | `cross-contact.test.ts` (13), `kitchen.test.ts`, `kinalat-allergenek.test.ts` (29) |
+| Újraellenőrzés, naplózás, nyers SQL elleni védelem | `allergen-recheck.test.ts` (6) |
+| Azonos ítélet minden felületen; közzétételi tilalom | `meal-safety.test.ts` (4) |
+| Rendelés: határidő, ablak, minimum, részleges nap, adag, ár, kupon, súlyos allergia | `orders.test.ts` (16), `live-window.test.ts` (4), `ai-plan.test.ts` 10–14. |
+| Jogosultság: vendég, edző, admin, konyha; más vendég adatai | `permissions.test.ts` (23), `trainer-privacy.test.ts` (7), `ai-plan.test.ts` 9., `guards.test.ts` (2) |
+| MI-tervező: célértékek a teljes rácson, csere, adag, újratervezés, allergénszűrés | `ai-planner-matrix.test.ts` (4), `ai-planner.test.ts`, `ai-plan.test.ts` (31) |
+| Teljes felület böngészőben (buildelt alkalmazás) | 14 E2E-csomag, 176 ellenőrzés |
+
+Minden adatbázis-teszt PGlite-on és PostgreSQL 16-on is fut, a Neonhoz hasonló szerepkörökkel. A javításokhoz
+írt tesztekről külön ellenőriztem, hogy a javítás nélkül elbuknak.
+
+### C. Csak kézzel ellenőrizhető
+- Nyomtatás valódi címkenyomtatón: méret, olvashatóság, a „nincs felmérve” sor elfér-e.
+- Valódi telefonok (iPhone, Android) és a Vercel Preview böngészőből (Vercel-belépés mögött van, innen nem nyitható).
+- A konyha egy teljes napja valódi receptekkel és valódi rendelésekkel.
+- Terhelés valódi Neon-adatbázison.
+- A vendégfelület szövegeinek érthetősége valódi vendégekkel.
+
+### D. Valós adatok, amelyeket az AGORA-nak kell megadnia
+A rendszer ezeket nem találja ki, és a demóadatba sem kerültek kitalált értékek:
+- alapanyagonként a beszállítói allergénadat (üres = „adat hiányzik”, a rendszer így is kezeli);
+- alapanyagonként és receptenként a „nyomokban tartalmazhat” bejegyzések, a beszállítói specifikáció alapján;
+- súlyos allergiához a receptenkénti kockázatértékelés, négy szem elvével;
+- valódi receptek tápértékkel, jóváhagyva; étkezésenként 6–10 MI-étel;
+- árak, díjak, ÁFA-kulcs (könyvelő);
+- a címke és a kockázati tájékoztató végleges jogi szövege;
+- átvételi cím, nyitvatartás, kiszállítási terület.
 
 ---
 

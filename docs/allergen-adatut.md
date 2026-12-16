@@ -82,12 +82,50 @@ az admin felületen, a beszállítói specifikációk alapján.
   felülírás és törlés, a recept-bejegyzéssel azonos űrlappal.
 - **Admin – Recept oldal.** Megjelenik „Az összetevőktől örökölt »nyomokban«” sor.
 
-## Szándékosan nem változott (AGORA döntése)
+## Frissítés 2026-12-16: a jelzés a vendégnél és a címkén, egy közös ítélet, újraellenőrzés
 
-- **Vendégfigyelmeztetés.** A vendég nem kap új, „konyhai felmérés hiányzik” típusú figyelmeztetést a recept
-  nélküli ételekre, mert ez új vendégoldali szabály lenne. A konyha és az admin látja ezt a jelzést.
-- **Nyomtatott címke.** A „nincs felmérve” jelzés nem kerül a nyomtatott címkére, mert ez új címkeszöveg
-  lenne. A címkén már szerepel: „Konyhánkban mind a 14 fő allergénnel dolgozunk.”
+A 2026-12-14-i változatban a „nincs felmérve” jelzés szándékosan csak a konyhán és az adminban látszott. Az AGORA
+2026-12-16-án kérte, hogy a vendégnél és a nyomtatott címkén is jelenjen meg. A szöveg egy helyen van:
+`src/lib/allergen-warnings.ts`.
+
+### A jelzés a vendégnél és a címkén
+- **Vendég – rendelés.** Recept nélküli ételnél az étel részletei (`DishDetails`, `data-unassessed`) kiírják:
+  „Ez az étel nem recepthez kötött, ezért a konyhai keresztszennyeződési kockázatát nem mérték fel…”. Allergiás
+  vagy intoleranciás vendégnél a napi sor (`data-row-warning`) és a rendelés áttekintése
+  (`data-order-warnings`) is jelzi.
+- **Vendég – Hét és Ma nézet, étkezés részletei.** Ugyanez a blokk (`AllergenFacts`) jelenik meg: allergének,
+  „Nyomokban tartalmazhat”, „nincs felmérve”, a vendég allergiája miatti tiltás. Az étkezéskártyán tiltott ételnél
+  „Allergiád miatt nem rendelhető” sor látszik.
+- **Nyomtatott címke** (`/konyha/cimkek`, `data-label-unassessed`). Nyomtatásban is látszik:
+  „Keresztszennyeződési kockázat: nincs felmérve (nem recepthez kötött étel).”
+
+### Egy közös ítélet minden felületen – `src/server/dal/meal-safety.ts`
+Korábban a vendég rendelési nézete, az edző, az MI-tervező és az admin külön kódrészlettel számolta az
+allergiaütközést. Most egy függvény dönt (`judge`, `mealSafety`), és ugyanazt adja:
+- a vendég rendelési folyamatának (`orders.ts`);
+- a vendég Hét és Ma nézetének, az edző és az admin étrendnézetének (`customer.ts` `loadDiet`);
+- az edzői szerkesztőnek (`trainer-diets.ts`) és az MI-tervezőnek (`ai-plan.ts`).
+
+A `meal-safety.test.ts` ellenőrzi, hogy a négy nézet ítélete ugyanaz, és egy alapanyag allergénváltozása mindegyikben
+letiltja az ételt.
+
+### Adatbázis-szabályok
+- **`0015_allergen_ujraellenorzes.sql`** – a leadott rendelések újraellenőrzése:
+  - egy alapanyag allergénjének, egy jóváhagyott recept összetevőinek vagy egy súlyos allergiás értékelésnek a
+    változásakor a jövőbeli aktív tételek újra ellenőrződnek, és ütközésnél `allergia_utkozes` állapotba kerülnek
+    (naplózva: `allergia_ujraellenorzes`);
+  - az ütközés vizsgálata a rendelésben tárolt adag és a recept jelenlegi összetevőinek unióján fut;
+  - ütköző tétel nyers SQL-lel sem állítható vissza aktívra.
+- **`0016_etrend_kozzetetel_ellenorzes.sql`** – étrend csak akkor tehető közzé (`jovahagyva`), ha minden étkezése
+  adható a vendégnek. Ez az edzői, az MI-s és a nyers SQL-es közzétételre egyaránt vonatkozik.
+- **`0017_allergen_naplo.sql`** – naplózás: egy alapanyag allergénlistájának változása (`ingredient_allergens`) és
+  egy jóváhagyott recept összetevőinek változása (`recipe_items`) az `audit_log`-ba kerül. A napló rögzíti, ki,
+  milyen szerepben, mikor és mit változtatott, a régi és az új értékkel.
+
+### Szándékosan nem változott
+- A súlyos allergia szabályai, a „nyomokban” értelmezése és a címke többi szövege.
+- Recept nélküli ételhez a rendszer nem talál ki keresztszennyeződési adatot. A valódi bejegyzéseket az AGORA-nak
+  kell rögzítenie a beszállítói specifikációk alapján.
 
 ## Tesztek
 
@@ -102,9 +140,15 @@ az admin felületen, a beszállítói specifikációk alapján.
   - a súlyos allergia értékelésének visszavonását és az étel újbóli letiltását;
   - a `judge` és a `mealTraces` szabályait.
 - **`kitchen.test.ts`:** a recept nélküli ételek „nincs felmérve” jelzője.
+- **`allergen-recheck.test.ts`** (6 teszt): újraellenőrzés alapanyag-, recept- és értékelésváltozáskor; a mai sor
+  is; nyers SQL-lel sem aktiválható ütköző tétel; a 0017-es naplóbejegyzések.
+- **`meal-safety.test.ts`** (4 teszt): azonos ítélet a vendég, az edző és az admin nézetében; a 0016-os közzétételi
+  tilalom.
 - **E2E (`e2e-allergen`, buildelt alkalmazáson, helyi Preview-szerű adatbázison):**
   - Az admin a felületen rögzít egy bejegyzést.
   - A konyha gyártási lapján és címkéjén megjelenik. Nyomtatási nézetben a konyhai jelzés rejtve marad.
   - Az admin rendelésnézetében és a recept oldalán is látszik.
   - Törlés után eltűnik.
   - 390 px-es mobilnézetben sincs vízszintes görgetés.
+  - A vendég rendelési nézetében és a Hét nézet étkezésrészleteiben megjelenik a „nincs felmérve” jelzés; a
+    nyomtatott címkén is.

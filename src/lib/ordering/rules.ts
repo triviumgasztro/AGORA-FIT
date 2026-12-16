@@ -56,15 +56,6 @@ export interface OrderableDay {
   status: DateStatus;
 }
 
-/** Meal dates from today up to the ordering horizon, with their status. */
-export function upcomingDays(now: Date | number, diet: Pick<DietPlan, "validFrom" | "validTo">, count = 14): OrderableDay[] {
-  const today = todayIso(now);
-  return Array.from({ length: count }, (_, i) => {
-    const date = addDays(today, i);
-    return { date, deadline: deadlineFor(date), status: dateStatus(date, now, diet) };
-  });
-}
-
 export interface OrderableWeek {
   id: string;
   weekNumber: number;

@@ -139,7 +139,7 @@ function myCodes(tx: Tx, trainerId: number) {
 
 import { guestFacts } from "./meal-safety";
 
-export { guestFacts, type GuestAllergy } from "./meal-safety";
+export type { GuestAllergy } from "./meal-safety";
 
 /** The trainer's own card and the guests' overview for the home screen. */
 export function trainerHome(db: Database, user: AuthUser, today: string) {
