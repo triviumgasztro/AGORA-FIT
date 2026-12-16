@@ -101,6 +101,8 @@ export interface Dish {
   allergenDataMissing: boolean;
   /** Recorded cross-contact entries ("nyomokban tartalmazhat"): the recipe's and its ingredients' own. */
   mayContain: Allergen[];
+  /** No recipe behind it: its kitchen-process cross-contact was never assessed (said to every guest). */
+  crossContactUnassessed: boolean;
   /** Gross selling price, HUF; null when it cannot be priced now (see priceIssue). */
   price: number | null;
   priceIssue: string | null;
@@ -458,6 +460,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
       allergens,
       allergenDataMissing: items.some((i) => i.allergens === null),
       mayContain,
+      crossContactUnassessed: recipeId === null,
       price: priced.price,
       priceIssue: priced.issue,
       blocked: verdict.blocked,

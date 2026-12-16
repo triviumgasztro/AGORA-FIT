@@ -10,6 +10,7 @@ import { ForbiddenError } from "./access";
 import { fail, ok, type Result } from "./admin-common";
 import { assertAssigned, guestFacts, trainerRead, trainerWrite, type GuestAllergy } from "./trainer";
 import { ingredientTraces, withTraces } from "./cross-contact";
+import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
 
 /*
  * The trainer's diet editor (stage 4c). A trainer composes weekly diets for their own
@@ -281,7 +282,8 @@ type Part = { ingredientId: number; allergens: Allergen[] | null; traces?: reado
  * The guest's allergies against a meal (3.6). Contained allergen or avoided ingredient: never.
  * Unknown allergen data: never, if the guest has any. Severe allergy: only a recipe with a valid,
  * approved assessment for that allergen – a composed meal never. Other allergies: a recorded
- * „nyomokban” risk – the recipe's or any ingredient's own – is a warning, recipe or not.
+ * „nyomokban” risk – the recipe's or any ingredient's own – is a warning, recipe or not; and a meal
+ * without a recipe is warned about as not assessed for cross-contact (its kitchen process never was).
  */
 export function judge(facts: Facts, parts: Part[], recipe: { crossContact: { allergen: Allergen; risk: string }[]; severeOk: Allergen[] } | null): Verdict {
   const mine = new Set(facts.allergies.map((a) => a.allergen));
@@ -308,6 +310,7 @@ export function judge(facts: Facts, parts: Part[], recipe: { crossContact: { all
       warnings.push(`Nyomokban tartalmazhat: ${label}`);
     }
   }
+  if (!recipe && mine.size > 0) warnings.push(UNASSESSED_WARNING);
   return { blocked: null, warnings };
 }
 
@@ -530,7 +533,10 @@ export function getDietEditor(db: Database, user: AuthUser, dietId: number) {
       min: c.min,
       max: c.max,
       per100: { kcal: c.kcal, protein: c.protein, carbs: c.carbs, fat: c.fat },
-      verdict: judge(facts, withTraces([c], traces), null),
+      // A component is a part of a composed meal, not a meal: the meal itself carries the "not assessed" warning.
+      verdict: (({ blocked, warnings }) => ({ blocked, warnings: warnings.filter((w) => w !== UNASSESSED_WARNING) }))(
+        judge(facts, withTraces([c], traces), null),
+      ),
     }));
 
     return {

@@ -7,13 +7,15 @@ import { getKitchenDay, kitchenDate, type Label } from "@/server/dal/kitchen";
 import { ALLERGEN_LABEL, SLOT_LABEL } from "@/lib/admin-labels";
 import { FULFILMENT_LABEL } from "@/lib/order-labels";
 import { cn } from "@/lib/cn";
+import { UNASSESSED_LABEL_TEXT } from "@/lib/allergen-warnings";
 
 export const metadata: Metadata = { title: "Címkék" };
 
 /**
  * One label per portion, ready to print. Only recorded data goes on it: the ingredients and their allergens
  * from the ingredient data, "may contain" only where AGORA recorded a cross-contact risk (on the recipe or on an
- * ingredient – so recipe-less meals get theirs too), the storage note
+ * ingredient – so recipe-less meals get theirs too) and, for a meal without a recipe, that its cross-contact risk
+ * was not assessed (printed, as AGORA asked on 2026-12-16), the storage note
  * only as the admin entered it on the recipe – otherwise a blank line to fill in. No "free from" claim, no
  * best-before date worked out here.
  */
@@ -40,8 +42,8 @@ export default async function KitchenLabelsPage({ searchParams }: { searchParams
         {unassessed > 0 && (
           <Notice tone="warning" title="Nem recepthez kötött ételek" className="mb-5">
             {unassessed} címke recept nélküli étkezéshez tartozik: rajta a „nyomokban” sor csak az alapanyagok rögzített
-            adataiból áll, a konyhai keresztszennyeződést senki nem mérte fel. Az adagot a szokásos allergénkezelési
-            szabályok szerint készítsd, és ha bizonytalan vagy, szólj az adminnak.
+            adataiból áll, a konyhai keresztszennyeződést senki nem mérte fel – ezt a címke is kiírja. Az adagot a szokásos
+            allergénkezelési szabályok szerint készítsd, és ha bizonytalan vagy, szólj az adminnak.
           </Notice>
         )}
       </div>
@@ -105,8 +107,8 @@ function FoodLabel({ label: l }: { label: Label }) {
         </p>
       )}
       {l.crossContactUnassessed && (
-        <p className="mt-1 rounded bg-brass-light px-1.5 py-0.5 text-[11px] font-semibold text-[#5f4718] print:hidden" data-label-unassessed>
-          Konyhának: nem recepthez kötött étel – a konyhai keresztszennyeződés nincs felmérve.
+        <p className="mt-0.5 font-semibold" data-label-unassessed>
+          {UNASSESSED_LABEL_TEXT}
         </p>
       )}
       <p className="mt-1 text-[11px] text-ink-soft">Konyhánkban mind a 14 fő allergénnel dolgozunk.</p>

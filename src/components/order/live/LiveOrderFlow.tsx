@@ -4,7 +4,7 @@ import { ViewTransition, addTransitionType, startTransition, useMemo, useState, 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ALLERGEN_LABEL } from "@/lib/admin-labels";
-import { Check, ChevronLeft, ChevronRight, Send, Store, Truck } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Send, Store, TriangleAlert, Truck } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Bump } from "@/components/ui/Bump";
 import { Sheet } from "@/components/app/Sheet";
@@ -644,6 +644,31 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
                 </section>
 
                 <Totals quote={quote} isDelivery={isDelivery} />
+
+                {/* Every allergy warning of the chosen meals, once more, before the risk notice: none is only in a sheet. */}
+                {(() => {
+                  const warned = sortLines(quote.lines)
+                    .map((l) => ({ l, d: dishOf(l.date, l.slot, l.source === "terv" ? { source: "terv" } : { source: "etlap", recipeId: l.recipeId! }) }))
+                    .filter((x) => (x.d?.warnings.length ?? 0) > 0);
+                  if (warned.length === 0) return null;
+                  return (
+                    <section aria-labelledby="warn-title" className="rounded-[var(--radius-control)] bg-brass-light px-3.5 py-3 text-[#5f4718]" data-order-warnings>
+                      <h3 id="warn-title" className="type-small flex items-center gap-2 font-semibold">
+                        <TriangleAlert className="size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden /> Allergiás figyelmeztetések a kiválasztott étkezésekhez
+                      </h3>
+                      <ul className="type-small mt-2 flex flex-col gap-1.5">
+                        {warned.map(({ l, d }) => (
+                          <li key={`${l.date}-${l.slot}`}>
+                            <span className="font-medium">
+                              {formatDateShort(l.date)} · {slotLabel(l.slot)}: {l.name}
+                            </span>{" "}
+                            – {d!.warnings.join(" · ")}
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })()}
 
                 {/* The risk notice before every order (D14, approved plan screen 7); the severe-allergy confirmation separately. */}
                 <section aria-labelledby="risk-title" className="flex flex-col gap-3">

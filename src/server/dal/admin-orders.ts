@@ -13,6 +13,7 @@ import type { DietPlan } from "@/lib/types";
 import { adminRead, adminWrite, fail, ok, type Result } from "./admin-common";
 import { getCustomerDietsForAdmin } from "./admin";
 import { ingredientTraces } from "./cross-contact";
+import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
 
 /*
  * Admin order handling (package 3): the order list with filters, one order with its lines, allergen
@@ -194,7 +195,8 @@ interface ItemForWarnings {
  * stored portion's – what the kitchen produces – and, for a recipe, the recipe's current ones too) and
  * the recorded cross-contact risks: the recipe's and every ingredient's own, so a recipe-less meal is
  * covered as well. Missing allergen data is a warning of its own: it is not "free of" anything. A meal
- * without a recipe had no kitchen-process assessment: a guest with an allergy is told so.
+ * without a recipe had no kitchen-process assessment: a guest with an allergy is told so. A severe allergy
+ * needs a valid, approved assessment of the recipe today – it may have been revoked or expired since the order.
  */
 async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealth): Promise<string[][]> {
   const recipeIds = [...new Set(items.map((i) => i.recipeId).filter((x): x is number => x !== null))];
@@ -227,6 +229,16 @@ async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealt
       )
     : new Map<number, { id: number; name: string; allergens: t.Allergen[] | null }>();
   const severity = new Map(health.allergies.map((a) => [a.allergen, a.severity]));
+  const severe = health.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
+  const severeOk = new Map<number, t.Allergen[]>();
+  for (const rid of recipeIds) {
+    const okFor: t.Allergen[] = [];
+    for (const a of severe) {
+      const res = await tx.execute(sql`select app_recipe_severe_ok(${rid}, ${a}::allergen) as ok`);
+      if ((res.rows[0] as { ok: boolean }).ok) okFor.push(a);
+    }
+    severeOk.set(rid, okFor);
+  }
   const disliked = new Map(health.dislikes.map((d) => [d.ingredientId, d.name]));
 
   return items.map((item) => {
@@ -256,7 +268,11 @@ async function itemWarnings(tx: Tx, items: ItemForWarnings[], health: GuestHealt
       }
     }
     if (unknownSnapshot) out.push("Az adag egy összetevője nem azonosítható az alapanyagok között.");
-    if (item.recipeId === null && health.allergies.length > 0) out.push("Nem recepthez kötött étel: a konyhai keresztszennyeződés nincs felmérve.");
+    for (const a of severe) {
+      if (item.recipeId === null) out.push(`${ALLERGEN_LABEL[a]} (súlyos) – összeállított, recept nélküli étel nem adható`);
+      else if (!severeOk.get(item.recipeId)?.includes(a)) out.push(`${ALLERGEN_LABEL[a]} (súlyos) – nincs érvényes, jóváhagyott kockázatértékelés`);
+    }
+    if (item.recipeId === null && health.allergies.length > 0) out.push(UNASSESSED_WARNING);
     return [...new Set(out)];
   });
 }

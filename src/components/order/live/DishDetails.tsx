@@ -2,6 +2,7 @@ import { TriangleAlert } from "lucide-react";
 import { MealImage } from "@/components/meals/MealImage";
 import { MEAL_SLOTS, slotLabel } from "@/data/meal-plan";
 import { ALLERGEN_LABEL } from "@/lib/admin-labels";
+import { UNASSESSED_GUEST_TEXT, UNASSESSED_WARNING } from "@/lib/allergen-warnings";
 import { formatFt, formatNumber } from "@/lib/format";
 import type { Dish } from "@/server/dal/orders";
 import { SourceTag } from "./SourceTag";
@@ -68,11 +69,21 @@ export function DishDetails({ dish, when }: { dish: Dish; when?: string }) {
             <dt className="inline font-semibold text-ink">Nyomokban tartalmazhat: </dt>
             <dd className="inline">{dish.mayContain.length > 0 ? allergenList(dish.mayContain) : "nincs rögzített bejegyzés"}</dd>
           </div>
-          {dish.warnings.map((w) => (
-            <div key={w} className="text-[#5f4718]">
-              {w}
-            </div>
-          ))}
+          {dish.crossContactUnassessed && (
+            <p className="flex gap-2 font-medium text-[#5f4718]" data-unassessed>
+              <TriangleAlert className="mt-px size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
+              <span>
+                <b className="font-semibold">Keresztszennyeződési kockázat: nincs felmérve.</b> {UNASSESSED_GUEST_TEXT}
+              </span>
+            </p>
+          )}
+          {dish.warnings
+            .filter((w) => w !== UNASSESSED_WARNING)
+            .map((w) => (
+              <div key={w} className="text-[#5f4718]" data-dish-warning>
+                {w}
+              </div>
+            ))}
           <p className="text-muted">Konyhánkban mind a 14 fő allergénnel dolgozunk, ezért allergénmentességet nem tudunk garantálni.</p>
         </dl>
 

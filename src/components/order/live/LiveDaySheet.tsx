@@ -219,6 +219,12 @@ function DayView({
                     )}
                     {!isTaken && dish && dish.price !== null && <span className="type-small mt-0.5 block text-ink-soft tabular">{formatFt(dish.price)}</span>}
                     {!isTaken && planBlocked && <span className="type-small mt-0.5 block text-[#6b5326]">Nem rendelhető: {planBlocked}</span>}
+                    {/* The allergy warnings are shown on the row itself: a plan meal can be ticked without opening its details. */}
+                    {!isTaken && !planBlocked && shown && shown.blocked === null && shown.warnings.length > 0 && (
+                      <span className="type-small mt-0.5 block text-[#6b5326]" data-row-warning>
+                        Figyelem: {shown.warnings.join(" · ")}
+                      </span>
+                    )}
                   </span>
                   {canToggle && (
                     <span
@@ -285,6 +291,11 @@ function MenuView({ slot, dishes, picked, onOpen }: { slot: MealSlot; dishes: Di
                 ? `Tartalmaz: ${d.allergens.map((a) => ALLERGEN_LABEL[a].toLowerCase()).join(", ")}`
                 : "Allergén összetevő nincs rögzítve"}
           </span>
+          {!dim && d.warnings.length > 0 && (
+            <span className="type-small block text-[#6b5326]" data-row-warning>
+              Figyelem: {d.warnings.join(" · ")}
+            </span>
+          )}
         </span>
         <span className="type-small shrink-0 font-medium text-ink tabular">{d.price !== null ? formatFt(d.price) : "—"}</span>
         <ChevronRight className="size-4 shrink-0 text-sand-300" aria-hidden />

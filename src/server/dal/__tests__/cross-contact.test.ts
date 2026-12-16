@@ -9,8 +9,10 @@ import { getKitchenDay, PRODUCTION_STATUSES } from "@/server/dal/kitchen";
 import { getOrderContext, type Dish } from "@/server/dal/orders";
 import { getOrderForAdmin, setOrderStatus } from "@/server/dal/admin-orders";
 import { deleteIngredientCrossContact, getIngredient, getRecipe, saveIngredientCrossContact } from "@/server/dal/admin-kinalat";
-import { judge } from "@/server/dal/trainer-diets";
+import { addComposedMeal, getDietEditor, judge } from "@/server/dal/trainer-diets";
+import { DAYS, SLOTS } from "@/lib/diet-editor";
 import { mealTraces } from "@/server/dal/cross-contact";
+import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
 import type { Allergen } from "@/server/db/schema";
 import { addDays, mondayOf, todayIso } from "@/lib/ordering/calendar";
 
@@ -183,11 +185,37 @@ describe("a recipe-less diet meal: the warnings reach the kitchen, the guest and
     expect(using.length).toBeGreaterThan(0);
     for (const dish of using) {
       expect(dish.mayContain).toContain("mustar");
-      if (dish.blocked === null) expect(dish.warnings).toContain("Nyomokban tartalmazhat: mustár");
+      expect(dish.crossContactUnassessed).toBe(true);
+      if (dish.blocked === null) expect(dish.warnings).toEqual(expect.arrayContaining(["Nyomokban tartalmazhat: mustár", UNASSESSED_WARNING]));
     }
+    // Every recipe-less plan meal is flagged; no menu dish (they all have a recipe) is.
+    expect(planDishes.filter((x) => x.recipeId === null).every((x) => x.crossContactUnassessed)).toBe(true);
+    const menu = Object.values(ctx.menu).flat();
+    expect(menu.length).toBeGreaterThan(0);
+    expect(menu.every((x) => !x.crossContactUnassessed && !x.warnings.includes(UNASSESSED_WARNING))).toBe(true);
     // Meals without the ingredient are not touched.
     const without = planDishes.filter((x) => !x.items.some((i) => i.ingredientId === target.id));
     expect(without.every((x) => !x.mayContain.includes("mustar"))).toBe(true);
+  });
+
+  it("the trainer's editor shows the same warnings on a composed meal, not on each component", async () => {
+    // Bence (tree-nut allergy) has a draft diet by his trainer: a composed meal there is recipe-less.
+    const [diet] = await sys(sql`select d.id from diets d join customers c on c.id = d.customer_id join users u on u.id = c.user_id
+      where u.email = 'toth.bence@example.hu' and d.status = 'piszkozat' order by d.id limit 1`);
+    const dietId = diet.id as number;
+    const before = await getDietEditor(conn.db, u.trainer, dietId);
+    const component = before.components.find((c) => !c.verdict.blocked)!;
+    expect(component).toBeDefined();
+    expect(before.components.every((c) => !c.verdict.warnings.includes(UNASSESSED_WARNING))).toBe(true);
+    const free = DAYS.flatMap((day) => SLOTS.map((slot) => ({ day, slot }))).find((x) => !before.meals.some((m) => m.day === x.day && m.slot === x.slot))!;
+    const added = await addComposedMeal(conn.db, u.trainer, dietId, { ...free, name: "Teszt összeállított étel", ingredientId: component.ingredientId, amount: 100 });
+    expect(added.ok).toBe(true);
+    const after = await getDietEditor(conn.db, u.trainer, dietId);
+    const meal = after.meals.find((m) => m.day === free.day && m.slot === free.slot)!;
+    expect(meal.recipeId).toBeNull();
+    expect(meal.verdict.warnings).toContain(UNASSESSED_WARNING);
+    expect(after.meals.filter((m) => m.recipeId !== null).every((m) => !m.verdict.warnings.includes(UNASSESSED_WARNING))).toBe(true);
+    await sys(sql`delete from diet_meals where id = ${(added as { value: number }).value}`);
   });
 
   it("the admin's order view warns about the trace and the missing kitchen-process assessment", async () => {
@@ -196,7 +224,7 @@ describe("a recipe-less diet meal: the warnings reach the kitchen, the guest and
     const order = await getOrderForAdmin(conn.db, u.admin, o.id as number);
     const item = order!.items.find((i) => i.id === lunch.itemId)!;
     expect(item.warnings).toContain(`Mustár (intolerancia) – nyomokban tartalmazhat: ${lunch.ingredients[0].name}`);
-    expect(item.warnings).toContain("Nem recepthez kötött étel: a konyhai keresztszennyeződés nincs felmérve.");
+    expect(item.warnings).toContain(UNASSESSED_WARNING);
   });
 
   it("removing the entry removes the warning everywhere (nothing is cached)", async () => {
@@ -272,11 +300,14 @@ describe("the shared rule (judge) and the trace merge", () => {
     { ingredientId: 2, allergens: ["zeller"] as Allergen[] },
   ];
 
-  it("warns on an ingredient's trace without a recipe, and with one", () => {
-    expect(judge(facts("allergia"), parts, null)).toEqual({ blocked: null, warnings: ["Nyomokban tartalmazhat: mustár"] });
+  it("warns on an ingredient's trace without a recipe, and with one; a recipe-less meal also as not assessed", () => {
+    expect(judge(facts("allergia"), parts, null)).toEqual({ blocked: null, warnings: ["Nyomokban tartalmazhat: mustár", UNASSESSED_WARNING] });
     expect(judge(facts("intolerancia"), parts, { crossContact: [], severeOk: [] })).toEqual({ blocked: null, warnings: ["Nyomokban tartalmazhat: mustár"] });
-    // No trace recorded: no warning invented.
-    expect(judge(facts("allergia"), [{ ingredientId: 1, allergens: [] }], null)).toEqual({ blocked: null, warnings: [] });
+    // No trace recorded: no trace warning invented – but without a recipe, "not assessed" is said.
+    expect(judge(facts("allergia"), [{ ingredientId: 1, allergens: [] }], null)).toEqual({ blocked: null, warnings: [UNASSESSED_WARNING] });
+    expect(judge(facts("allergia"), [{ ingredientId: 1, allergens: [] }], { crossContact: [], severeOk: [] })).toEqual({ blocked: null, warnings: [] });
+    // A guest without any allergy gets no allergy warning in the list (the dish details still say it to everyone).
+    expect(judge({ allergies: [], dislikes: [] }, parts, null)).toEqual({ blocked: null, warnings: [] });
   });
 
   it("keeps the severe rules: a recipe-less meal never, a recipe only with a valid assessment", () => {
