@@ -78,6 +78,12 @@ describe("an ingredient gains an allergen after the order", () => {
     const log = await recheckLog("ingredients", ing);
     expect(log.at(-1)?.order_items).toContain(line.id);
     expect(log.at(-1)?.reason).toMatch(/allergénadata megváltozott/);
+    // The change itself is in the audit log too – who, what, from what to what (0017).
+    const [change] = await sys(sql`select user_id, role, details from audit_log where entity = 'ingredient_allergens' and entity_id = ${ing} order by id desc limit 1`);
+    expect(change.user_id).toBe(u.admin.userId);
+    expect(change.role).toBe("admin");
+    expect((change.details as { new: string[] }).new).toContain("rakfelek");
+    expect((change.details as { old: string[] | null }).old ?? []).not.toContain("rakfelek");
     // The guest sees it on her order, the admin too (the item's status).
     const [o] = await sys(sql`select id from orders where number = 'AF-2026-0412'`);
     expect((await getOrderForAdmin(conn.db, u.admin, o.id as number))!.items.find((i) => i.id === line.id)?.status).toBe("allergia_utkozes");
@@ -114,6 +120,11 @@ describe("a recipe changes after the order", () => {
     expect(added.ok).toBe(true);
     expect(await statusOf(line.id as number)).toBe("allergia_utkozes");
     expect((await recheckLog("recipes", line.recipe_id as number)).at(-1)?.reason).toMatch(/összetevői megváltoztak/);
+    // The recipe change itself is logged (0017), not only its effect on the orders.
+    const [itemLog] = await sys(sql`select action, role, details from audit_log where entity = 'recipe_items' and entity_id = ${line.recipe_id} order by id desc limit 1`);
+    expect(itemLog.action).toBe("insert");
+    expect(itemLog.role).toBe("admin");
+    expect((itemLog.details as { new: { ingredient_id: number } }).new.ingredient_id).toBe(nut.id);
     expect((await removeRecipeItem(conn.db, u.admin, (added as { value: number }).value)).ok).toBe(true);
     // Taking it out again does not silently re-activate the line: the admin decides.
     expect(await statusOf(line.id as number)).toBe("allergia_utkozes");
