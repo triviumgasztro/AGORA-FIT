@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { PendingIcon } from "@/components/ui/LinkPending";
 import { usePathname } from "next/navigation";
-import { BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, OctagonAlert, Receipt, ShieldCheck, Mail, Sparkles, UserRound, Users } from "lucide-react";
+import { BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, OctagonAlert, Receipt, ScrollText, ShieldCheck, Mail, Sparkles, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const ADMIN_NAV = [
@@ -21,6 +21,7 @@ export const ADMIN_NAV = [
   { href: "/admin/tajekoztato", label: "Kockázati tájékoztató", icon: FileWarning },
   { href: "/admin/ertesitesek", label: "Értesítések", icon: Mail },
   { href: "/admin/fiokok", label: "Adminfiókok", icon: ShieldCheck },
+  { href: "/admin/naplo", label: "Napló", icon: ScrollText },
 ] as const;
 
 const isActive = (pathname: string, href: string) => (href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
