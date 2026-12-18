@@ -15,7 +15,7 @@ import type { DeliveryPreferences, MealSlot } from "@/lib/types";
 import { formatDateShort, formatFt } from "@/lib/format";
 import { addDays, dayKeyOf, isoWeekNumber, mondayOf, todayIso } from "@/lib/ordering/calendar";
 import { ORDER_DEADLINE_RULE, daysUntilDeadline, type OrderableDay } from "@/lib/ordering/rules";
-import { orderWindow, quoteLive, sortLines, type LiveChoice, type LiveQuote, type PricedLine } from "@/lib/ordering/live";
+import { dietOn, orderWindow, quoteLive, sortLines, type LiveChoice, type LiveQuote, type PricedLine } from "@/lib/ordering/live";
 import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { useNow } from "@/lib/ordering/use-now";
 import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
@@ -93,10 +93,11 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
 
   const taken = useMemo(() => new Set(ctx.taken), [ctx.taken]);
   const severe = ctx.allergies.some((a) => a.severity === "sulyos");
-  const diet = ctx.diet;
+  // Every approved diet in the window (consecutive ones too): a day's meals come from the diet in force that day.
+  const diets = ctx.diets;
+  const diet = diets[0] ?? null;
 
-  const dietMeal = (date: string, slot: MealSlot): Dish | undefined =>
-    diet && date >= diet.validFrom && date <= diet.validTo ? diet.meals[dayKeyOf(date)]?.[slot] : undefined;
+  const dietMeal = (date: string, slot: MealSlot): Dish | undefined => dietOn(diets, date)?.meals[dayKeyOf(date)]?.[slot];
   const dishOf = (date: string, slot: MealSlot, pick: Pick | undefined): Dish | undefined =>
     pick?.source === "terv" ? dietMeal(date, slot) : pick?.source === "etlap" ? ctx.menu[slot].find((d) => d.recipeId === pick.recipeId) : undefined;
   const isOpen = (date: string) => date >= span.first && date <= span.last;
@@ -360,7 +361,18 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
             {step === 0 && (
               <div className="flex flex-col gap-9">
                 <p className="type-small -mt-3 leading-relaxed text-muted">
-                  {diet ? (
+                  {diets.length > 1 ? (
+                    <span data-diet-list>
+                      Az étrendjeid az alapértelmezettek, mindegyik a maga időszakára:{" "}
+                      {diets.map((d, i) => (
+                        <span key={d.id}>
+                          {i > 0 && ", "}
+                          <span className="font-medium text-ink-soft">{d.title}</span> ({d.trainerName}, {formatDateShort(d.validFrom)} – {formatDateShort(d.validTo)})
+                        </span>
+                      ))}
+                      . Egy napra koppintva az aznapi étrend étkezései kerülnek a kosárba. Bármelyik étkezést kérheted helyette az étlapról is.
+                    </span>
+                  ) : diet ? (
                     <>
                       <span className="font-medium text-ink-soft">{diet.title}</span> ({diet.trainerName}) az alapértelmezett: egy napra koppintva
                       annak étkezései kerülnek a kosárba. Bármelyik étkezést kérheted helyette az étlapról is.

@@ -58,6 +58,10 @@ export interface LiveQuote {
   minimumShortfall: number;
 }
 
+/** The diet in force on a day (approved diets do not overlap; if they ever did, the earlier one wins). */
+export const dietOn = <D extends { validFrom: string; validTo: string }>(diets: D[], date: string): D | null =>
+  diets.find((d) => date >= d.validFrom && date <= d.validTo) ?? null;
+
 export const choiceKey = (c: { date: string; slot: MealSlot }) => `${c.date}|${c.slot}`;
 
 export const sortLines = <T extends { date: string; slot: MealSlot }>(lines: T[]): T[] =>

@@ -8,9 +8,11 @@ import { priceMeal, type PricingParameters } from "@/lib/ordering/ingredient-pri
 import {
   checkChoices,
   choiceKey,
+  dietOn,
   orderWindow,
   quoteLive,
   SLOT_ORDER,
+  sortLines,
   type LiveChoice,
   type LivePricing,
   type LiveQuote,
@@ -111,17 +113,23 @@ export interface Dish {
   unavailable: string | null;
 }
 
+/** One approved diet of the guest, with its meals by weekday. */
+export interface OrderDiet {
+  id: number;
+  title: string;
+  trainerName: string;
+  validFrom: string;
+  validTo: string;
+  meals: Partial<Record<DayKey, Partial<Record<MealSlot, Dish>>>>;
+}
+
 export interface OrderContext {
   today: string;
   window: { first: string; last: string };
-  diet: {
-    id: number;
-    title: string;
-    trainerName: string;
-    validFrom: string;
-    validTo: string;
-    meals: Partial<Record<DayKey, Partial<Record<MealSlot, Dish>>>>;
-  } | null;
+  /** The first approved diet in the window (kept for the screens that show one). */
+  diet: OrderDiet | null;
+  /** Every approved diet overlapping the window, in date order (0020: consecutive diets can be ordered together). */
+  diets: OrderDiet[];
   menu: Record<MealSlot, Dish[]>;
   /** Meals already ordered (date|slot): one meal, one dish – also across orders. */
   taken: string[];
@@ -326,15 +334,16 @@ interface GuestData {
   facts: Awaited<ReturnType<typeof guestFacts>>;
   severe: Allergen[];
   trainerId: number | null;
-  diet: OrderContext["diet"];
+  diet: OrderDiet | null;
+  diets: OrderDiet[];
   menu: Record<MealSlot, Dish[]>;
   taken: Set<string>;
   riskNotice: OrderContext["riskNotice"];
 }
 
-/** The approved diet that overlaps the ordering window (the one in force first). */
-async function approvedDiet(tx: Tx, customerId: number, first: string, last: string) {
-  const [d] = await tx
+/** The approved diets that overlap the ordering window, in date order. */
+async function approvedDiets(tx: Tx, customerId: number, first: string, last: string) {
+  return tx
     .select({
       id: t.diets.id,
       title: t.diets.title,
@@ -346,9 +355,7 @@ async function approvedDiet(tx: Tx, customerId: number, first: string, last: str
     .from(t.diets)
     .leftJoin(t.trainers, eq(t.trainers.id, t.diets.trainerId))
     .where(and(eq(t.diets.customerId, customerId), eq(t.diets.status, "jovahagyva"), gte(t.diets.validTo, first), lte(t.diets.validFrom, last)))
-    .orderBy(asc(t.diets.validFrom))
-    .limit(1);
-  return d ?? null;
+    .orderBy(asc(t.diets.validFrom), asc(t.diets.id));
 }
 
 async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { first: string; last: string }): Promise<GuestData> {
@@ -356,11 +363,12 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
   const severe = facts.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
   const [me] = await tx.select({ trainerId: t.customers.trainerId }).from(t.customers).where(eq(t.customers.id, customerId));
 
-  // The plan.
-  const d = await approvedDiet(tx, customerId, window.first, window.last);
-  const planRows = d
+  // The plan: every approved diet in the window.
+  const ds = await approvedDiets(tx, customerId, window.first, window.last);
+  const planRows = ds.length
     ? await tx
         .select({
+          dietId: t.dietMeals.dietId,
           mealId: t.dietMeals.id,
           day: t.dietMeals.day,
           slot: t.dietMeals.slot,
@@ -374,7 +382,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
         .from(t.dietMeals)
         .innerJoin(t.dietMealItems, eq(t.dietMealItems.mealId, t.dietMeals.id))
         .innerJoin(t.ingredients, eq(t.ingredients.id, t.dietMealItems.ingredientId))
-        .where(eq(t.dietMeals.dietId, d.id))
+        .where(inArray(t.dietMeals.dietId, ds.map((d) => d.id)))
         .orderBy(asc(t.dietMeals.id), asc(t.dietMealItems.position), asc(t.dietMealItems.id))
     : [];
 
@@ -436,17 +444,17 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     };
   };
 
-  let diet: OrderContext["diet"] = null;
-  if (d) {
-    const meals: NonNullable<OrderContext["diet"]>["meals"] = {};
-    const byMeal = new Map<number, typeof planRows>();
-    for (const r of planRows) byMeal.set(r.mealId, [...(byMeal.get(r.mealId) ?? []), r]);
+  const byMeal = new Map<number, typeof planRows>();
+  for (const r of planRows) byMeal.set(r.mealId, [...(byMeal.get(r.mealId) ?? []), r]);
+  const diets: OrderDiet[] = ds.map((d) => {
+    const meals: OrderDiet["meals"] = {};
     for (const rows of byMeal.values()) {
       const r0 = rows[0];
+      if (r0.dietId !== d.id) continue;
       (meals[r0.day] ??= {})[r0.slot] = makeDish("terv", r0.slot, r0.mealName, r0.recipeId, "", rows.map(toItem), null, r0.mealId);
     }
-    diet = { id: d.id, title: d.title, trainerName: d.source === "ai" ? AI_AUTHOR : (d.trainerName ?? ""), validFrom: d.validFrom, validTo: d.validTo, meals };
-  }
+    return { id: d.id, title: d.title, trainerName: d.source === "ai" ? AI_AUTHOR : (d.trainerName ?? ""), validFrom: d.validFrom, validTo: d.validTo, meals };
+  });
 
   const menu = Object.fromEntries(SLOT_ORDER.map((s) => [s, [] as Dish[]])) as Record<MealSlot, Dish[]>;
   for (const m of menuRows) {
@@ -477,7 +485,8 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     facts,
     severe,
     trainerId: me?.trainerId ?? null,
-    diet,
+    diet: diets[0] ?? null,
+    diets,
     menu,
     taken: new Set(takenRows.map(choiceKey)),
     riskNotice: notice ?? null,
@@ -521,6 +530,7 @@ export async function getOrderContext(db: Database, user: AuthUser, now: Date | 
       today,
       window,
       diet: g.diet,
+      diets: g.diets,
       menu: g.menu,
       taken: [...g.taken],
       delivery,
@@ -584,7 +594,7 @@ export function parseRequest(raw: unknown): OrderRequest | null {
 
 interface Resolved {
   errors: string[];
-  lines: (PricedLine & { snapshot: t.OrderItemSnapshot[] })[];
+  lines: (PricedLine & { snapshot: t.OrderItemSnapshot[]; dietId: number | null })[];
   quote: LiveQuote | null;
   discountNote: string | null;
   /** The DB rule of each applied discount, by key. */
@@ -609,9 +619,9 @@ async function resolve(tx: Tx, customerId: number, req: OrderRequest, pd: Pricin
       continue;
     }
     let dish: Dish | undefined;
+    const d = c.source === "terv" ? dietOn(guest.diets, c.date) : null;
     if (c.source === "terv") {
-      const d = guest.diet;
-      dish = d && c.date >= d.validFrom && c.date <= d.validTo ? d.meals[dayKeyOf(c.date)]?.[c.slot] : undefined;
+      dish = d?.meals[dayKeyOf(c.date)]?.[c.slot];
       if (!dish) {
         errors.add(`Ez az étkezés nem szerepel a jóváhagyott étrendedben (${c.date}).`);
         continue;
@@ -644,6 +654,7 @@ async function resolve(tx: Tx, customerId: number, req: OrderRequest, pd: Pricin
       name: dish.name,
       unitPrice: dish.price,
       ingredientCost: priced.ingredientCost,
+      dietId: d?.id ?? null,
       snapshot: dish.items.map((i) => ({
         ingredientId: i.ingredientId,
         ingredient: i.slug,
@@ -739,7 +750,8 @@ async function resolve(tx: Tx, customerId: number, req: OrderRequest, pd: Pricin
     discountNote,
     appliedRules,
     coupon,
-    dietId: lines.some((l) => l.source === "terv") ? (guest.diet?.id ?? null) : null,
+    // The order's diet: the first one it orders from (each line keeps its own).
+    dietId: sortLines(lines).find((l) => l.dietId !== null)?.dietId ?? null,
     timeSlotLabel: slot?.label ?? "",
     guest,
   };
@@ -831,10 +843,10 @@ export async function placeMyOrder(db: Database, user: AuthUser, raw: unknown, n
       const rows = q.lines.map((l) => {
         const full = byKey.get(choiceKey(l))!;
         return sql`(${order.id}, ${l.date}, ${l.slot}::meal_slot, ${l.name}, ${JSON.stringify(full.snapshot)}::jsonb, ${l.ingredientCost},
-          ${l.unitPrice}, 1, ${l.source}::order_item_source, ${l.recipeId})`;
+          ${l.unitPrice}, 1, ${l.source}::order_item_source, ${l.recipeId}, ${full.dietId})`;
       });
       await tx.execute(sql`
-        insert into order_items (order_id, date, slot, meal_name, items_snapshot, ingredient_cost, unit_price, quantity, source, recipe_id)
+        insert into order_items (order_id, date, slot, meal_name, items_snapshot, ingredient_cost, unit_price, quantity, source, recipe_id, diet_id)
         values ${sql.join(rows, sql`, `)}`);
       for (const d of q.discounts) {
         const rule = r.appliedRules.find((x) => x.key === d.ruleId)!;

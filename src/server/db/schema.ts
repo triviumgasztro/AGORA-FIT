@@ -937,6 +937,8 @@ export const orderItems = pgTable(
     /** From the guest's own plan or from the menu (D25) – shown apart everywhere, priced alike. */
     source: orderItemSourceEnum("source").notNull().default("terv"),
     recipeId: integer("recipe_id").references(() => recipes.id, { onDelete: "restrict" }),
+    /** A diet line's own diet (0020: one order may span consecutive diets); null = the order's diet. */
+    dietId: integer("diet_id").references(() => diets.id, { onDelete: "set null" }),
     status: orderItemStatusEnum("status").notNull().default("aktiv"),
   },
   (t) => [
