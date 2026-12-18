@@ -62,6 +62,16 @@ export interface LiveQuote {
 export const dietOn = <D extends { validFrom: string; validTo: string }>(diets: D[], date: string): D | null =>
   diets.find((d) => date >= d.validFrom && date <= d.validTo) ?? null;
 
+/**
+ * How much of a day is ordered already (any order): the meals ordered, and `full` – every meal that could be ordered
+ * that day is ordered, so no further order can be placed for it.
+ */
+export function orderedDay(date: string, taken: ReadonlySet<string>, canOrder: (slot: MealSlot) => boolean) {
+  const has = (slot: MealSlot) => taken.has(`${date}|${slot}`);
+  const count = SLOT_ORDER.filter(has).length;
+  return { count, full: count > 0 && SLOT_ORDER.every((slot) => has(slot) || !canOrder(slot)) };
+}
+
 export const choiceKey = (c: { date: string; slot: MealSlot }) => `${c.date}|${c.slot}`;
 
 export const sortLines = <T extends { date: string; slot: MealSlot }>(lines: T[]): T[] =>

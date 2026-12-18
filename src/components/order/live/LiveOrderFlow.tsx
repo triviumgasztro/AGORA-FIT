@@ -15,7 +15,7 @@ import type { DeliveryPreferences, MealSlot } from "@/lib/types";
 import { formatDateShort, formatFt } from "@/lib/format";
 import { addDays, dayKeyOf, isoWeekNumber, mondayOf, todayIso } from "@/lib/ordering/calendar";
 import { ORDER_DEADLINE_RULE, daysUntilDeadline, type OrderableDay } from "@/lib/ordering/rules";
-import { dietOn, orderWindow, quoteLive, sortLines, type LiveChoice, type LiveQuote, type PricedLine } from "@/lib/ordering/live";
+import { dietOn, orderedDay, orderWindow, quoteLive, sortLines, type LiveChoice, type LiveQuote, type PricedLine } from "@/lib/ordering/live";
 import { validateDeliveryPreferences } from "@/lib/delivery-rules";
 import { useNow } from "@/lib/ordering/use-now";
 import { ONLINE_PREPAYMENT_AVAILABLE, PREPAID_UNAVAILABLE } from "@/lib/ordering/prepayment";
@@ -101,6 +101,9 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
   const dishOf = (date: string, slot: MealSlot, pick: Pick | undefined): Dish | undefined =>
     pick?.source === "terv" ? dietMeal(date, slot) : pick?.source === "etlap" ? ctx.menu[slot].find((d) => d.recipeId === pick.recipeId) : undefined;
   const isOpen = (date: string) => date >= span.first && date <= span.last;
+  /** Meals of a day already ordered (any order); full: every meal that could be ordered that day is ordered. */
+  const ordered = (date: string) => orderedDay(date, taken, (slot) => orderable(dietMeal(date, slot)) || ctx.menu[slot].some(orderable));
+  const fullyOrdered = (date: string) => ordered(date).full;
   const hasPlanDay = (date: string) => MEAL_SLOTS.some((s) => orderable(dietMeal(date, s.id)) && !taken.has(`${date}|${s.id}`));
   /** The diet's meals of a day the guest gets by tapping it (the usual meals, if orderable and not ordered yet). */
   const planPicks = (date: string, slots: MealSlot[]): DayPicks =>
@@ -444,13 +447,38 @@ export function LiveOrderFlow({ ctx }: { ctx: OrderContext }) {
                         <div className="grid grid-cols-7 justify-items-center gap-1.5 sm:gap-2.5">
                           {w.days.map((d) => {
                             const count = d.status === "nyitott" ? Object.keys(basket[d.date] ?? {}).length : 0;
-                            return <DayCell key={d.date} day={d} today={today} chosen={count > 0} mealCount={count} onPress={() => pressDay(d.date)} />;
+                            return (
+                              <DayCell
+                                key={d.date}
+                                day={d}
+                                today={today}
+                                chosen={count > 0}
+                                mealCount={count}
+                                ordered={d.status === "nyitott" ? ordered(d.date) : undefined}
+                                onPress={() => pressDay(d.date)}
+                              />
+                            );
                           })}
                         </div>
                       </div>
                     );
                   })}
                   {errors.dates && <p className="type-small mt-3 text-danger">{errors.dates}</p>}
+                  {weeks.some((w) => w.days.some((d) => d.status === "nyitott" && fullyOrdered(d.date))) && (
+                    <p className="type-small mt-4 flex items-start gap-2 leading-relaxed text-muted" data-ordered-legend>
+                      <span aria-hidden className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-forest-800 text-cream">
+                        <Check className="size-2.5" strokeWidth={3} />
+                      </span>
+                      <span>
+                        <span className="font-medium text-ink-soft">Megrendelve:</span> ezekre a napokra már minden étkezést megrendeltél, újabb rendelés
+                        nem adható le. A rendeléseidet a{" "}
+                        <Link href="/rendeleseim" className="font-medium text-forest-800 hover:underline">
+                          Rendeléseim
+                        </Link>{" "}
+                        oldalon látod.
+                      </span>
+                    </p>
+                  )}
                   <p className="type-small mt-5 leading-relaxed text-muted">
                     {earliest && now ? (
                       <span className="font-medium text-ink-soft">
