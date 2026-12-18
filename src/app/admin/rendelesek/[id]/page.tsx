@@ -46,7 +46,11 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <div className="flex flex-wrap items-center gap-2" data-order-status={o.status} data-payment-status={o.paymentStatus}>
           <Badge tone={ORDER_STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
           <Badge tone={o.paymentStatus === "visszateritesre_var" ? "warn" : "neutral"}>{PAYMENT_STATUS_LABEL[o.paymentStatus]}</Badge>
-          {conflicts > 0 && <Badge tone="bad">{conflicts} visszatartott tétel</Badge>}
+          {conflicts > 0 && (
+            <Link href={`/admin/visszatartott?q=${encodeURIComponent(o.number)}`} className="hover:underline" data-order-held-link>
+              <Badge tone="bad">{conflicts} visszatartott tétel – döntés</Badge>
+            </Link>
+          )}
           {unpaidPrepaid && <Badge tone="warn">Előre fizetett kedvezmény fizetés nélkül</Badge>}
         </div>
       </PageTitle>

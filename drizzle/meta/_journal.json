@@ -134,6 +134,13 @@
       "when": 1797400300000,
       "tag": "0018_recept_visszavonas_visszatartas",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797400400000,
+      "tag": "0019_visszatartas_kezeles",
+      "breakpoints": true
     }
   ]
 }

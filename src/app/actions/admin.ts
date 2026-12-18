@@ -11,6 +11,7 @@ import * as K from "@/server/dal/admin-kinalat";
 import * as E from "@/server/dal/admin-edzok";
 import * as A from "@/server/dal/admin-arak";
 import * as R from "@/server/dal/admin-orders";
+import * as H from "@/server/dal/admin-holds";
 import * as N from "@/server/dal/notifications";
 import { scheduleDelivery } from "@/server/notifications/schedule";
 
@@ -281,6 +282,20 @@ const OPS: Record<string, Op> = {
   "order.status": async (db, user, d) => saved(await R.setOrderStatus(db, user, id(d), str(d, "to"), str(d, "note")), "Az állapot mentve és naplózva."),
   "order.cancel": async (db, user, d) => saved(await R.cancelOrder(db, user, id(d), str(d, "reason")), "A rendelés lemondva; a tételei nem kerülnek gyártásba."),
   "order.payment": async (db, user, d) => saved(await R.setPaymentStatus(db, user, id(d), str(d, "to"), str(d, "note")), "A fizetési állapot rögzítve."),
+  // held order lines (0018, 0019): the database decides whether a release is allowed
+  "hold.release": async (db, user, d) => saved(await H.releaseHeldItem(db, user, id(d), str(d, "note")), "A tétel feloldva: visszakerült a konyhai gyártásba."),
+  "hold.cancel": async (db, user, d) => {
+    const result = await H.cancelHeldItem(db, user, id(d), str(d, "note"));
+    const v = result.ok ? result.value : null;
+    const message = [
+      "A tétel lemondva; a konyha nem készíti el.",
+      v?.paid ? "A rendelés ki van fizetve: tételenkénti visszatérítést a rendszer nem kezel, a fizetési állapot nem változott." : "",
+      v?.activeLeft === 0 ? "A rendelésnek nincs több elkészítendő tétele: a teljes rendelést a rendelés oldalán mondhatod le." : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return { result, message };
+  },
   // pricing and risk notice
   "pricing.create": async (db, user, d) =>
     saved(await A.createPricingVersion(db, user, pricingInput(d), bool(d, "activate")), bool(d, "activate") ? "Új árazási verzió mentve és érvénybe léptetve." : "Új árazási verzió mentve."),
