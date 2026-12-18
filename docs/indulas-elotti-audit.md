@@ -414,7 +414,7 @@ meglévő adatot nem módosít és nem töröl.
 | Vitest (PGlite) | 35 fájl, 349/349 sikeres |
 | PostgreSQL 16 (minden DB-teszt külön friss adatbázison) | 23 fájl, 240/240 sikeres |
 | Build | sikeres (exit 0, figyelmeztetés nélkül), az új `/admin/naplo` és `/admin/visszatartott` útvonalakkal |
-| E2E (buildelt alkalmazás, friss demóadatbázis csomagonként) | új `e2e-d` csomag: 13/13 sikeres (két egymást követő étrend, megrendelt nap, mobil 390 px, recept archiválása a felületről, visszatartás, feloldás, lemondás, napló, jogosultság); a teljes 15 csomagos futás eredménye alább |
+| E2E (buildelt alkalmazás, friss demóadatbázis csomagonként) | 15 csomag, 190/190 sikeres. Az új `e2e-d` csomag 14/14: két egymást követő étrend, teljesen és részben megrendelt nap, mobil 390 px, recept archiválása a felületről, visszatartás, feloldás, lemondás, napló, jogosultság. Az `e2e-order` egy elvárását a kért új viselkedéshez igazítottam: a teljesen megrendelt nap már meg sem nyitható (előtte a lapján „Már megrendelted” állt); a részben megrendelt nap lapjának jelzését az `e2e-d` ellenőrzi. |
 
 ### Döntést igényel (nem találtam ki megoldást)
 - **Részleges visszatérítés:** egy tétel lemondásakor a fizetett összeg egy részének visszatérítése. A rendszer most
