@@ -180,6 +180,7 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
     await guestFacts(tx, d.customerId),
     rows.map((r) => r.recipeId).filter((x): x is number => x !== null),
     rows.map((r) => r.ingredientId),
+    rows.map((r) => r.mealId),
   );
   const byMeal = new Map<number, typeof rows>();
   for (const r of rows) byMeal.set(r.mealId, [...(byMeal.get(r.mealId) ?? []), r]);
@@ -193,7 +194,7 @@ export async function loadDiet(tx: Tx, dietId: number): Promise<DietPlan | null>
       slot: r.slot,
       name: r.name,
       items: [],
-      safety: safetyOf(r.recipeId, byMeal.get(r.mealId) ?? []),
+      safety: safetyOf(r.recipeId, byMeal.get(r.mealId) ?? [], r.mealId),
     };
     day.set(r.slot, meal);
     meal.items.push({

@@ -107,6 +107,8 @@ export interface Dish {
   /** Why the guest may not order it (allergy rules); null = allowed. */
   blocked: string | null;
   warnings: string[];
+  /** A diet meal whose recipe was withdrawn or changed since (0018): not orderable until the diet is updated. */
+  unavailable: string | null;
 }
 
 export interface OrderContext {
@@ -406,6 +408,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     facts,
     [...planRows.map((r) => r.recipeId).filter((x): x is number => x !== null), ...menuIds],
     [...planRows, ...recipeItemRows].map((r) => r.ingredientId),
+    planRows.map((r) => r.mealId),
   );
 
   const makeDish = (
@@ -416,8 +419,9 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     description: string,
     items: DishItem[],
     ownPrice: number | null,
+    mealId: number | null = null,
   ): Dish => {
-    const safety = safetyOf(recipeId, items);
+    const safety = safetyOf(recipeId, items, mealId);
     const priced = priceDish(pd, slot, items, ownPrice);
     return {
       source,
@@ -439,7 +443,7 @@ async function loadGuest(tx: Tx, customerId: number, pd: PricingData, window: { 
     for (const r of planRows) byMeal.set(r.mealId, [...(byMeal.get(r.mealId) ?? []), r]);
     for (const rows of byMeal.values()) {
       const r0 = rows[0];
-      (meals[r0.day] ??= {})[r0.slot] = makeDish("terv", r0.slot, r0.mealName, r0.recipeId, "", rows.map(toItem), null);
+      (meals[r0.day] ??= {})[r0.slot] = makeDish("terv", r0.slot, r0.mealName, r0.recipeId, "", rows.map(toItem), null, r0.mealId);
     }
     diet = { id: d.id, title: d.title, trainerName: d.source === "ai" ? AI_AUTHOR : (d.trainerName ?? ""), validFrom: d.validFrom, validTo: d.validTo, meals };
   }
@@ -621,6 +625,10 @@ async function resolve(tx: Tx, customerId: number, req: OrderRequest, pd: Pricin
     }
     if (dish.blocked) {
       errors.add(`${dish.name}: nem rendelhető – ${dish.blocked}.`);
+      continue;
+    }
+    if (dish.unavailable) {
+      errors.add(`${dish.name}: most nem rendelhető – ${dish.unavailable}. Válassz helyette az étlapról.`);
       continue;
     }
     if (dish.price === null) {

@@ -31,7 +31,7 @@ export default async function KitchenPackingPage({ searchParams }: { searchParam
       </div>
       {day.held.length > 0 && (
         <Notice tone="warning" title="Kimaradó tételek" className="mb-5">
-          {day.held.length} tétel allergiaütközés miatt nem kerül a csomagokba (lásd Gyártás).
+          {day.held.length} visszatartott tétel (allergiaütközés vagy visszavont recept) nem kerül a csomagokba (lásd Gyártás).
         </Notice>
       )}
       {day.packing.length === 0 ? (

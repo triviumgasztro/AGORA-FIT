@@ -16,7 +16,7 @@ import { assertRole } from "./access";
  * no addresses, no other health data. An admin may open the same view.
  *
  * Which orders are produced: only confirmed ones (visszaigazolva and later). Orders still waiting for the
- * admin's confirmation are counted separately; lines held for an allergy clash are listed but not produced.
+ * admin's confirmation are counted separately; lines held (allergy clash, withdrawn recipe) are listed but not produced.
  */
 
 /** The day asked for (?nap=YYYY-MM-DD), or today in Budapest. */
@@ -40,7 +40,7 @@ interface Row {
   recipe_id: number | null;
   items_snapshot: OrderItemSnapshot[];
   quantity: number;
-  item_status: "aktiv" | "allergia_utkozes";
+  item_status: "aktiv" | "allergia_utkozes" | "recept_visszavonva";
   severe_allergens: Allergen[];
 }
 
@@ -102,6 +102,8 @@ export interface Label {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const num = (v: string | number | null) => (v === null ? null : Number(v));
 const sortAllergens = (set: Iterable<Allergen>) => ALLERGENS.filter((a) => new Set(set).has(a));
+const HOLD_LABEL: Record<string, string> = { allergia_utkozes: "allergiaütközés", recept_visszavonva: "a receptet visszavonták" };
+
 const round = (n: number, step = 1) => Math.round(n / step) * step;
 
 async function rows<T>(tx: Tx, q: ReturnType<typeof sql>) {
@@ -115,7 +117,8 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
     const all = await rows<Row>(tx, sql`select * from kitchen_day_items(${date}::date)`);
     const confirmed = all.filter((r) => (PRODUCTION_STATUSES as readonly string[]).includes(r.order_status));
     const produce = confirmed.filter((r) => r.item_status === "aktiv");
-    const held = confirmed.filter((r) => r.item_status === "allergia_utkozes");
+    // Held for an allergy clash or a withdrawn recipe (0018): listed, never produced.
+    const held = confirmed.filter((r) => r.item_status !== "aktiv");
     const pending = all.filter((r) => r.order_status === "leadva");
 
     const ingredientIds = [...new Set(all.flatMap((r) => r.items_snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number")))];
@@ -320,7 +323,7 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
       dishes: dishList,
       needs: needList,
       severe,
-      held: held.map((r) => ({ orderNumber: r.order_number, guestLabel: r.guest_label, slot: r.slot, name: r.meal_name, quantity: r.quantity })),
+      held: held.map((r) => ({ orderNumber: r.order_number, guestLabel: r.guest_label, slot: r.slot, name: r.meal_name, quantity: r.quantity, reason: HOLD_LABEL[r.item_status] })),
       packing,
       labels,
     };

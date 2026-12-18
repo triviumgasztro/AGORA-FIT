@@ -13,6 +13,14 @@ const allergenList = (list: MealSafety["allergens"]) => list.map((a) => ALLERGEN
 export function AllergenFacts({ safety }: { safety: MealSafety }) {
   return (
     <>
+      {safety.unavailable && (
+        <p role="alert" className="type-small mt-4 flex gap-2 rounded-[var(--radius-control)] bg-brass-light px-3.5 py-3 text-[#5f4718]" data-meal-unavailable>
+          <TriangleAlert className="mt-px size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
+          <span>
+            <b className="font-semibold">Most nem rendelhető:</b> {safety.unavailable}. Válassz helyette az étlapról, vagy kérd az étrend frissítését.
+          </span>
+        </p>
+      )}
       {safety.blocked && (
         <p role="alert" className="type-small mt-4 flex gap-2 rounded-[var(--radius-control)] bg-brass-light px-3.5 py-3 text-[#5f4718]" data-meal-blocked>
           <TriangleAlert className="mt-px size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />

@@ -24,6 +24,7 @@ export const ITEM_STATUS_LABEL: Record<string, string> = {
   aktiv: "Aktív",
   lemondva: "Lemondva",
   allergia_utkozes: "Allergiaütközés – egyeztetés szükséges",
+  recept_visszavonva: "Recept visszavonva – egyeztetés szükséges",
 };
 
 export const SOURCE_LABEL_HU = { terv: "Étrend", etlap: "Étlap" } as const;

@@ -127,7 +127,8 @@ function selectOrders(tx: Tx, f: OrderFilter) {
       firstName: t.users.firstName,
       email: t.users.email,
       trainer: t.trainers.displayName,
-      conflicts: sql<number>`(select count(*)::int from order_items oi where oi.order_id = ${t.orders.id} and oi.status = 'allergia_utkozes')`,
+      // Held lines (allergy clash or withdrawn recipe, 0018): the kitchen does not make them; the admin decides.
+      conflicts: sql<number>`(select count(*)::int from order_items oi where oi.order_id = ${t.orders.id} and oi.status::text in ('allergia_utkozes', 'recept_visszavonva'))`,
     })
     .from(t.orders)
     .innerJoin(t.customers, eq(t.customers.id, t.orders.customerId))

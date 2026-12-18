@@ -105,7 +105,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
               {o.mealCount}
               {o.conflicts > 0 && (
                 <span className="ml-2">
-                  <Badge tone="bad">{o.conflicts} allergiaütközés</Badge>
+                  <Badge tone="bad">{o.conflicts} visszatartott tétel</Badge>
                 </span>
               )}
             </td>

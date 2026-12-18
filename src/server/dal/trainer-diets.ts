@@ -9,7 +9,7 @@ import { DAYS, DAY_LABEL, PORTION_FACTORS, SLOTS, nutritionOf as per100Of, addNu
 import { ForbiddenError } from "./access";
 import { fail, ok, type Result } from "./admin-common";
 import { assertAssigned, trainerRead, trainerWrite } from "./trainer";
-import { guestFacts, judge, type Verdict } from "./meal-safety";
+import { guestFacts, judge, mealProblems, type Verdict } from "./meal-safety";
 import { ingredientTraces, recipeRisks, withTraces } from "./cross-contact";
 import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
 
@@ -298,6 +298,8 @@ export interface EditorMeal {
   portionFactor: number;
   items: EditorItem[];
   verdict: Verdict;
+  /** The recipe was withdrawn or changed since the meal was composed (0018): not orderable, the diet not publishable. */
+  problem: string | null;
 }
 
 export interface RecipeOption {
@@ -429,6 +431,10 @@ export function getDietEditor(db: Database, user: AuthUser, dietId: number) {
     const recipeVerdict = (rid: number, parts: Part[]) =>
       judge(facts, withTraces(parts, traces), { crossContact: rf.cross.filter((c) => c.recipeId === rid), severeOk: rf.severeOk.get(rid) ?? [] });
 
+    const problems = await mealProblems(
+      tx,
+      meals.map((m) => m.id),
+    );
     const editorMeals: EditorMeal[] = meals.map((m) => {
       const own = items.filter((i) => i.mealId === m.id);
       return {
@@ -440,6 +446,7 @@ export function getDietEditor(db: Database, user: AuthUser, dietId: number) {
         recipeId: m.recipeId,
         portionFactor: m.portionFactor,
         verdict: m.recipeId ? recipeVerdict(m.recipeId, own) : judge(facts, withTraces(own, traces), null),
+        problem: problems.get(m.id) ?? null,
         items: own.map((i) => {
           const ri = rf.items.find((r) => r.id === i.recipeItemId);
           const comp = components.find((c) => c.ingredientId === i.ingredientId);

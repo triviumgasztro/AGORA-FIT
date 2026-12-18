@@ -20,7 +20,7 @@ export type Pick = { source: "terv" } | { source: "etlap"; recipeId: number };
 export type DayPicks = Partial<Record<MealSlot, Pick>>;
 
 /** A dish can be put in the basket: allowed by the allergy rules and priced. */
-export const orderable = (d: Dish | undefined): boolean => !!d && d.blocked === null && d.price !== null;
+export const orderable = (d: Dish | undefined): boolean => !!d && d.blocked === null && d.unavailable === null && d.price !== null;
 
 type View = { kind: "day" } | { kind: "menu"; slot: MealSlot } | { kind: "dish"; dish: Dish; choose: boolean };
 
@@ -188,7 +188,7 @@ function DayView({
           const shown = dish ?? plan;
           const on = !!dish;
           const isTaken = taken(slot);
-          const planBlocked = !pick && plan && !orderable(plan) ? (plan.blocked ?? plan.priceIssue) : null;
+          const planBlocked = !pick && plan && !orderable(plan) ? (plan.blocked ?? (plan.unavailable && `Most nem rendelhető: ${plan.unavailable}`) ?? plan.priceIssue) : null;
           const toggle = () => onSet(slot, on ? null : orderable(plan) ? { source: "terv" } : null);
           const canToggle = !isTaken && (on || orderable(plan));
           return (

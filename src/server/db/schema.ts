@@ -146,6 +146,8 @@ export const orderItemStatusEnum = pgEnum("order_item_status", [
   "aktiv",
   "lemondva",
   "allergia_utkozes",
+  /** The recipe was withdrawn after the order (0018): held, the kitchen does not make it. */
+  "recept_visszavonva",
 ]);
 
 const created = () =>
@@ -942,6 +944,26 @@ export const orderItems = pgTable(
     index("order_items_date_idx").on(t.date),
   ],
 );
+
+/**
+ * Why and when an order line was held, and how the hold ended (0018). Written only by the database (from the
+ * line's status changes); the admin reads it.
+ */
+export const orderItemHolds = pgTable("order_item_holds", {
+  id: serial("id").primaryKey(),
+  orderItemId: integer("order_item_id")
+    .notNull()
+    .references(() => orderItems.id, { onDelete: "restrict" }),
+  kind: text("kind").$type<"allergia" | "recept">().notNull(),
+  reason: text("reason").notNull(),
+  heldAt: timestamp("held_at", { withTimezone: true }).notNull().defaultNow(),
+  heldBy: integer("held_by").references(() => users.id, { onDelete: "set null" }),
+  heldRole: text("held_role").notNull().default(""),
+  resolution: text("resolution").$type<"feloldva" | "lemondva">(),
+  resolutionNote: text("resolution_note"),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+  resolvedBy: integer("resolved_by").references(() => users.id, { onDelete: "set null" }),
+});
 
 export const orderDiscounts = pgTable("order_discounts", {
   id: serial("id").primaryKey(),

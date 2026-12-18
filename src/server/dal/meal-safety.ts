@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
 import type { Allergen } from "@/server/db/schema";
@@ -93,17 +93,33 @@ export interface MealSafety {
   crossContactUnassessed: boolean;
   blocked: string | null;
   warnings: string[];
+  /**
+   * A diet meal whose recipe was withdrawn or changed since the meal was composed (0018): it cannot be ordered
+   * until the diet is updated, whoever the guest is. The short reason; null = fine (and always for menu dishes).
+   */
+  unavailable: string | null;
+}
+
+/** Diet meals whose recipe was withdrawn or changed since (the database's app_diet_meal_problem): meal id → reason. */
+export async function mealProblems(tx: Tx, mealIds: Iterable<number>): Promise<Map<number, string>> {
+  const ids = [...new Set(mealIds)].filter((x) => Number.isSafeInteger(x));
+  if (ids.length === 0) return new Map();
+  const r = await tx.execute(sql`select id, app_diet_meal_problem(id) as problem from unnest(${`{${ids.join(",")}}`}::int[]) id`);
+  return new Map(
+    (r.rows as { id: number; problem: string | null }[]).filter((x) => x.problem !== null).map((x) => [Number(x.id), x.problem as string]),
+  );
 }
 
 /**
  * Loads once what judging a set of meals needs – the recipes' cross-contact entries and severe-allergy
  * assessments, the ingredients' own traces – and returns the judge for one meal.
  */
-export async function mealSafety(tx: Tx, facts: Facts, recipeIds: Iterable<number>, ingredientIds: Iterable<number>) {
+export async function mealSafety(tx: Tx, facts: Facts, recipeIds: Iterable<number>, ingredientIds: Iterable<number>, mealIds: Iterable<number> = []) {
   const severe = facts.allergies.filter((a) => a.severity === "sulyos").map((a) => a.allergen);
   const { cross, severeOk } = await recipeRisks(tx, recipeIds, severe);
   const traces = await ingredientTraces(tx, ingredientIds);
-  return (recipeId: number | null, items: { ingredientId: number; allergens: Allergen[] | null }[]): MealSafety => {
+  const problems = await mealProblems(tx, mealIds);
+  return (recipeId: number | null, items: { ingredientId: number; allergens: Allergen[] | null }[], mealId: number | null = null): MealSafety => {
     const parts = withTraces(
       items.map((i) => ({ ingredientId: i.ingredientId, allergens: i.allergens })),
       traces,
@@ -120,6 +136,7 @@ export async function mealSafety(tx: Tx, facts: Facts, recipeIds: Iterable<numbe
       crossContactUnassessed: recipeId === null,
       blocked: verdict.blocked,
       warnings: verdict.warnings,
+      unavailable: mealId === null ? null : (problems.get(mealId) ?? null),
     };
   };
 }

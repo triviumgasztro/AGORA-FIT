@@ -35,7 +35,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
 
   const byDay = new Map<string, typeof o.items>();
   for (const item of o.items) byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]);
-  const conflicts = o.items.filter((i) => i.status === "allergia_utkozes").length;
+  const conflicts = o.items.filter((i) => i.status === "allergia_utkozes" || i.status === "recept_visszavonva").length;
   // The prepaid weekly discount needs an online advance payment; an unpaid order that carries it is flagged, never repriced.
   const unpaidPrepaid = o.paymentStatus !== "fizetve" && o.discounts.some((d) => d.type === "elore_fizetett_heti");
   const address = o.address ? `${o.address.postalCode} ${o.address.city}, ${o.address.street}` : null;
@@ -46,7 +46,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         <div className="flex flex-wrap items-center gap-2" data-order-status={o.status} data-payment-status={o.paymentStatus}>
           <Badge tone={ORDER_STATUS_TONE[o.status]}>{ORDER_STATUS_LABEL[o.status]}</Badge>
           <Badge tone={o.paymentStatus === "visszateritesre_var" ? "warn" : "neutral"}>{PAYMENT_STATUS_LABEL[o.paymentStatus]}</Badge>
-          {conflicts > 0 && <Badge tone="bad">{conflicts} allergiaütközés</Badge>}
+          {conflicts > 0 && <Badge tone="bad">{conflicts} visszatartott tétel</Badge>}
           {unpaidPrepaid && <Badge tone="warn">Előre fizetett kedvezmény fizetés nélkül</Badge>}
         </div>
       </PageTitle>
@@ -174,7 +174,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                       <td className="px-3 py-2">{SOURCE_LABEL_HU[i.source]}</td>
                       <td className="px-3 py-2 tabular-nums whitespace-nowrap">{huf(i.unitPrice * i.quantity)}</td>
                       <td className="px-3 py-2">
-                        <Badge tone={i.status === "aktiv" ? "good" : i.status === "allergia_utkozes" ? "bad" : "neutral"}>{ITEM_STATUS_LABEL[i.status]}</Badge>
+                        <Badge tone={i.status === "aktiv" ? "good" : i.status === "lemondva" ? "neutral" : "bad"}>{ITEM_STATUS_LABEL[i.status]}</Badge>
                       </td>
                     </tr>
                   ))}

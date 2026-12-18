@@ -227,6 +227,12 @@ export function WeekView({
                               <span className="type-small mt-0.5 block text-muted tabular">
                                 {formatNumber(mealNutrition(meal).kcal)} kcal
                               </span>
+                              {meal.safety?.unavailable && !meal.safety.blocked && (
+                                <span className="type-small mt-1 flex items-center gap-1.5 font-medium text-[#5f4718]" data-meal-card-unavailable>
+                                  <TriangleAlert className="size-3.5 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
+                                  Most nem rendelhető – a recept változott
+                                </span>
+                              )}
                               {meal.safety?.blocked && (
                                 <span className="type-small mt-1 flex items-center gap-1.5 font-medium text-[#5f4718]" data-meal-card-blocked>
                                   <TriangleAlert className="size-3.5 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />

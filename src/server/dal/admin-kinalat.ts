@@ -756,7 +756,7 @@ export function adminOverview(db: Database, user: AuthUser): Promise<AdminOvervi
         (select count(*) from orders where status = 'leadva')::int as "ordersNew",
         (select count(*) from orders where status::text not in ('teljesitve', 'lemondva'))::int as "ordersActive",
         (select count(*) from orders o where o.status::text not in ('teljesitve', 'lemondva')
-           and exists (select 1 from order_items oi where oi.order_id = o.id and oi.status = 'allergia_utkozes'))::int as "ordersWithConflict",
+           and exists (select 1 from order_items oi where oi.order_id = o.id and oi.status::text in ('allergia_utkozes', 'recept_visszavonva')))::int as "ordersWithConflict",
         (select count(*) from orders where payment_status = 'visszateritesre_var')::int as "refundsPending"`)
     ).rows as AdminOverview[];
     return row;

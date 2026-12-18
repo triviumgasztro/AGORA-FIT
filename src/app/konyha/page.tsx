@@ -46,15 +46,16 @@ export default async function KitchenProductionPage({ searchParams }: { searchPa
         {day.held.length > 0 && (
           <section className="rounded-[var(--radius-card)] border border-danger/30 bg-danger-light p-5" data-kitchen-held>
             <h2 className="flex items-center gap-2 font-display text-[19px] font-medium text-danger">
-              <AlertTriangle className="size-5" aria-hidden /> Ne készítsd el – allergiaütközés
+              <AlertTriangle className="size-5" aria-hidden /> Ne készítsd el – visszatartott tételek
             </h2>
             <p className="mt-1 text-[13.5px] text-ink-soft">
-              Ezek a tételek a vendég allergiaadatainak változása miatt ütköznek. Csak az admin egyeztetése után kerülhetnek gyártásba.
+              Ezeket a tételeket allergiaütközés vagy visszavont recept miatt visszatartottuk. Csak az admin döntése után kerülhetnek gyártásba.
             </p>
             <ul className="mt-3 flex flex-col gap-1 text-[14px]">
               {day.held.map((h, i) => (
                 <li key={i}>
-                  <span className="font-medium">{h.orderNumber}</span> · {h.guestLabel} · {SLOT_LABEL[h.slot]}: {h.name} ({h.quantity} adag)
+                  <span className="font-medium">{h.orderNumber}</span> · {h.guestLabel} · {SLOT_LABEL[h.slot]}: {h.name} ({h.quantity} adag) –{" "}
+                  <span className="text-danger">{h.reason}</span>
                 </li>
               ))}
             </ul>

@@ -44,7 +44,7 @@ import { assertRole } from "./access";
 import { dbMessage, fail, ok, type Result } from "./admin-common";
 import { loadPricingData, priceDish, type PricingData } from "./orders";
 import { applyHealthInput, type HealthInput } from "./allergies";
-import { guestFacts, judge, mealSafety } from "./meal-safety";
+import { guestFacts, judge, mealProblems, mealSafety } from "./meal-safety";
 import { ingredientTraces, mealTraces, recipeRisks, withTraces } from "./cross-contact";
 
 /*
@@ -613,6 +613,13 @@ async function buildPlan(tx: Tx, customerId: number, dietId: number, pd: Pricing
       )
     : null;
 
+  // A meal whose recipe was withdrawn or changed since it was planned (0018) cannot be ordered: said, not hidden.
+  const problems = await mealProblems(
+    tx,
+    meals.map((m) => m.id),
+  );
+  const problemText = (id: number) => (problems.has(id) ? `Most nem rendelhető: ${problems.get(id)} – cseréld le, vagy tervezd újra az étkezést.` : null);
+
   const priceOf = (slot: Slot, items: { ingredientId: number; amount: number }[]) => (pd ? priceDish(pd, slot, items, null) : { price: null, issue: "Az ár most nem számolható." });
 
   const days: AiDayDTO[] = DAYS.map((day) => {
@@ -633,7 +640,7 @@ async function buildPlan(tx: Tx, customerId: number, dietId: number, pd: Pricing
         price: priced.price,
         priceIssue: priced.issue,
         ...(entry
-          ? { allergens: entry.allergens, mayContain: entry.mayContain, warnings: entry.warnings, blocked: null }
+          ? { allergens: entry.allergens, mayContain: entry.mayContain, warnings: entry.warnings, blocked: problemText(m.id) }
           : (() => {
               const own = safetyOf!(m.recipeId, m.items);
               return {
@@ -641,6 +648,7 @@ async function buildPlan(tx: Tx, customerId: number, dietId: number, pd: Pricing
                 mayContain: own.mayContain,
                 warnings: own.warnings,
                 blocked:
+                  problemText(m.id) ||
                   (m.recipeId !== null && pool.blocked.get(m.recipeId)) ||
                   own.blocked ||
                   "Ez az étel már nem szerepel a számodra választható kínálatban – cseréld le.",

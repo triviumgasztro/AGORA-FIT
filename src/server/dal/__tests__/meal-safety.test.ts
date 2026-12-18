@@ -50,6 +50,7 @@ const verdict = (s: MealSafety | Dish): MealSafety => ({
   crossContactUnassessed: s.crossContactUnassessed,
   blocked: s.blocked,
   warnings: s.warnings,
+  unavailable: s.unavailable,
 });
 const safetyOf = (m: Meal) => {
   expect(m.safety, `${m.name}: allergen data on the diet view`).toBeDefined();

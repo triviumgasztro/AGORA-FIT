@@ -223,6 +223,12 @@ function MealCard({
           </span>
         </span>
       </div>
+      {meal.problem && (
+        <p role="alert" className="mt-2 flex items-start gap-2 rounded-[10px] bg-danger-light px-3 py-2 text-[13px] text-danger" data-meal-problem>
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+          Ez az étkezés most nem rendelhető: {meal.problem}. Cseréld le, vagy válaszd ki újra a receptet – addig az étrend sem tehető közzé.
+        </p>
+      )}
       <Verdict verdict={meal.verdict} />
 
       <div className="mt-3 overflow-x-auto">

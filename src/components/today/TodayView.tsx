@@ -153,6 +153,12 @@ export function TodayView({
                       · {formatNumber(nextValues.carbs)} g szénhidrát · {formatNumber(nextValues.fat)} g zsír
                     </span>
                   </p>
+                  {next.meal.safety?.unavailable && !next.meal.safety.blocked && (
+                    <p className="type-small mt-2 flex items-center gap-1.5 font-medium text-[#5f4718]" data-meal-card-unavailable>
+                      <TriangleAlert className="size-3.5 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
+                      Most nem rendelhető – a recept változott
+                    </p>
+                  )}
                   {next.meal.safety?.blocked && (
                     <p className="type-small mt-2 flex items-center gap-1.5 font-medium text-[#5f4718]" data-meal-card-blocked>
                       <TriangleAlert className="size-3.5 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
