@@ -288,12 +288,16 @@ Jelölések: **[kész]** működik és tesztelt (tesztadatokkal) · **[demó]** 
 | Online fizetés | Nincs. Kézi fizetési állapot. Az előre fizetett kedvezmény ki van kapcsolva. | Szolgáltató kiválasztása, szerződés, külön jóváhagyás; utána integráció és visszatérítés. |
 | ÁFA | `vat_rate` üres, az alapanyag-alapú árazás ezért nem aktiválható. | A könyvelő adja meg a kulcsot vagy kulcsokat (étel, szállítás, csomagolás eltérhet). |
 | E-mail-szolgáltató | Nincs. A kimenő sor kész, egy új küldő bekötése kis munka. | Szolgáltató (lehet fizetős), feladó-domain, SPF, DKIM, DMARC (DNS-módosítás az AGORA engedélyével). |
-| Többhetes rendelések állapota | Egy rendelés legfeljebb 4 hétre szólhat, az állapota egy közös érték. Napi vagy szállításonkénti állapot nincs, a tételnek csak aktív, lemondott vagy allergiaütközés állapota van. | Döntés: kell-e napi vagy szállításonkénti állapot (elkészült, átadva). Ha igen, ez adatmodell-bővítés. |
+| Többhetes rendelések állapota | Egy rendelés legfeljebb 4 hétre szólhat, az állapota egy közös érték. Napi vagy szállításonkénti állapot nincs, a tételnek csak aktív, lemondott, allergiaütközés vagy (2026-12-18 óta) visszavont recept állapota van. | Döntés: kell-e napi vagy szállításonkénti állapot (elkészült, átadva). Ha igen, ez adatmodell-bővítés. |
 | Receptúrák kihozatala, főzési veszteség | Csak alapanyagszintű `yield_factor` (beszerzett → felhasználható) és „kész” vagy „nyers” mennyiségi alap. Receptúraszintű főzési veszteség nincs. | Döntés: a tápértéket és az árat nyers vagy kész tömegre számoljuk; kell-e receptenkénti főzési veszteségi tényező. |
-| Egy rendelés = egy étrend (2026-12-16) | A rendelés egy jóváhagyott étrendhez kötődik (`orders.diet_id`), és a rendelési nézet a 4 hetes ablakkal átfedő első jóváhagyott étrendet tölti be. Ha két egymást követő étrend is jóváhagyott (pl. a következő hétre másolt), a második napjai csak akkor rendelhetők, amikor az első kikerül az ablakból. | Döntés: kell-e egy rendelésben több étrend napjait vegyesen rendelni. Ha igen, adatmodell- és felületbővítés. |
-| Allergiaütközés miatt visszatartott tétel kezelése (2026-12-16) | Az ütköző tétel `allergia_utkozes` állapotba kerül, a konyha nem gyártja, az admin és a vendég látja. Az adminnak nincs gombja a feloldásra: nincs csere, tétel-lemondás vagy visszatérítés, a rendezés a rendszeren kívül történik. | Döntés: mi legyen a folyamat (csere más ételre, tétel lemondása és visszatérítés, vendég értesítése). |
-| Visszavont recept egy már jóváhagyott étrendben (2026-12-16) | Ha egy receptet az admin visszavon (nem aktív vagy nem jóváhagyott), a már jóváhagyott étrend étkezéseként továbbra is rendelhető. Az allergiaellenőrzés ilyenkor is lefut, a recept állapotát viszont a rendelés csak étlapos tételnél nézi. | Döntés: visszavonáskor tiltsuk-e a rendelést az étrendből, és kell-e az edzőt értesíteni. |
-| Naplónézet az adminban (2026-12-16) | Az `audit_log` minden fontos változást rögzít (allergia, allergénadat, recept, keresztszennyeződés, értékelés, rendelés), de csak adatbázisból olvasható. | Döntés: kell-e naplónézet az admin felületen, és ki láthatja (adatvédelmi kérdés is). |
+| Egy rendelés = egy étrend (2026-12-16) | **Megoldva 2026-12-18 (0020).** A rendelési nézet az ablakba eső összes jóváhagyott étrendet betölti, minden nap az aznap érvényesből; egy rendelés több egymást követő étrendet is átfoghat, a tétel a saját étrendjére hivatkozik (`order_items.diet_id`), az adatbázis ezt ellenőrzi. Határidő, ablak, minimum változatlan. | – |
+| Allergiaütközés miatt visszatartott tétel kezelése (2026-12-16) | **Részben megoldva 2026-12-18 (0018, 0019).** Külön admin-oldal (`/admin/visszatartott`): ok, vendég, étel, nap, időpont, állapot, döntés. Feloldás csak indoklással és csak megszűnt ok esetén (az adatbázis ellenőrzi, felülbírálni nem lehet); lemondás indoklással; minden döntés naplózva. A konyha a visszatartott tételt nem gyártja. | Döntés kell: csere más ételre (lásd lent), részleges visszatérítés (lásd lent), a vendég értesítése a visszatartásról és a lemondásról. |
+| Visszavont recept egy már jóváhagyott étrendben (2026-12-16) | **Megoldva 2026-12-18 (0018).** A visszavont vagy azóta megváltozott receptű étkezés nem rendelhető (felület, szerver és adatbázis is), a vendég, az edző és az MI-tervező látja az okot; az ilyen étrend nem tehető közzé. A visszavont recept már leadott jövőbeli tételei visszatartásra kerülnek. | Döntés kell: értesítsük-e az edzőt és a vendéget automatikusan (e-mail-szolgáltató nélkül most csak a felületen látszik). |
+| Naplónézet az adminban (2026-12-16) | **Megoldva 2026-12-18.** `/admin/naplo`: az `audit_log` és a rendelési állapotnapló egy listában, szűrés ki, művelet, érintett (alapanyag, recept, rendelés, vendég, fiók), dátum szerint. Csak admin látja, csak olvasható (az adatbázis is tiltja a módosítást és a törlést). Egészségügyi adatot nem mutat. | Adatvédelmi döntés: meddig őrizzük a naplót (most korlátlanul). |
+| Részleges visszatérítés tétel lemondásakor (2026-12-18) | A fizetés rendelésszintű és kézi (nincs fizetési integráció). Egy visszatartott tétel lemondása a fizetési állapotot nem változtatja meg; az admin felületen és a visszajelzésben ezt kiírjuk. A teljes rendelés lemondása „visszatérítésre vár” állapotba teszi a fizetett rendelést, mint eddig. | Üzleti és fizetési döntés: a lemondott tétel árát visszatérítjük-e, levonjuk-e (kedvezmény, szállítási díj, minimum alá csökkenés esetén mi a teendő), és hogyan (készpénz, utalás, jóváírás). Utána: tételszintű visszatérítés rögzítése. |
+| Visszatartott tétel cseréje más ételre (2026-12-18) | Nincs. Az admin feloldhat vagy lemondhat; a vendég az ütköző vagy visszavont étkezés helyett új rendelésben választhat (a visszatartott étkezés nem foglalja a helyet). | Üzleti döntés: cserélhet-e az admin (vagy a vendég) egy visszatartott tételt más ételre, és ha más az ára, ki fizeti a különbözetet. |
+| Kínálatból kivett recept egy jóváhagyott étrendben (2026-12-18) | Ha a recept jóváhagyott és aktív marad, de az edző kínálatából kikerül, a már jóváhagyott étrendben rendelhető marad (az étrend összeállításakor a kínálatban volt). | Üzleti döntés: a kínálatból kivétel is tiltsa-e a rendelést. |
+| Módosított recept, már leadott tétel (2026-12-18) | A már leadott tétel a rendeléskor rögzített adag szerint készül (az allergénellenőrzés a rögzített és a jelenlegi recept unióján fut, 0015). Új rendeléshez az étrendet frissíteni kell. A konyhán nincs külön „a recept azóta változott” jelölés. | Döntés: kell-e ilyen jelölés a konyhai lapon. |
 | Elegendő valódi jóváhagyott étel az MI-hez | 12 demó MI-étel, valódi egy sincs. | Étkezésenként legalább 6–10 valódi étel, tápérték- és allergénadattal, jóváhagyva. |
 
 ---
@@ -376,6 +380,55 @@ A rendszer ezeket nem találja ki, és a demóadatba sem kerültek kitalált ér
 
 ---
 
+## Frissítés 2026-12-18: a legfontosabb nyitott problémák megoldása
+
+Ág: `claude/loving-hamilton-16yzzq`. Main, Production, az étterem weboldala és a DNS érintetlen. Minden ellenőrzés
+helyi, frissen feltöltött demó- és tesztadatbázison futott (PGlite és PostgreSQL 16), valódi adat nélkül. A 2 napos
+határidő, a 4 hetes ablak, a 2000 Ft-os minimum, az allergén- és élelmiszer-biztonsági szabályok és a kalória- és
+makróképletek nem változtak. Minden migráció új objektumot ad hozzá (függvény, trigger, tábla, üres oszlop);
+meglévő adatot nem módosít és nem töröl.
+
+### Elkészült
+
+| # | Probléma | Megoldás | Bizonyítja |
+| --- | --- | --- | --- |
+| 1 | Visszavont vagy módosított recept: a jóváhagyott étrend étkezése automatikusan rendelhető maradt. | 0018: `app_diet_meal_problem` – az étkezés nem rendelhető, ha a receptjét visszavonták (nem jóváhagyott vagy inaktív), vagy az étrend összeállítása óta megváltozott (hiányzó vagy tartományon kívüli összetevő). Ellenőrzi a rendelési felület (a nap lapján az ok), a szerver (árajánlat, leadás), az adatbázis (rendelési trigger), a vendég Hét és Ma nézete, az edzői szerkesztő, az MI-tervező és a közzététel (ilyen étrend nem tehető közzé). | `recipe-withdrawal.test.ts` (mutációval: az ellenőrzés nélkül mindhárom teszt bukik) |
+| 2 | A visszavont recept már leadott jövőbeli tételeit a konyha elkészítette volna. | 0018: visszavonáskor a mai és későbbi aktív tételek `recept_visszavonva` állapotba kerülnek; a konyhai lap „Ne készítsd el” listáján okkal szerepelnek, a gyártási és csomagolási listán nem. | `recipe-withdrawal.test.ts` |
+| 3 | A visszatartott tételeknek nem volt admin-folyamata. | 0018, 0019: `order_item_holds` (ok, időpont, ki, döntés, indoklás); `/admin/visszatartott` oldal szűréssel; feloldás csak indoklással és csak megszűnt ok esetén – allergiaütközés nem bírálható felül, a visszavont recept tétele csak újra jóváhagyott recepttel, elmúlt nap tétele soha (az adatbázis is ellenőrzi, nyers SQL-lel sem kerülhető meg); lemondás indoklással; lemondott tétel nem éleszthető újra; a leadott tétel tartalma és ára nem írható át. A rendelés oldaláról hivatkozás a döntési oldalra. | `held-items.test.ts`, `recipe-withdrawal.test.ts` (mutációval ellenőrizve), E2E `e2e-d` |
+| 4 | Egy korábbi jóváhagyott étrend akadályozta a következő hetek rendelését. | 0020: a rendelési felület az ablakba eső összes jóváhagyott étrendet betölti; minden nap az aznap érvényes étrendből; egy rendelés több étrendet is átfoghat (`order_items.diet_id`, az adatbázis ellenőrzi). | `consecutive-diets.test.ts` (a régi viselkedéssel mind a 4 teszt bukik), E2E `e2e-d` |
+| 5 | A napló csak adatbázisból volt olvasható. | `/admin/naplo`: az `audit_log` és a rendelési állapotnapló egy listában, szűrés ki, művelet, érintett típusa és neve, dátum szerint, lapozással, hivatkozással az érintett oldalára. Csak olvasható. 0019: a visszatartás és a döntés is naplózva. 0021: a recept minden állapotváltása naplózva (eddig csak ha rendelési tételt érintett). | `audit-log.test.ts`, E2E `e2e-d` |
+| 6 | A naptár nem jelezte, ha egy napra már minden étkezés meg van rendelve. | A napcella pipával, saját színnel és felolvasható szöveggel jelzi, és nem választható; magyarázó sor a naptár alatt. A részben megrendelt nap nyitva marad. | `ordered-day.test.ts`, E2E `e2e-d` |
+
+### Adatvédelem
+- A visszatartott tételek listáján az allergiaütközés oka a vendég allergiáját nevezi meg: a lista megnyitása ezért
+  egészségügyiadat-megtekintésként naplózódik (vendégenként), mint a rendelés és a vendég oldala.
+- A naplónézet nem mutat egészségügyi adatot: a vendég allergiájának változásáról a napló csak azt rögzíti, hogy
+  változott (0003), az allergént nem.
+- A visszatartás és a döntés naplóbejegyzése rendelésszámot, napot, étkezést és indoklást tartalmaz, allergént nem.
+
+### Ellenőrzések (2026-12-18)
+
+| Ellenőrzés | Eredmény |
+| --- | --- |
+| TypeScript, ESLint | hibátlan |
+| Vitest (PGlite) | 35 fájl, 349/349 sikeres |
+| PostgreSQL 16 (minden DB-teszt külön friss adatbázison) | 23 fájl, 240/240 sikeres |
+| Build | sikeres (exit 0, figyelmeztetés nélkül), az új `/admin/naplo` és `/admin/visszatartott` útvonalakkal |
+| E2E (buildelt alkalmazás, friss demóadatbázis csomagonként) | új `e2e-d` csomag: 13/13 sikeres (két egymást követő étrend, megrendelt nap, mobil 390 px, recept archiválása a felületről, visszatartás, feloldás, lemondás, napló, jogosultság); a teljes 15 csomagos futás eredménye alább |
+
+### Döntést igényel (nem találtam ki megoldást)
+- **Részleges visszatérítés:** egy tétel lemondásakor a fizetett összeg egy részének visszatérítése. A rendszer most
+  nem változtat a fizetési állapoton, és ezt kiírja. Kell: üzleti szabály (mennyi, kedvezmény és díjak arányosítása,
+  minimum alá csökkenés) és fizetési mód (készpénz, utalás, jóváírás; online fizetésnél a szolgáltató).
+- **Visszatartott tétel cseréje más ételre:** ki cserélhet, és ki fizeti az árkülönbözetet.
+- **Értesítés:** a vendég és az edző kapjon-e automatikus értesítést visszatartásról, lemondásról, recept
+  visszavonásáról (e-mail-szolgáltató nélkül most csak a felületen látszik).
+- **Kínálatból kivett recept:** a jóváhagyott étrendben rendelhető marad-e.
+- **Módosított recept, már leadott tétel:** kell-e „a recept azóta változott” jelölés a konyhán.
+- **Napló megőrzési ideje** (adatvédelmi döntés).
+
+---
+
 ## Prioritási csoportok
 
 ### A. Kötelező az indulás előtt
@@ -418,6 +471,7 @@ A rendszer ezeket nem találja ki, és a demóadatba sem kerültek kitalált ér
 8. Alapanyag-szükséglet összesítő a konyhának; rendelés módosítása leadás után.
 9. Ételfotók feltöltése; a feltöltött étrendek tárolása (A/B/C döntés).
 10. Szigorú CSP az egész alkalmazásra.
+11. Visszatartott tétel cseréje, tételszintű visszatérítés, értesítés visszatartásról – a döntések után (2026-12-18).
 
 ### C. Későbbi prémium funkciók
 1. Készletkezelés (bevételezés, fogyás, beszerzési lista).

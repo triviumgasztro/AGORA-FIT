@@ -122,6 +122,19 @@ letiltja az ételt.
   egy jóváhagyott recept összetevőinek változása (`recipe_items`) az `audit_log`-ba kerül. A napló rögzíti, ki,
   milyen szerepben, mikor és mit változtatott, a régi és az új értékkel.
 
+- **`0018_recept_visszavonas_visszatartas.sql`** (2026-12-18) – visszavont vagy módosított recept:
+  - a jóváhagyott étrend étkezése nem rendelhető, ha a receptjét visszavonták vagy az étrend összeállítása óta
+    megváltozott (`app_diet_meal_problem`); ilyen étrend nem tehető közzé;
+  - a visszavont recept mai és későbbi aktív tételei `recept_visszavonva` állapotba kerülnek, a konyha nem gyártja
+    őket (naplózva: `recept_visszavonas`);
+  - minden visszatartás és döntés az `order_item_holds` táblába kerül; feloldás csak indoklással, allergiaütközésnél
+    csak megszűnt ütközéssel, visszavont receptnél csak újra jóváhagyott recepttel; a leadott tétel tartalma és ára
+    nem írható át.
+- **`0019_visszatartas_kezeles.sql`** – az admin feloldhatósági ellenőrzése (`app_hold_release_problem`), a
+  visszatartás és a döntés naplózása.
+- **`0021_recept_allapot_naplo.sql`** – a recept minden állapotváltása (jóváhagyás, visszavonás, ki-be kapcsolás)
+  naplózva.
+
 ### Szándékosan nem változott
 - A súlyos allergia szabályai, a „nyomokban” értelmezése és a címke többi szövege.
 - Recept nélküli ételhez a rendszer nem talál ki keresztszennyeződési adatot. A valódi bejegyzéseket az AGORA-nak
@@ -144,6 +157,10 @@ letiltja az ételt.
   is; nyers SQL-lel sem aktiválható ütköző tétel; a 0017-es naplóbejegyzések.
 - **`meal-safety.test.ts`** (4 teszt): azonos ítélet a vendég, az edző és az admin nézetében; a 0016-os közzétételi
   tilalom.
+- **`recipe-withdrawal.test.ts`** (3 teszt, 2026-12-18): módosított és visszavont recept a rendelésben, az
+  étrendekben, a konyhán; feloldás csak indoklással és újra jóváhagyott recepttel.
+- **`held-items.test.ts`** (4 teszt): a visszatartott tételek admin-listája; allergiaütközés nem oldható fel, amíg
+  fennáll (nyers SQL-lel sem); lemondás indoklással; csak az admin éri el.
 - **E2E (`e2e-allergen`, buildelt alkalmazáson, helyi Preview-szerű adatbázison):**
   - Az admin a felületen rögzít egy bejegyzést.
   - A konyha gyártási lapján és címkéjén megjelenik. Nyomtatási nézetben a konyhai jelzés rejtve marad.
