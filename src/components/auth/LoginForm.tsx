@@ -55,7 +55,7 @@ export function LoginForm({ live = false }: { live?: boolean }) {
 
       {!live && (
         <p className="mt-4 text-center type-small leading-relaxed text-muted">
-          <span className="font-medium text-brass">Előnézet:</span>{" "}
+          <span className="font-medium text-brass-ink">Előnézet:</span>{" "}
           valódi bejelentkezés még nincs. Bármilyen e-mail-címmel és jelszóval a mintafiók nyílik meg.
         </p>
       )}

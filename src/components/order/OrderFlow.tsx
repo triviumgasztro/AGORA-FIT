@@ -531,7 +531,7 @@ export function OrderFlow() {
                   ].map(([label, value]) => (
                     <div key={label} className="flex items-baseline justify-between gap-4 py-[7px]">
                       <dt className="text-ink-soft">{label}</dt>
-                      <dd className={cn("shrink-0 font-medium tabular", value.startsWith("−") ? "text-brass" : "text-ink")}>{value}</dd>
+                      <dd className={cn("shrink-0 font-medium tabular", value.startsWith("−") ? "text-brass-ink" : "text-ink")}>{value}</dd>
                     </div>
                   ))}
                   <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-3">
@@ -621,11 +621,11 @@ export function OrderFlow() {
               {formatFt(quote.total)}
             </p>
             {quote.minimumShortfall > 0 ? (
-              <p className="type-small truncate font-medium text-brass">Még {formatFt(quote.minimumShortfall)} a minimumig</p>
+              <p className="type-small truncate font-medium text-brass-ink">Még {formatFt(quote.minimumShortfall)} a minimumig</p>
             ) : (
               <p className="type-small truncate text-muted">
                 {quote.mealCount} adag · {orderedDates.length} nap
-                {quote.discountAmount > 0 && <span className="text-brass"> · −{formatFt(quote.discountAmount)}</span>}
+                {quote.discountAmount > 0 && <span className="text-brass-ink"> · −{formatFt(quote.discountAmount)}</span>}
               </p>
             )}
           </div>

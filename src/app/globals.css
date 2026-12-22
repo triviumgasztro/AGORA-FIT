@@ -27,6 +27,8 @@
 
   --color-brass: #a07a3c;
   --color-brass-light: #f3ead9;
+  /* Brass for text: 4.5:1+ on cream, paper, white, brass-light and sand-100 (WCAG AA); --color-brass stays for icons and fills. */
+  --color-brass-ink: #82612b;
 
   --color-danger: #a3392c;
   --color-danger-light: #f7e7e3;

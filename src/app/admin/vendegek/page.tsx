@@ -55,7 +55,7 @@ export default async function GuestsPage({ searchParams }: { searchParams: Promi
             <td className="px-3 py-2">
               {g.path ? PATH[g.path] : <span className="text-muted">nincs választva</span>}
               {g.path === "edzoi" && !g.trainer && g.requestedTrainerName && (
-                <span className="block text-[12px] text-brass" data-requested-trainer>
+                <span className="block text-[12px] text-brass-ink" data-requested-trainer>
                   Megadott edző: {g.requestedTrainerName}
                 </span>
               )}

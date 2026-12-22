@@ -205,8 +205,7 @@ export function TodayView({
                         type="button"
                         onClick={() => setOpen({ meal, when: "Ma" })}
                         className={cn(
-                          "press flex w-full flex-col text-left transition-opacity lg:flex-row lg:items-center lg:gap-3.5 lg:py-2",
-                          past && "opacity-55",
+                          "press flex w-full flex-col text-left lg:flex-row lg:items-center lg:gap-3.5 lg:py-2",
                         )}
                       >
                         <span className="relative shrink-0">
@@ -216,7 +215,9 @@ export function TodayView({
                             slot={meal.slot}
                             sizes="128px"
                             className={cn(
-                              "size-32 rounded-[1.375rem] lg:size-[54px] lg:rounded-2xl",
+                              "size-32 rounded-[1.375rem] transition-opacity lg:size-[54px] lg:rounded-2xl",
+                              // Past meals: only the photo is dimmed, the text keeps its contrast (WCAG 1.4.3).
+                              past && "opacity-55",
                               isNext && "ring-[1.5px] ring-forest-800 ring-offset-2 ring-offset-cream",
                             )}
                           />
@@ -230,7 +231,7 @@ export function TodayView({
                           <span className="eyebrow block">
                             {slotTime(meal)} · {slotLabel(meal.slot)}
                           </span>
-                          <span className="type-small mt-1 line-clamp-2 block font-medium text-ink lg:mt-0.5 lg:truncate">{meal.name}</span>
+                          <span className={cn("type-small mt-1 line-clamp-2 block font-medium lg:mt-0.5 lg:truncate", past ? "text-ink-soft" : "text-ink")}>{meal.name}</span>
                         </span>
                         <span className="hidden shrink-0 lg:block">
                           {past ? (

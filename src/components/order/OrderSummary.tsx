@@ -11,7 +11,7 @@ function Row({ label, value, muted, accent }: { label: ReactNode; value: string;
   return (
     <div className="flex items-baseline justify-between gap-4 py-1.5 type-small">
       <dt className={cn(muted ? "text-muted" : "text-ink-soft")}>{label}</dt>
-      <dd className={cn("shrink-0 font-medium tabular", accent ? "text-brass" : "text-ink")}>{value}</dd>
+      <dd className={cn("shrink-0 font-medium tabular", accent ? "text-brass-ink" : "text-ink")}>{value}</dd>
     </div>
   );
 }

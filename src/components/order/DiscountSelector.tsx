@@ -85,7 +85,7 @@ export function DiscountSelector({
                   </span>
                 </span>
                 {saving ? (
-                  <span className={cn("type-body shrink-0 font-medium tabular", checked ? "text-brass" : "text-muted")}>−{formatFt(saving)}</span>
+                  <span className={cn("type-body shrink-0 font-medium tabular", checked ? "text-brass-ink" : "text-muted")}>−{formatFt(saving)}</span>
                 ) : null}
               </label>
 

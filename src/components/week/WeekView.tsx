@@ -199,7 +199,7 @@ export function WeekView({
                           <button
                             type="button"
                             onClick={() => show(meal, label(day))}
-                            aria-label={`${meal.name} – részletek`}
+                            data-meal-button={meal.name}
                             className={cn(
                               "press flex w-full items-center gap-4 rounded-[1.5rem] py-2.5 text-left transition-colors duration-200 lg:gap-5 lg:px-3",
                               inPanel ? "lg:bg-white lg:shadow-[0_1px_2px_rgb(24_34_31/0.05)]" : "lg:hover:bg-white/60",
@@ -239,6 +239,8 @@ export function WeekView({
                                   Allergiád miatt nem rendelhető
                                 </span>
                               )}
+                              {/* The accessible name is the visible text plus this (WCAG 2.5.3: the name contains the label). */}
+                              <span className="sr-only"> – részletek</span>
                             </span>
                           </button>
                         </li>
@@ -288,7 +290,7 @@ export function WeekView({
                     >
                       {label(d.id)}
                       {isToday && (
-                        <span className="eyebrow inline-flex items-center gap-1.5 text-brass">
+                        <span className="eyebrow inline-flex items-center gap-1.5 text-brass-ink">
                           <span aria-hidden className="size-1 rounded-full bg-brass" />
                           ma
                         </span>

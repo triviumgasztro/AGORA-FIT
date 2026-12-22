@@ -67,7 +67,7 @@ export function LiveDiscountSelector({
                   <span className="type-small mt-0.5 block leading-relaxed text-muted">{d.disabled ?? d.description}</span>
                 </span>
                 {!disabled && d.saving ? (
-                  <span className={cn("type-body shrink-0 font-medium tabular", checked ? "text-brass" : "text-muted")}>−{formatFt(d.saving)}</span>
+                  <span className={cn("type-body shrink-0 font-medium tabular", checked ? "text-brass-ink" : "text-muted")}>−{formatFt(d.saving)}</span>
                 ) : null}
               </label>
               {checked && d.code && (

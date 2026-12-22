@@ -104,7 +104,7 @@ export function LiveOrderDetail({ order, justPlaced }: { order: MyOrderDetail; j
         {totals.map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-4 py-[7px]">
             <dt className="text-ink-soft">{label}</dt>
-            <dd className={cn("shrink-0 font-medium tabular", value.startsWith("−") ? "text-brass" : "text-ink")}>{value}</dd>
+            <dd className={cn("shrink-0 font-medium tabular", value.startsWith("−") ? "text-brass-ink" : "text-ink")}>{value}</dd>
           </div>
         ))}
         <div className="mt-2 flex items-baseline justify-between gap-4 border-t border-sand-200 pt-3">

@@ -35,8 +35,8 @@ const process = [
 const statusLabel = {
   jovahagyva: { label: "Jóváhagyva", className: "text-forest-800" },
   lejart: { label: "Lejárt", className: "text-muted" },
-  ellenorzes_alatt: { label: "Ellenőrzés alatt", className: "text-brass" },
-  feldolgozasra_var: { label: "Feldolgozásra vár", className: "text-brass" },
+  ellenorzes_alatt: { label: "Ellenőrzés alatt", className: "text-brass-ink" },
+  feldolgozasra_var: { label: "Feldolgozásra vár", className: "text-brass-ink" },
 };
 
 export default async function DietUploadPage() {
@@ -87,7 +87,7 @@ export default async function DietUploadPage() {
                   <div>
                     <p className="type-body font-medium text-ink">
                       {step.title}
-                      {step.badge && <span className="ml-2 type-small font-medium text-brass">{step.badge}</span>}
+                      {step.badge && <span className="ml-2 type-small font-medium text-brass-ink">{step.badge}</span>}
                     </p>
                     <p className="mt-1 type-small leading-relaxed text-muted">{step.text}</p>
                   </div>

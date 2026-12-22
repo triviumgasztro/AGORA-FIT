@@ -174,7 +174,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
                   {a.revokedAt && <p className="mt-2 text-[12.5px] text-muted">Visszavonva {day(a.revokedAt)}: {a.revokeReason}</p>}
                   {!a.revokedAt && !a.approvedAt && (
                     a.preparedById === user.userId ? (
-                      <p className="mt-3 text-[12.5px] text-brass">Ezt te készítetted: egy másik adminnak kell jóváhagynia.</p>
+                      <p className="mt-3 text-[12.5px] text-brass-ink">Ezt te készítetted: egy másik adminnak kell jóváhagynia.</p>
                     ) : (
                       <AdminForm op="assessment.approve" hidden={{ id: a.id }} layout="inline" submitLabel="Jóváhagyás" className="mt-3">
                         <Check name="orderable" label="Súlyos allergiásnak rendelhető" />

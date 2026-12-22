@@ -27,7 +27,7 @@ function Macros({ n, target, className }: { n: Per100; target?: Per100; classNam
         {unit === "kcal" ? " kcal" : " g"}
       </span>
       {t !== undefined && t > 0 && (
-        <span className={cn("type-small tabular", Math.abs(v - t) / t > (unit === "kcal" ? 0.05 : label === "Fehérje" ? 0.1 : 0.15) ? "text-brass" : "text-muted")}>
+        <span className={cn("type-small tabular", Math.abs(v - t) / t > (unit === "kcal" ? 0.05 : label === "Fehérje" ? 0.1 : 0.15) ? "text-brass-ink" : "text-muted")}>
           cél {r0(t)}
         </span>
       )}
@@ -303,7 +303,7 @@ export function PlanEditor({ plan, orderable }: { plan: AiPlanDTO; orderable: bo
                       </button>
                     </td>
                     <td className="py-2 text-ink-soft">{d.meals.map((m) => m.name).join(" · ")}</td>
-                    <td className={cn("py-2 text-right tabular", !d.check.ok && "text-brass")}>{r0(d.total.kcal)}</td>
+                    <td className={cn("py-2 text-right tabular", !d.check.ok && "text-brass-ink")}>{r0(d.total.kcal)}</td>
                     <td className="py-2 text-right tabular">{r0(d.total.protein)}</td>
                     <td className="py-2 text-right tabular">{r0(d.total.carbs)}</td>
                     <td className="py-2 text-right tabular">{r0(d.total.fat)}</td>

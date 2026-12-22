@@ -54,7 +54,7 @@ export function OrderStatusLabel({ status, className }: { status: OrderStatus; c
 
 export function PaymentStatusLabel({ status, className }: { status: PaymentStatus; className?: string }) {
   return (
-    <span className={cn("text-[12px] font-medium", status === "fizetesre_var" || status === "visszateritesre_var" ? "text-brass" : "text-muted", className)}>
+    <span className={cn("text-[12px] font-medium", status === "fizetesre_var" || status === "visszateritesre_var" ? "text-brass-ink" : "text-muted", className)}>
       {PAYMENT_STATUS[status]}
     </span>
   );
