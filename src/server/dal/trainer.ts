@@ -100,7 +100,10 @@ export function getCustomerDiets(db: Database, user: AuthUser, customerId: numbe
   });
 }
 
-export function getCustomerOrders(db: Database, user: AuthUser, customerId: number): Promise<PastOrder[]> {
+/** A guest's order as the trainer sees it: no delivery address and no payment data (state or method). */
+export type TrainerPastOrder = Omit<PastOrder, "payment" | "paymentMethod">;
+
+export function getCustomerOrders(db: Database, user: AuthUser, customerId: number): Promise<TrainerPastOrder[]> {
   return run(db, user, async (tx, trainerId) => {
     await assertAssigned(tx, trainerId, customerId);
     const rows = await tx
@@ -119,7 +122,8 @@ export function getCustomerOrders(db: Database, user: AuthUser, customerId: numb
       .from(t.orders)
       .where(eq(t.orders.customerId, customerId))
       .orderBy(desc(t.orders.firstDate));
-    return toPastOrders(tx, rows);
+    // The payment state is the guest's and AGORA's business, not the trainer's (pre-launch audit 2026-12-22).
+    return (await toPastOrders(tx, rows)).map(({ payment: _payment, paymentMethod: _method, ...order }) => order);
   });
 }
 

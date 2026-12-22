@@ -162,6 +162,13 @@
       "when": 1797500000000,
       "tag": "0022_ertesitesek_csere_visszaterites",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797600000000,
+      "tag": "0023_leadott_rendeles_arai_rogzitve",
+      "breakpoints": true
     }
   ]
 }

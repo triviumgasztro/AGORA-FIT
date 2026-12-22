@@ -91,6 +91,8 @@ describe("the delivery address", () => {
     expect(seen).toContain("AF-2026-0412");
     expect(seen).not.toContain(street);
     expect(seen).not.toMatch(/postalCode|postal_code|address/i);
+    // Nor any payment data (state, method, refunds) – 2026-12-22: the guest's order list for the trainer had the state.
+    expect(seen).not.toMatch(/payment|fizetesre_var|fizetve|visszaterit|refund/i);
   });
 });
 

@@ -282,8 +282,14 @@ describe("placing an order", () => {
     expect(o).toMatchObject({ diet_id: null, trainer_id: null });
     expect((o.address_snapshot as { street: string }).street).toBe("Teszt utca 1.");
     // package 6: the order confirmation is in the outbox, written by the same transaction
-    const notes = await sys(sql`select event, payload ->> 'total' as total from notifications where payload ->> 'orderNumber' = ${r.number}`);
-    expect(notes).toEqual([{ event: "rendeles_leadva", total: String(q.quote?.total) }]);
+    const notes = await sys(sql`select event, payload ->> 'total' as total, status::text as status from notifications
+      where payload ->> 'orderNumber' = ${r.number} order by id`);
+    expect(notes.filter((n) => n.event === "rendeles_leadva")).toEqual([{ event: "rendeles_leadva", total: String(q.quote?.total), status: "varakozik" }]);
+    // Changed on purpose in 0022: every admin is also told of the new order – in the app only (status belso), never
+    // by e-mail. Before 0022 this order had the guest's confirmation alone, so the old expectation listed just that.
+    const staff = notes.filter((n) => n.event !== "rendeles_leadva");
+    expect(staff.length).toBeGreaterThan(0);
+    expect(staff.every((n) => n.event === "uj_rendeles" && n.status === "belso")).toBe(true);
   });
 
   it("the address from the Preview report (2800 Tatabánya, Szent Borbála tér 1.) is accepted; the order's address leaves the profile's alone", async () => {
