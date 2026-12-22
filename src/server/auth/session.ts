@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getDb, isDatabaseConfigured } from "@/server/db";
+import type { Database } from "@/server/db/connect";
 import { getOnboarding } from "@/server/dal/onboarding";
 import { resolveSession, type AuthUser, type Role } from "./core";
 
@@ -90,6 +91,19 @@ export async function liveGuest() {
   const onboarding = await getOnboarding(live.db, live.user);
   if (onboarding.needsQuestionnaire) redirect("/etrend-tervezo/kerdoiv");
   return { ...live, onboarding };
+}
+
+/**
+ * liveGuest, with the page's own reads started alongside the questionnaire check instead of after it (performance,
+ * 2026-12-22: one transaction less on the way – about three database round trips). The gate is the same: a guest who
+ * has to fill in the questionnaire is redirected, and nothing read is shown. `load` reads only the guest's own data.
+ */
+export async function liveGuestWith<T>(load: (live: { db: Database; user: AuthUser }) => Promise<T>) {
+  const live = await liveCustomer();
+  if (!live) return null;
+  const [onboarding, data] = await Promise.all([getOnboarding(live.db, live.user), load(live)]);
+  if (onboarding.needsQuestionnaire) redirect("/etrend-tervezo/kerdoiv");
+  return { ...live, onboarding, data };
 }
 
 /** For the admin pages: the signed-in admin (or a redirect); 404 without a database. */

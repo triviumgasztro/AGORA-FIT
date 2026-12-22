@@ -4,7 +4,7 @@ import { Screen } from "@/components/app/Screen";
 import { TodayView } from "@/components/today/TodayView";
 import { currentOrder, customer, savedDeliveryPreferences } from "@/data/customer";
 import { todayIso } from "@/lib/ordering/calendar";
-import { liveGuest } from "@/server/auth/session";
+import { liveGuestWith } from "@/server/auth/session";
 import { getMyAccount, getMyActiveDiet } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Ma" };
@@ -19,12 +19,10 @@ export default async function TodayPage() {
   await connection();
   const serverNow = requestTime();
 
-  const live = await liveGuest();
+  // The account, the diet and the questionnaire check are read side by side.
+  const live = await liveGuestWith(({ db, user }) => Promise.all([getMyAccount(db, user), getMyActiveDiet(db, user, todayIso(serverNow))]));
   if (live) {
-    const [account, diet] = await Promise.all([
-      getMyAccount(live.db, live.user),
-      getMyActiveDiet(live.db, live.user, todayIso(serverNow)),
-    ]);
+    const [account, diet] = live.data;
     return (
       <Screen>
         {/* No order is stored yet (ordering is wired in stage 4), so there is no delivery to show. */}

@@ -329,14 +329,22 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
       .where(eq(t.orderItems.orderId, o.id));
     rawItems.sort((a, b) => a.date.localeCompare(b.date) || SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
 
-    // 0022: swaps of this order's lines, and the first day a line can still be swapped (the 2-day deadline).
-    const swaps = rawItems.length
-      ? ((
-          await tx.execute(sql`select s.old_item_id as "oldId", s.new_item_id as "newId", s.note, s.list_price as "listPrice", s.difference
-            from order_item_swaps s join order_items oi on oi.id = s.old_item_id where oi.order_id = ${o.id}`)
-        ).rows as { oldId: number; newId: number; note: string; listPrice: number | null; difference: number | null }[])
-      : [];
-    const [{ swapFrom }] = (await tx.execute(sql`select (app_today() + 2)::text as "swapFrom"`)).rows as { swapFrom: string }[];
+    // 0022: swaps of this order's lines, and the first day a line can still be swapped (the 2-day deadline) –
+    // one round trip for both.
+    const [swapRow] = (
+      await tx.execute(sql`select (app_today() + 2)::text as "swapFrom",
+          coalesce((select json_agg(json_build_object('oldId', s.old_item_id, 'newId', s.new_item_id, 'note', s.note,
+                      'listPrice', s.list_price, 'difference', s.difference) order by s.id)
+                    from order_item_swaps s join order_items oi on oi.id = s.old_item_id where oi.order_id = ${o.id}), '[]'::json) as swaps`)
+    ).rows as { swapFrom: string; swaps: unknown }[];
+    const swapFrom = swapRow.swapFrom;
+    const swaps = (typeof swapRow.swaps === "string" ? JSON.parse(swapRow.swaps) : swapRow.swaps) as {
+      oldId: number;
+      newId: number;
+      note: string;
+      listPrice: number | null;
+      difference: number | null;
+    }[];
     const orderOpen = o.status !== "lemondva" && o.status !== "teljesitve";
 
     const health = await loadGuestHealth(tx, o.customerId);

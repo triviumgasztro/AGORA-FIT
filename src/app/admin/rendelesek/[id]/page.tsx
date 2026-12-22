@@ -31,9 +31,9 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const { db, user } = await liveAdmin();
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
-  const o = await getOrderForAdmin(db, user, id);
+  // Side by side: two transactions on two connections instead of one after the other.
+  const [o, refunds] = await Promise.all([getOrderForAdmin(db, user, id), getOrderRefunds(db, user, id)]);
   if (!o) notFound();
-  const refunds = await getOrderRefunds(db, user, id);
 
   const byDay = new Map<string, typeof o.items>();
   for (const item of o.items) byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]);

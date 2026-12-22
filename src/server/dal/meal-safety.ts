@@ -1,6 +1,5 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { Tx } from "@/server/db/context";
-import * as t from "@/server/db/schema";
 import type { Allergen } from "@/server/db/schema";
 import { ALLERGEN_LABEL } from "@/lib/admin-labels";
 import { UNASSESSED_WARNING } from "@/lib/allergen-warnings";
@@ -21,17 +20,18 @@ export interface GuestAllergy {
 
 /** Allergies and avoided ingredients of one guest (the trainer may read them; never body data). */
 export async function guestFacts(tx: Tx, customerId: number) {
-  const allergies: GuestAllergy[] = await tx
-    .select({ allergen: t.customerAllergies.allergen, severity: t.customerAllergies.severity })
-    .from(t.customerAllergies)
-    .where(eq(t.customerAllergies.customerId, customerId))
-    .orderBy(asc(t.customerAllergies.allergen));
-  const dislikes = await tx
-    .select({ id: t.ingredients.id, name: t.ingredients.name })
-    .from(t.customerDislikes)
-    .innerJoin(t.ingredients, eq(t.ingredients.id, t.customerDislikes.ingredientId))
-    .where(eq(t.customerDislikes.customerId, customerId))
-    .orderBy(asc(t.ingredients.name));
+  // One round trip for both lists (performance, 2026-12-22); the same rows and the same order as two selects.
+  // Never cached: read fresh in the caller's transaction every time.
+  const r = await tx.execute(sql`
+    select
+      coalesce((select json_agg(json_build_object('allergen', a.allergen, 'severity', a.severity) order by a.allergen)
+                from customer_allergies a where a.customer_id = ${customerId}), '[]'::json) as allergies,
+      coalesce((select json_agg(json_build_object('id', i.id, 'name', i.name) order by i.name)
+                from customer_dislikes d join ingredients i on i.id = d.ingredient_id where d.customer_id = ${customerId}), '[]'::json) as dislikes`);
+  const row = r.rows[0] as { allergies: unknown; dislikes: unknown } | undefined;
+  const parse = <T,>(v: unknown): T[] => (typeof v === "string" ? (JSON.parse(v) as T[]) : ((v ?? []) as T[]));
+  const allergies = parse<GuestAllergy>(row?.allergies);
+  const dislikes = parse<{ id: number; name: string }>(row?.dislikes).map((d) => ({ id: Number(d.id), name: d.name }));
   return { allergies, dislikes };
 }
 

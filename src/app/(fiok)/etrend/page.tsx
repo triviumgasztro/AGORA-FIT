@@ -5,7 +5,7 @@ import { WeekView } from "@/components/week/WeekView";
 import { NoDiet } from "@/components/meals/NoDiet";
 import { currentDiet } from "@/data/meal-plan";
 import { todayIso } from "@/lib/ordering/calendar";
-import { liveGuest } from "@/server/auth/session";
+import { liveGuestWith } from "@/server/auth/session";
 import { getMyActiveDiet } from "@/server/dal/customer";
 
 export const metadata: Metadata = { title: "Hét" };
@@ -18,8 +18,9 @@ export default async function WeekPage() {
   // Per request: "today" follows the clock.
   await connection();
   const now = requestTime();
-  const live = await liveGuest();
-  const diet = live ? await getMyActiveDiet(live.db, live.user, todayIso(now)) : currentDiet;
+  // The diet and the questionnaire check are read side by side.
+  const live = await liveGuestWith(({ db, user }) => getMyActiveDiet(db, user, todayIso(now)));
+  const diet = live ? live.data : currentDiet;
   // Trainer path, not linked yet: say so instead of the general "no diet" text.
   const pending = live?.onboarding.path === "edzoi" && !live.onboarding.hasTrainer ? (live.onboarding.requestedTrainerName ?? "") : null;
   return (

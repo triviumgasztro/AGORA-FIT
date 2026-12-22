@@ -63,23 +63,21 @@ export function getOrderRefunds(db: Database, user: AuthUser, orderId: number): 
           closedAt: iso(r.closedAt),
         }) as Refund,
     );
-    const [o] = (await tx.execute(sql`select total, payment_status::text as payment, status::text as status from orders where id = ${orderId}`)).rows as {
-      total: number;
-      payment: string;
-      status: string;
-    }[];
+    // The order and its refundable lines in one round trip (performance, 2026-12-22).
+    const [o] = (
+      await tx.execute(sql`select o.total, o.payment_status::text as payment, o.status::text as status,
+          coalesce((select json_agg(json_build_object('itemId', oi.id,
+                      'label', to_char(oi.date, 'YYYY-MM-DD') || ' ' || oi.slot::text || ' – ' || oi.meal_name,
+                      'price', oi.unit_price * oi.quantity) order by oi.date, oi.slot, oi.id)
+                    from order_items oi
+                    where oi.order_id = o.id and (oi.status = 'lemondva' or o.status = 'lemondva')
+                      and not exists (select 1 from refunds r where r.order_item_id = oi.id and r.status <> 'elvetve')
+                      and not exists (select 1 from order_item_swaps s where s.old_item_id = oi.id)), '[]'::json) as lines
+        from orders o where o.id = ${orderId}`)
+    ).rows as { total: number; payment: string; status: string; lines: unknown }[];
     const committed = refunds.filter((r) => r.status !== "elvetve").reduce((s, r) => s + r.amount, 0);
-    const cancelledLines = (
-      (
-        await tx.execute(sql`select oi.id as "itemId", to_char(oi.date, 'YYYY-MM-DD') || ' ' || oi.slot::text || ' – ' || oi.meal_name as label,
-            oi.unit_price * oi.quantity as price
-          from order_items oi
-          where oi.order_id = ${orderId} and (oi.status = 'lemondva' or ${o?.status ?? ""} = 'lemondva')
-            and not exists (select 1 from refunds r where r.order_item_id = oi.id and r.status <> 'elvetve')
-            and not exists (select 1 from order_item_swaps s where s.old_item_id = oi.id)
-          order by oi.date, oi.slot, oi.id`)
-      ).rows as { itemId: number; label: string; price: number }[]
-    ).map((l) => ({ itemId: Number(l.itemId), label: l.label, price: Number(l.price) }));
+    const rawLines = (o ? (typeof o.lines === "string" ? JSON.parse(o.lines) : o.lines) : []) as { itemId: number; label: string; price: number }[];
+    const cancelledLines = rawLines.map((l) => ({ itemId: Number(l.itemId), label: l.label, price: Number(l.price) }));
     return {
       refunds,
       committed,
