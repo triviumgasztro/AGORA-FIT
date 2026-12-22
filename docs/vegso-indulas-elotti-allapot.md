@@ -311,6 +311,25 @@ Az indulás **nem javasolt**, amíg az alábbiak nem teljesülnek:
 6. Sikeres próbaüzem valódi eszközökön, a forgatókönyv minden lépésével.
 7. A teljes tesztcsomag zöld a kiadandó commiton.
 
-## 11. Ellenőrzések ebben a körben
+## 11. Ellenőrzések ebben a körben (2026-12-22, a `c6ffc1a` utáni kódon)
 
-Lásd a dokumentum végén, „Tesztek” szakasz.
+| Ellenőrzés | Eredmény |
+| --- | --- |
+| TypeScript (`tsc --noEmit`) | hibátlan |
+| ESLint | 0 hiba, 0 figyelmeztetés |
+| Vitest (PGlite, minden tesztfájl) | 40 fájl, 383/383 |
+| PostgreSQL 16 (minden adatbázisos tesztfájl, mindegyik friss adatbázison) | 26 fájl, 270/270 |
+| E2E (Playwright, 16 csomag, mindegyik frissen feltöltött demó-adatbázison) | 204/204 |
+| Teljes oldalbejárás (4 szerepkör + vendégként be nem lépve, mobil és asztali, axe WCAG 2.2 AA) | 210 oldal; 0 axe-hiba, 0 vízszintes túlcsordulás, 0 konzolhiba, 0 hibás belső link |
+| Production build (`next build`) | sikeres |
+| Migráció üres adatbázisra | 24 migráció, sikeres |
+| Migráció meglévő adatbázisra (0021 → 0023, demóadattal) | sikeres, a rendelések, tételek és kedvezmények összegei változatlanok |
+| Vercel Preview | a `b0077df` sikeresen települt (a biztonsági fejlécekkel). A Preview URL Vercel-belépés mögött van, böngészőből innen nem nyitható. |
+
+**A bejárásról:** az előző körben jelzett két kontraszthiba a vezérlőpulton mérési hiba volt. Az axe a beúszó
+animáció közben mérte az elhalványuló szöveget. Most a bejárás megvárja az animációk végét, és csökkentett mozgással
+is lefut. Mindkét módon 0 hiba.
+
+**Korlát:**
+- minden ellenőrzés helyi, demó- és tesztadatos adatbázison futott;
+- valódi telefonon, valódi nyomtatón és éles infrastruktúrán nem próbáltam.

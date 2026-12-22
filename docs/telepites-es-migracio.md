@@ -78,6 +78,15 @@ Production és helyi build esetén nem csinál semmit.
 - 1 kedvezmény, változatlan;
 - mindkét új trigger megvan.
 
+**Meglévő, régebbi adatbázison:** a 0022 előtti kóddal (0021-es séma) feltöltött demó-adatbázison a jelenlegi kód
+migrációja után:
+- 22 helyett 24 migráció;
+- 4 rendelés, végösszegük változatlan (111 335 Ft);
+- 43 tétel, összegük változatlan (110 570 Ft);
+- 1 kedvezmény, változatlan (3405 Ft);
+- 4 állapotnapló-sor, változatlan;
+- a 2 árrögzítő trigger és a 3 új tábla létrejött.
+
 **Üres adatbázison:** 24 migráció, a triggerek megvannak.
 
 **Adatbázisos tesztek:** mind a 26 tesztfájl zöld PostgreSQL 16-on, mindegyik friss adatbázison.
