@@ -123,7 +123,12 @@ export function getCustomerOrders(db: Database, user: AuthUser, customerId: numb
       .where(eq(t.orders.customerId, customerId))
       .orderBy(desc(t.orders.firstDate));
     // The payment state is the guest's and AGORA's business, not the trainer's (pre-launch audit 2026-12-22).
-    return (await toPastOrders(tx, rows)).map(({ payment: _payment, paymentMethod: _method, ...order }) => order);
+    return (await toPastOrders(tx, rows)).map((o): TrainerPastOrder => {
+      const order: Partial<PastOrder> = { ...o };
+      delete order.payment;
+      delete order.paymentMethod;
+      return order as TrainerPastOrder;
+    });
   });
 }
 

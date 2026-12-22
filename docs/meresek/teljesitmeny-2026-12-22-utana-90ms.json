@@ -1,0 +1,152 @@
+[
+  {
+    "name": "1. Bejelentkezés (admin)",
+    "wall": 1364,
+    "first": 1338,
+    "server": 1302,
+    "flights": 13,
+    "conns": 0,
+    "dbMs": 1186,
+    "flightsAfter": 0
+  },
+  {
+    "name": "2. Adminoldalak közötti váltás",
+    "wall": 631,
+    "first": 44,
+    "server": 565,
+    "flights": 6,
+    "conns": 0,
+    "dbMs": 548,
+    "flightsAfter": 0
+  },
+  {
+    "name": "3. Rendeléslista megnyitása",
+    "wall": 740,
+    "first": 52,
+    "server": 654,
+    "flights": 7,
+    "conns": 0,
+    "dbMs": 638,
+    "flightsAfter": 0
+  },
+  {
+    "name": "4. Rendelés részleteinek betöltése",
+    "wall": 1625,
+    "first": 68,
+    "server": 1505,
+    "flights": 20,
+    "conns": 0,
+    "dbMs": 1832,
+    "flightsAfter": 0
+  },
+  {
+    "name": "5. Alapanyagok betöltése",
+    "wall": 679,
+    "first": 52,
+    "server": 570,
+    "flights": 6,
+    "conns": 0,
+    "dbMs": 546,
+    "flightsAfter": 0
+  },
+  {
+    "name": "6. Receptek betöltése",
+    "wall": 734,
+    "first": 52,
+    "server": 654,
+    "flights": 7,
+    "conns": 0,
+    "dbMs": 639,
+    "flightsAfter": 0
+  },
+  {
+    "name": "10a. Mentés: alapanyag (admin)",
+    "wall": 1876,
+    "first": 79,
+    "server": 1494,
+    "flights": 19,
+    "conns": 0,
+    "dbMs": 1734,
+    "flightsAfter": 0
+  },
+  {
+    "name": "10b. Mentés: rendelésállapot (admin)",
+    "wall": 2334,
+    "first": 30,
+    "server": 2144,
+    "flights": 29,
+    "conns": 0,
+    "dbMs": 2561,
+    "flightsAfter": 0
+  },
+  {
+    "name": "7. Edzői vendéglista",
+    "wall": 1002,
+    "first": 44,
+    "server": 929,
+    "flights": 10,
+    "conns": 0,
+    "dbMs": 912,
+    "flightsAfter": 0
+  },
+  {
+    "name": "8. Étrendszerkesztő",
+    "wall": 1854,
+    "first": 23,
+    "server": 1784,
+    "flights": 19,
+    "conns": 0,
+    "dbMs": 1753,
+    "flightsAfter": 0
+  },
+  {
+    "name": "10c. Mentés: étrend mennyiségei (edző)",
+    "wall": 2852,
+    "first": 42,
+    "server": 2746,
+    "flights": 30,
+    "conns": 0,
+    "dbMs": 2698,
+    "flightsAfter": 0
+  },
+  {
+    "name": "9a. Vendég: Hét nézet",
+    "wall": 1278,
+    "first": 98,
+    "server": 1172,
+    "flights": 15,
+    "conns": 0,
+    "dbMs": 1382,
+    "flightsAfter": 0
+  },
+  {
+    "name": "9b. Vendég: Ma nézet",
+    "wall": 1270,
+    "first": 95,
+    "server": 1168,
+    "flights": 18,
+    "conns": 0,
+    "dbMs": 1652,
+    "flightsAfter": 0
+  },
+  {
+    "name": "9c. Vendég: Ma (teljes betöltés)",
+    "wall": 1223,
+    "first": 1182,
+    "server": 1174,
+    "flights": 21,
+    "conns": 0,
+    "dbMs": 1925,
+    "flightsAfter": 0
+  },
+  {
+    "name": "10d. Mentés: allergiák (vendég)",
+    "wall": 1331,
+    "first": 35,
+    "server": 1956,
+    "flights": 16,
+    "conns": 0,
+    "dbMs": 1284,
+    "flightsAfter": 0
+  }
+]

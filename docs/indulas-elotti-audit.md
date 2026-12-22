@@ -24,6 +24,9 @@ A rendszer szinte minden funkcióját csak demó- és tesztadatokkal ellenőrizt
 > AGORA által megadandó valós adat. Az alábbi 1–18. pont a 2026-12-13-i állapotot írja le; ahol azóta változott,
 > ott jelzem.
 
+> **Frissítve 2026-12-22** – végső, indulás előtti munkacsomag. Az aktuális állapot és a funkciótérkép:
+> [vegso-indulas-elotti-allapot.md](vegso-indulas-elotti-allapot.md). Összefoglaló [lent](#frissítés-2026-12-22-végső-indulás-előtti-munkacsomag).
+
 ## Mire épül ez a jelentés
 - A kód és az adatbázisséma átnézése: 40 tábla, migrációk 0000–0013, jogosultsági (RLS) függvények.
 - A korábbi záró jelentések: `zaro-jelentes-1-8-csomag.md`, `zaro-jelentes-teljesitmeny-es-funkcionalis.md`, `rendeles-arazas-kedvezmeny-terv.md`, `integracios-terv.md`.
@@ -428,6 +431,56 @@ meglévő adatot nem módosít és nem töröl.
 - **Napló megőrzési ideje** (adatvédelmi döntés).
 
 ---
+
+## Frissítés 2026-12-22: végső, indulás előtti munkacsomag
+
+A teljes, szerepkörönkénti funkciótérkép (1–4. állapot), a nyitott hibák, a külső szolgáltatások, az AGORA által
+megadandó adatok és az indulási feltételek új, önálló dokumentumban vannak:
+[vegso-indulas-elotti-allapot.md](vegso-indulas-elotti-allapot.md).
+
+Új dokumentumok:
+- [próbaüzemi forgatókönyv](probauzem-forgatokonyv.md);
+- [telepítés és migráció](telepites-es-migracio.md);
+- [üzemeltetés](uzemeltetes.md);
+- [jogosultságok](jogosultsagok.md);
+- [értesítések](ertesitesek.md).
+
+Ág: `claude/loving-hamilton-16yzzq`. A main, a Production, az étterem weboldala és a DNS érintetlen. Minden
+ellenőrzés helyi, demó- és tesztadatos adatbázison futott.
+
+### Talált és javított hibák
+
+| # | Hiba | Javítás | Bizonyítja |
+| --- | --- | --- | --- |
+| 1 | Az admin egy leadott rendeléshez második kedvezményt is rögzíthetett. A halmozás tiltása csak a vendégre vonatkozott. | 0023: a kedvezmények a leadás után nem módosíthatók. | `security-sweep.test.ts` |
+| 2 | Az admin adatbázis-szinten átírhatta a leadott rendelés végösszegét, részösszegét és kedvezményét. | 0023: a leadott rendelés árai és összesítése rögzített. A fizetési állapot és a belső megjegyzés módosítható. | `security-sweep.test.ts` |
+| 3 | Az edző rendeléslistája tartalmazta a vendég fizetési állapotát és módját. | Az edzői adatfüggvény kiveszi. | `trainer-privacy.test.ts` (a javítás nélkül bukik) |
+| 4 | Egy rendelésben ugyanarra a napra és étkezésre két élő tétel lehetett. | 0022: részleges egyedi index és trigger. | `security-sweep.test.ts`, `held-items.test.ts` |
+| 5 | A csereoldal sikeres csere után nem mutatta az eredményt. | Sikerjelzés a cseréről, az árról és az indoklásról. | E2E `e2e-e` |
+| 6 | Kontraszt: kis bronz szöveg 4,5:1 alatt. Halvány elmúlt étkezés. A Hét nézet gombjának hozzáférhető neve eltért a látható szövegtől. | `--color-brass-ink`; erősebb szöveg; `sr-only` kiegészítés. | Bejárás: 210 oldal, 0 axe-hiba |
+| 7 | A vendég Hét és Ma nézete ~900 ms-ról ~1650 ms-ra lassult (90 ms késleltetésnél). | Párhuzamos olvasás, összevont lekérdezések. Gyorsítótár nincs. | Mérés: ~1270 ms |
+
+`orders.test.ts` elvárását szándékosan frissítettem: a 0022 óta egy leadott rendelés az admin belső értesítését is
+létrehozza. A régi teszt ezt nem ismerte. Tesztet nem töröltem és nem kapcsoltam ki.
+
+### Új (0022)
+
+- szerepkör szerinti értesítések, mind a négy szerepkörnek postafiókkal;
+- admin ételcsere árkülönbözet-rögzítéssel;
+- részleges visszatérítés előkészítése és lezárása (kézi, pénz nem mozdul);
+- konyhai „Ne készítsd el” és receptváltozás-jelzés;
+- naplómegőrzés előkészítése (törlés nélkül).
+
+### MI-tervező (E3)
+
+- Tesztmátrix: 6 testalkat × 4 cél, 3–5 étkezés, 3 étrendstílus.
+- Minden tervezett ételre független SQL-ellenőrzés:
+  - jóváhagyott, aktív, MI-kínálatban lévő recept;
+  - nincs a vendég allergénje;
+  - súlyos allergiánál felmért;
+  - stílushoz illő.
+- Szélsőérték-rács: 17 280 bemenet. Érvénytelen bemenet nem ment semmit, kockázatos profil nem kap tervet.
+- A képletet nem módosítottam. Megállapítások a [végső állapot](vegso-indulas-elotti-allapot.md) 3.2. pontjában.
 
 ## Prioritási csoportok
 

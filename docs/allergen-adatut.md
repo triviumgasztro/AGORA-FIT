@@ -140,6 +140,47 @@ letiltja az ételt.
 - Recept nélküli ételhez a rendszer nem talál ki keresztszennyeződési adatot. A valódi bejegyzéseket az AGORA-nak
   kell rögzítenie a beszállítói specifikációk alapján.
 
+## Frissítés 2026-12-22: független újraellenőrzés
+
+Az allergénszabályokat **nem** lazítottam. Új szabályt nem vezettem be. Allergénadatot nem találtam ki.
+
+Új, független ellenőrzések: az eredményt nem az alkalmazás saját ítéletével, hanem külön SQL-lekérdezéssel vetik
+össze.
+
+**MI-tervező** (`ai-plan-matrix.test.ts`). Minden generált, cserélt és újragenerált étel ellenőrzése:
+- jóváhagyott, aktív recept az aktív MI-kínálatból;
+- nincs benne a vendég allergénje (alapanyag szerint);
+- nincs hiányzó allergénadatú alapanyag;
+- súlyos allergiánál csak két admin által jóváhagyott felmérésű recept;
+- a „nyomokban” figyelmeztetés egyezik az adatbázisban rögzített kockázattal.
+
+**Hal és dió allergia:**
+- generálás;
+- minden felajánlott csere;
+- halas étel cseréje (elutasítva);
+- étkezés és nap újragenerálása többször.
+
+**Súlyos mustárallergia:**
+- felmérés nélkül nincs terv;
+- felméréssel csak felmért recept;
+- felméretlen csere elutasítva.
+
+**Visszavont recept:** nem ajánlott, csere elutasítva, aktiválás elutasítva. Újra jóváhagyva ismét választható.
+
+**Admin ételcsere** (`e2e-e`, `security-sweep.test.ts`):
+- a jelöltlistában csak a vendégnek biztonságos étel szerepel (a mandulás zabkása Bence dióallergiája miatt
+  tiltott);
+- az adatbázis a cserénél újra ellenőriz.
+
+**Konyha:** a konyhai függvény kimenetében nincs cím, elérhetőség vagy fizetési adat (teszt ellenőrzi). A lemondott
+és a visszatartott sor nem kerül a gyártási listára.
+
+**Gyorsítótár nincs.** A teljesítményjavítás az allergiákat és a kerülendőket egy lekérdezésbe vonta össze
+(`guestFacts`). Ugyanazokat a sorokat adja, ugyanabban a tranzakcióban, minden kérésnél frissen.
+
+**Az AGORA feladata:** a beszállítói allergén- és „nyomokban” adatok és a súlyos allergiára alkalmasság felmérése.
+A rendszer ezeket csak kezeli, nem pótolja.
+
 ## Tesztek
 
 - **`src/server/dal/__tests__/cross-contact.test.ts`** (12 teszt, PGlite és PostgreSQL 16). Ellenőrzi:

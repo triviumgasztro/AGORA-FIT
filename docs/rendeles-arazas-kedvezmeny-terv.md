@@ -260,3 +260,56 @@ Az 1–2. lépés adatbázis nélkül is elkészíthető, mintakonfigurációval
   legalább 5 napot tartalmaz (`minDaysPerWeek`, admin-beállítás lesz).
 - **Hátravan:** adatbázis és admin, edzői kódtábla és tartós ügyfél–edző kapcsolat, kuponok felülete,
   alapanyagárak és árrés, előrefizetés a fizetési szolgáltatóval.
+
+## Frissítés 2026-12-22: rögzített árak, csere, lemondás, visszatérítés
+
+Az elfogadott üzleti szabályok **nem változtak**:
+- 2 naptári napos határidő;
+- 2000 Ft-os minimum;
+- 4 hetes ablak;
+- részleges nap rendelhető;
+- több egymást követő étrend rendelhető;
+- egy rendeléshez legfeljebb egy kedvezmény.
+
+**A leadott rendelés árai rögzítettek** (0023). A leadás után senki nem módosíthatja, az admin sem:
+- a végösszeget;
+- a részösszegeket;
+- a díjakat;
+- a kedvezményt;
+- az árverzió- és kuponhivatkozást;
+- a dátumokat és a darabszámot.
+
+Ez adatbázis-szintű szabály. Csak a rendszer-szerepkör kivétel (migráció, karbantartás). A fizetési állapot és a
+belső megjegyzés módosítható.
+
+**Kedvezmény:** a halmozás tiltása most az adminra is vonatkozik. A leadás után kedvezmény nem vehető fel, nem
+módosítható és nem törölhető.
+
+**Az admin által látott ár azonos a vendégével.** Mindkettő ugyanazokat a rögzített rendelési sorokat olvassa. A
+felület nem számol újra.
+
+**Lemondás:**
+- az admin az egész rendelést vagy egy tételt mondhat le;
+- a lemondott tétel végleges;
+- a vendég saját lemondása nincs megvalósítva (döntés kell a határidőről).
+
+**Ételcsere (admin):**
+- csak jóváhagyott, a vendégnek biztonságos étel, a 2 napos határidőn belül nem;
+- indoklás kötelező;
+- **a rendelés ára nem változik**. A listaár-különbözet rögzítve van, az elszámolásáról üzleti döntés kell.
+
+**Részleges visszatérítés:**
+- csak kifizetett rendelésnél készíthető elő;
+- a visszatérítések összege nem lépheti át a végösszeget, párhuzamos kérésnél sem (sorzár, teszt ellenőrzi);
+- a lezárás kézi („teljesítve” vagy „elvetve”);
+- **pénz nem mozdul**, fizetési szolgáltató nincs bekötve. A `refunds` tábla a jövőbeli szolgáltató kapcsolódási
+  pontja.
+
+**Párhuzamos beküldés:** ugyanarra az étkezésre egyszerre küldött rendelésekből pontosan egy jön létre
+(vendégenkénti zár és egyedi index). Teszt: `security-sweep.test.ts`.
+
+**Nyitott:**
+- az ÁFA-kulcs nincs megadva;
+- a kedvezményszabályok szerkesztéséhez nincs felület;
+- az átvételi cím helyőrző.
+

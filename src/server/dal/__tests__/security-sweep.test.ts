@@ -7,7 +7,9 @@ import { seedPreviewDemo } from "@/server/db/demo";
 import { authenticate, contextOf, createSession, resolveSession, type AuthUser } from "@/server/auth/core";
 import { listSwapCandidates, swapOrderItem } from "@/server/dal/admin-holds";
 import { prepareRefund } from "@/server/dal/admin-refunds";
-import { getOrderContext, placeMyOrder, quoteMyOrder, type OrderRequest } from "@/server/dal/orders";
+import { getMyOrderDetail, getOrderContext, placeMyOrder, quoteMyOrder, type OrderRequest } from "@/server/dal/orders";
+import { getOrderForAdmin } from "@/server/dal/admin-orders";
+import { guestFacts } from "@/server/dal/meal-safety";
 import * as trainer from "@/server/dal/trainer";
 import { addDays, mondayOf, todayIso } from "@/lib/ordering/calendar";
 
@@ -198,5 +200,61 @@ describe("what each role's screens carry", () => {
     ]);
     expect(seen).toContain("AF-2026-0412");
     expect(seen).not.toMatch(/payment|fizetve|fizetesre_var|visszaterit/i);
+  });
+});
+
+describe("the admin sees the same prices as the guest", () => {
+  it("every order: the same totals, lines and discounts on the guest's and the admin's screen", async () => {
+    const guests = { eszter: u.eszter, reka: u.reka, bence: await login("toth.bence@example.hu") };
+    let compared = 0;
+    for (const [, guest] of Object.entries(guests)) {
+      const rows = await sys(sql`select o.id, o.number from orders o join customers c on c.id = o.customer_id where c.user_id = ${guest.userId} order by o.id`);
+      for (const r of rows) {
+        const mine = await getMyOrderDetail(conn.db, guest, String(r.number));
+        const admin = await getOrderForAdmin(conn.db, u.admin, Number(r.id));
+        expect(mine, String(r.number)).not.toBeNull();
+        expect(admin, String(r.number)).not.toBeNull();
+        const totals = (o: { mealsSubtotal: number; packagingTotal: number; deliveryTotal: number; discountTotal: number; total: number }) => [
+          o.mealsSubtotal,
+          o.packagingTotal,
+          o.deliveryTotal,
+          o.discountTotal,
+          o.total,
+        ];
+        expect(totals(admin!)).toEqual(totals(mine!));
+        const lines = (items: { date: string; slot: string; unitPrice: number; quantity: number; status: string }[]) =>
+          items.map((i) => `${i.date} ${i.slot} ${i.unitPrice}×${i.quantity} ${i.status}`).sort();
+        expect(lines(admin!.items)).toEqual(lines(mine!.items));
+        expect(admin!.discounts.map((x) => x.amount).sort()).toEqual(mine!.discounts.map((x) => x.amount).sort());
+        compared++;
+      }
+    }
+    // The demo data has orders for these guests, plus the ones this file placed.
+    expect(compared).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("guestFacts in one round trip (performance, 2026-12-22)", () => {
+  it("returns exactly the allergies and dislikes the tables hold, in the same order, read fresh each time", async () => {
+    const ids = (await sys(sql`select id from customers order by id`)).map((r) => Number(r.id));
+    expect(ids.length).toBeGreaterThan(0);
+    let withData = 0;
+    for (const id of ids) {
+      const facts = await asSystem(conn.db, (tx) => guestFacts(tx, id));
+      // The old two-select read, ordered as it was: by the allergen column (the enum's own order).
+      const allergies = await sys(sql`select ca.allergen::text as allergen, ca.severity::text as severity from customer_allergies ca where ca.customer_id = ${id} order by ca.allergen`);
+      const dislikes = await sys(sql`select i.id, i.name from customer_dislikes d join ingredients i on i.id = d.ingredient_id where d.customer_id = ${id} order by i.name`);
+      expect(facts.allergies).toEqual(allergies);
+      expect(facts.dislikes).toEqual(dislikes.map((x) => ({ id: Number(x.id), name: x.name })));
+      if (allergies.length || dislikes.length) withData++;
+    }
+    expect(withData).toBeGreaterThan(0);
+    // No cache: a change is seen on the very next read.
+    const [reka] = await sys(sql`select c.id from customers c join users u on u.id = c.user_id where u.email = 'nagy.reka@example.hu'`);
+    const before = await asSystem(conn.db, (tx) => guestFacts(tx, Number(reka.id)));
+    await sys(sql`insert into customer_allergies (customer_id, allergen, severity) values (${Number(reka.id)}, 'szezammag', 'intolerancia') on conflict do nothing`);
+    const after = await asSystem(conn.db, (tx) => guestFacts(tx, Number(reka.id)));
+    expect(after.allergies.map((a) => a.allergen)).toContain("szezammag");
+    expect(after.allergies.length).toBe(before.allergies.length + (before.allergies.some((a) => a.allergen === "szezammag") ? 0 : 1));
   });
 });
