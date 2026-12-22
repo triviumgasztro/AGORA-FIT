@@ -103,9 +103,15 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "good
   );
 }
 
-export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
+export function Table({ head, children, empty, label }: { head: ReactNode[]; children: ReactNode; empty?: boolean; label?: string }) {
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-card)] border border-sand-200 bg-white">
+    // Focusable so a keyboard user can scroll a table wider than the screen (WCAG 2.1.1).
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label={label ?? "Táblázat"}
+      className="overflow-x-auto rounded-[var(--radius-card)] border border-sand-200 bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-800"
+    >
       <table className="w-full min-w-[640px] text-left text-[13.5px]">
         <thead className="border-b border-sand-200 bg-sand-100/60 text-[12px] text-muted">
           <tr>

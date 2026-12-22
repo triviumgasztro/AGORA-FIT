@@ -49,7 +49,7 @@ export default async function PricingPage() {
               <NumberInput label="Minimális rendelési érték (Ft)" name="minOrderValue" defaultValue={current.minOrderValue} />
               <NumberInput label="Kiszállítási díj címenként (Ft)" name="deliveryFeePerDrop" defaultValue={current.deliveryFeePerDrop} />
             </div>
-            <div className="overflow-x-auto">
+            <div tabIndex={0} role="region" aria-label="Étkezésenkénti árak" className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-forest-800">
               <table className="w-full min-w-[560px] text-[13px]">
                 <thead className="text-left text-muted">
                   <tr>

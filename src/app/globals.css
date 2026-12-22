@@ -23,7 +23,7 @@
 
   --color-ink: #18221f;
   --color-ink-soft: #3a4440;
-  --color-muted: #6b716d;
+  --color-muted: #606662; /* 4.5:1+ on cream, paper, sand-100, forest-50 (WCAG AA) */
 
   --color-brass: #a07a3c;
   --color-brass-light: #f3ead9;

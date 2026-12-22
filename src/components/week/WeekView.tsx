@@ -144,17 +144,17 @@ export function WeekView({
                       type="button"
                       onClick={() => select(d.id)}
                       aria-current={active ? "date" : undefined}
-                      aria-label={`${label(d.id)}${isToday ? " (ma)" : ""}`}
                       className={cn(
                         "press relative flex h-[68px] w-full flex-col items-center justify-center gap-1 rounded-[1.125rem] transition-colors duration-200 lg:h-[72px]",
                         active ? "text-cream" : "text-ink hover:bg-sand-100/60",
                       )}
                     >
-                      <span className={cn("eyebrow transition-colors duration-200", active ? "text-cream/70" : "text-muted")}>
+                      <span className="sr-only">{`${label(d.id)}${isToday ? " (ma)" : ""}`}</span>
+                      <span aria-hidden className={cn("eyebrow transition-colors duration-200", active ? "text-cream/70" : "text-muted")}>
                         <span className="lg:hidden">{d.short}</span>
                         <span className="hidden lg:inline">{d.label}</span>
                       </span>
-                      <span className="font-display text-[1.3125rem] font-medium leading-none tabular">{Number(date.slice(8))}</span>
+                      <span aria-hidden className="font-display text-[1.3125rem] font-medium leading-none tabular">{Number(date.slice(8))}</span>
                       {isToday && <span aria-hidden className="absolute bottom-[7px] size-1 rounded-full bg-brass" />}
                     </button>
                   </li>

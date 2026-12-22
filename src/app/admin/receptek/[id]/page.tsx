@@ -214,7 +214,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
             <ul className="flex flex-col gap-1 text-[14px]">
               {catalogs.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/admin/kinalatok/${c.id}`} className="text-forest-800 hover:underline">
+                  <Link href={`/admin/kinalatok/${c.id}`} className="text-forest-800 underline decoration-forest-800/40 underline-offset-2 hover:decoration-forest-800">
                     {c.name}
                   </Link>{" "}
                   <span className="text-muted">({CATALOG_KIND[c.kind]}{c.kind === "etlap" ? `, ${huf(c.price)}` : ""})</span>

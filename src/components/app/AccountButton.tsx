@@ -19,13 +19,13 @@ export function AccountButton({ className }: { className?: string }) {
     <Link
       href="/profil"
       transitionTypes={["nav-forward"]}
-      aria-label="Fiók és beállítások"
       className={cn(
         "press flex size-10 shrink-0 items-center justify-center rounded-full bg-forest-800 text-[13px] font-semibold text-cream lg:hidden",
         className,
       )}
     >
-      {initials}
+      <span aria-hidden>{initials}</span>
+      <span className="sr-only">Fiók és beállítások</span>
     </Link>
   );
 }

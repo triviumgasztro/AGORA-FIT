@@ -54,7 +54,7 @@ export function MealImage({
         <>
           <span aria-hidden className="meal-plate" />
           {caption && (
-            <span className="absolute bottom-3 left-3 rounded-full bg-paper/75 px-2 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-ink/55 backdrop-blur-sm">
+            <span aria-hidden className="absolute bottom-3 left-3 rounded-full bg-paper/85 px-2 py-1 text-[11px] font-medium uppercase tracking-[0.08em] text-ink/75 backdrop-blur-sm">
               AGORA fotó hamarosan
             </span>
           )}

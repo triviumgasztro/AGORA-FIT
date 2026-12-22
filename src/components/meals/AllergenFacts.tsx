@@ -30,7 +30,8 @@ export function AllergenFacts({ safety }: { safety: MealSafety }) {
         </p>
       )}
 
-      <dl className="type-small mt-4 flex flex-col gap-2 rounded-[var(--radius-control)] bg-sand-100 px-3.5 py-3 text-ink-soft" data-allergen-facts>
+      <div className="type-small mt-4 flex flex-col gap-2 rounded-[var(--radius-control)] bg-sand-100 px-3.5 py-3 text-ink-soft" data-allergen-facts>
+        <dl className="flex flex-col gap-2">
         <div>
           <dt className="inline font-semibold text-ink">Allergének (összetevőként): </dt>
           <dd className="inline">
@@ -45,6 +46,7 @@ export function AllergenFacts({ safety }: { safety: MealSafety }) {
           <dt className="inline font-semibold text-ink">Nyomokban tartalmazhat: </dt>
           <dd className="inline">{safety.mayContain.length > 0 ? allergenList(safety.mayContain) : "nincs rögzített bejegyzés"}</dd>
         </div>
+        </dl>
         {safety.crossContactUnassessed && (
           <p className="flex gap-2 font-medium text-[#5f4718]" data-unassessed>
             <TriangleAlert className="mt-px size-4 shrink-0 text-brass" strokeWidth={1.8} aria-hidden />
@@ -61,7 +63,7 @@ export function AllergenFacts({ safety }: { safety: MealSafety }) {
             </div>
           ))}
         <p className="text-muted">Konyhánkban mind a 14 fő allergénnel dolgozunk, ezért allergénmentességet nem tudunk garantálni.</p>
-      </dl>
+      </div>
     </>
   );
 }

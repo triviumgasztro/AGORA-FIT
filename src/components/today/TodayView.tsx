@@ -120,7 +120,6 @@ export function TodayView({
               <button
                 type="button"
                 onClick={() => setOpen(next)}
-                aria-label={`${next.meal.name} – részletek`}
                 className="lift relative -mx-1 block w-[calc(100%+0.5rem)] animate-rise-slow overflow-hidden rounded-[1.875rem] text-left shadow-[0_30px_50px_-36px_rgb(40_30_15/0.55)] [--lift-shadow:0_34px_56px_-34px_rgb(40_30_15/0.62)] [animation-delay:60ms] lg:mx-0 lg:w-full"
               >
                 <MealImage
@@ -132,6 +131,7 @@ export function TodayView({
                   sizes="(min-width: 1024px) 720px, 100vw"
                   className="aspect-[10/11] w-full sm:aspect-[16/11] lg:aspect-[16/10]"
                 />
+                <span className="sr-only">{next.meal.name} – részletek</span>
                 {countdown && (
                   <span className="absolute left-4 top-4 inline-flex h-[30px] items-center gap-1.5 rounded-full bg-forest-900/80 px-3 text-[13px] font-medium text-cream backdrop-blur-md">
                     <Clock className="size-3.5" strokeWidth={2} aria-hidden />
