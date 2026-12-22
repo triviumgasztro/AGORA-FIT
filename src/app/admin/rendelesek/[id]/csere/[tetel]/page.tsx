@@ -39,7 +39,18 @@ export default async function SwapPage({ params }: { params: Promise<{ id: strin
         <Link href={`/admin/rendelesek/${o.id}`} className="text-[13.5px] font-medium text-forest-800 underline underline-offset-2">
           ← Vissza a rendeléshez
         </Link>
-        {!item.swappable ? (
+        {item.swappedFor ? (
+          <div data-swap-done>
+            <Notice tone="success" title="A tétel ki lett cserélve">
+              Helyette: <span className="font-medium">{o.items.find((i) => i.id === Number(item.swappedFor!.newId))?.name ?? "új tétel"}</span>. Indoklás: „
+              {item.swappedFor.note}”. A vendég értesítést kap; a rendelés ára nem változott
+              {item.swappedFor.difference
+                ? ` (az étlapi árkülönbözet, ${item.swappedFor.difference > 0 ? "+" : "−"}${huf(Math.abs(item.swappedFor.difference))}, csak rögzítve van)`
+                : ""}
+              .
+            </Notice>
+          </div>
+        ) : !item.swappable ? (
           <Notice tone="info" title="Ez a tétel nem cserélhető">
             Csere csak nem lemondott tételnél, nyitott rendelésben, legkésőbb 2 nappal a nap előtt lehetséges.
             {item.status === "lemondva" && " Ez a tétel már le van mondva (vagy ki lett cserélve)."}
