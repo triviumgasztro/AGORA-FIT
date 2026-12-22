@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { AlertTriangle, Ban, ShieldAlert } from "lucide-react";
 import { Badge, Section, Table } from "@/components/admin/fields";
 import { Notice } from "@/components/ui/Notice";
 import { DayNav } from "@/components/kitchen/DayNav";
@@ -56,6 +56,24 @@ export default async function KitchenProductionPage({ searchParams }: { searchPa
                 <li key={i}>
                   <span className="font-medium">{h.orderNumber}</span> · {h.guestLabel} · {SLOT_LABEL[h.slot]}: {h.name} ({h.quantity} adag) –{" "}
                   <span className="text-danger">{h.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {day.cancelled.length > 0 && (
+          <section className="rounded-[var(--radius-card)] border border-sand-300 bg-sand-100 p-5" data-kitchen-cancelled>
+            <h2 className="flex items-center gap-2 font-display text-[19px] font-medium text-ink">
+              <Ban className="size-5" aria-hidden /> Ne készítsd el – lemondott tételek
+            </h2>
+            <p className="mt-1 text-[13.5px] text-ink-soft">
+              Ezeket a tételeket a rendelés visszaigazolása után lemondták vagy kicserélték. A gyártásban, a csomagolásban és a címkéken már nem szerepelnek.
+            </p>
+            <ul className="mt-3 flex flex-col gap-1 text-[14px]">
+              {day.cancelled.map((c, i) => (
+                <li key={i}>
+                  <span className="font-medium">{c.orderNumber}</span> · {c.guestLabel} · {SLOT_LABEL[c.slot]}: <s>{c.name}</s> ({c.quantity} adag) – {c.reason}
                 </li>
               ))}
             </ul>
@@ -122,6 +140,14 @@ export default async function KitchenProductionPage({ searchParams }: { searchPa
                     {d.crossContactUnassessed && (
                       <p className="mt-1" data-kitchen-unassessed>
                         <Badge tone="warn">nem recepthez kötött – a konyhai keresztszennyeződés nincs felmérve</Badge>
+                      </p>
+                    )}
+                    {d.changedSinceOrder.length > 0 && (
+                      <p className="mt-1" data-kitchen-recipe-changed>
+                        <Badge tone="warn">a recept a rendelés óta változott</Badge>{" "}
+                        <span className="text-ink-soft">
+                          ({d.changedSinceOrder.join(", ")}): a rendeléskor rögzített összetétel szerint készül – ez látszik az adagméretnél.
+                        </span>
                       </p>
                     )}
                   </td>

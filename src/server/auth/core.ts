@@ -240,6 +240,23 @@ export async function registerCustomer(
       payload: { firstName: input.firstName.trim(), trainerName: trainer?.name ?? "" },
       createdBy: user.id,
     });
+    // 0022: the trainer whose code was used learns of the new guest (by e-mail and in the inbox). The guest's own
+    // welcome message above already names the trainer.
+    if (trainerCode) {
+      const [coach] = await tx
+        .select({ userId: t.trainers.userId, email: t.users.email })
+        .from(t.trainers)
+        .innerJoin(t.users, eq(t.users.id, t.trainers.userId))
+        .where(and(eq(t.trainers.id, trainerCode.trainerId), eq(t.users.active, true)));
+      if (coach)
+        await tx.insert(t.notifications).values({
+          event: "edzo_hozzarendelve",
+          userId: coach.userId,
+          email: coach.email,
+          payload: { audience: "edzo", guest: `${input.lastName.trim()} ${input.firstName.trim()}` },
+          createdBy: user.id,
+        });
+    }
     return { ok: true as const, userId: user.id, linked: Boolean(trainerCode) };
   });
 }

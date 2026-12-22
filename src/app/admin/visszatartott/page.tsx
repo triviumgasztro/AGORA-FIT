@@ -165,10 +165,16 @@ function HoldCard({ h }: { h: HeldItem }) {
           >
             <Input label="A lemondás oka (kötelező)" name="note" required maxLength={450} className="min-w-72" placeholder="pl. a vendég nem kér helyette mást" />
           </AdminForm>
+          <p className="text-[13px]">
+            <Link href={`/admin/rendelesek/${h.orderId}/csere/${h.itemId}`} className="font-medium text-forest-800 underline underline-offset-2" data-hold-swap-link>
+              Csere másik ételre
+            </Link>{" "}
+            <span className="text-muted">– az aktív étlapról, a rendeléskori áron; legkésőbb 2 nappal a nap előtt.</span>
+          </p>
           {h.paymentStatus === "fizetve" && (
             <p className="text-[12.5px] text-muted" data-hold-refund-note>
-              A rendelés ki van fizetve. Tételenkénti (részleges) visszatérítést a rendszer nem kezel: a lemondás a fizetési állapotot nem
-              változtatja meg. A teljes rendelés lemondása a rendelés oldalán lehetséges (ott visszatérítésre vár állapotba kerül).
+              A rendelés ki van fizetve. Lemondás után a tétel árának visszatérítését a rendelés oldalán készítheted elő; a rendszer pénzt
+              nem mozgat, a fizetési állapotot nem változtatja meg.
             </p>
           )}
           {h.activeLeft === 0 && (

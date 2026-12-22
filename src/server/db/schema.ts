@@ -403,6 +403,8 @@ export const recipes = pgTable("recipes", {
   dietTags: text("diet_tags").array().notNull().default(sql`'{}'::text[]`),
   createdAt: created(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Last change of the composition from the admin or trainer screens (0022): the kitchen flags older orders. */
+  contentChangedAt: timestamp("content_changed_at", { withTimezone: true }),
 });
 
 export const recipeItems = pgTable(
@@ -942,7 +944,8 @@ export const orderItems = pgTable(
     status: orderItemStatusEnum("status").notNull().default("aktiv"),
   },
   (t) => [
-    uniqueIndex("order_items_uq").on(t.orderId, t.date, t.slot),
+    // 0022: one live line per (date, meal) in an order; a cancelled one stays as history beside its swap.
+    uniqueIndex("order_items_uq").on(t.orderId, t.date, t.slot).where(sql`status <> 'lemondva'`),
     index("order_items_date_idx").on(t.date),
   ],
 );
@@ -966,6 +969,61 @@ export const orderItemHolds = pgTable("order_item_holds", {
   resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   resolvedBy: integer("resolved_by").references(() => users.id, { onDelete: "set null" }),
 });
+
+/**
+ * An admin's swap of an ordered line for another approved menu dish (0022): the old line is cancelled, the new one
+ * keeps the price fixed at ordering; `difference` = the menu's list price minus that price (settling it needs a
+ * business decision). Written only by app_admin_swap_item().
+ */
+export const orderItemSwaps = pgTable(
+  "order_item_swaps",
+  {
+    id: serial("id").primaryKey(),
+    oldItemId: integer("old_item_id")
+      .notNull()
+      .references(() => orderItems.id, { onDelete: "restrict" }),
+    newItemId: integer("new_item_id")
+      .notNull()
+      .references(() => orderItems.id, { onDelete: "restrict" }),
+    note: text("note").notNull(),
+    keptPrice: integer("kept_price").notNull(),
+    listPrice: integer("list_price"),
+    difference: integer("difference"),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("order_item_swaps_old_uq").on(t.oldItemId)],
+);
+
+/**
+ * A refund prepared by an admin and completed by hand (0022): no money moves through the platform. For a cancelled
+ * line or the order; never more than the order's total in all. Written only by app_refund_prepare/close().
+ */
+export const refunds = pgTable(
+  "refunds",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    orderItemId: integer("order_item_id").references(() => orderItems.id, { onDelete: "restrict" }),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    status: text("status").$type<"elokeszitve" | "teljesitve" | "elvetve">().notNull().default("elokeszitve"),
+    method: text("method").notNull().default(""),
+    createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: created(),
+    closedBy: integer("closed_by").references(() => users.id, { onDelete: "set null" }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    closeNote: text("close_note"),
+  },
+  (t) => [
+    index("refunds_order_idx").on(t.orderId),
+    uniqueIndex("refunds_item_uq").on(t.orderItemId).where(sql`order_item_id IS NOT NULL AND status <> 'elvetve'`),
+    check("refunds_amount_check", sql`amount > 0`),
+  ],
+);
+
 
 export const orderDiscounts = pgTable("order_discounts", {
   id: serial("id").primaryKey(),
@@ -1146,10 +1204,23 @@ export const notificationEventEnum = pgEnum("notification_event", [
   "edzoi_meghivo",
   "etrend_kozzeteve",
   "jelszo_visszaallitas",
+  // 0022
+  "tetel_visszatartva",
+  "tetel_feloldva",
+  "tetel_lemondva",
+  "etel_csere",
+  "edzo_hozzarendelve",
+  "recept_visszavonva",
+  "uj_rendeles",
+  "allergen_problema",
+  "visszaterites",
 ]);
 
-/** varakozik: in the outbox; elfogva: Preview mode kept it here instead of sending; elkuldve: handed to a provider. */
-export const notificationStatusEnum = pgEnum("notification_status", ["varakozik", "elfogva", "elkuldve", "hiba"]);
+/**
+ * varakozik: in the outbox; elfogva: Preview mode kept it here instead of sending; elkuldve: handed to a provider;
+ * belso (0022): only for the in-app inbox (staff and kitchen notices), never e-mailed.
+ */
+export const notificationStatusEnum = pgEnum("notification_status", ["varakozik", "elfogva", "elkuldve", "hiba", "belso"]);
 
 /**
  * The outbox: every message the platform would send, written in the same transaction as the event
@@ -1170,8 +1241,14 @@ export const notifications = pgTable(
     createdBy: integer("created_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     processedAt: timestamp("processed_at", { withTimezone: true }),
+    /** In-app inbox (0022): when the recipient read it. */
+    readAt: timestamp("read_at", { withTimezone: true }),
   },
-  (t) => [index("notifications_status_idx").on(t.status, t.id), index("notifications_created_idx").on(t.createdAt)],
+  (t) => [
+    index("notifications_status_idx").on(t.status, t.id),
+    index("notifications_created_idx").on(t.createdAt),
+    index("notifications_user_idx").on(t.userId, t.id),
+  ],
 );
 
 /** Self-service password reset: only the token's hash is kept; one hour, one use. */
@@ -1277,3 +1354,17 @@ export const aiGenerations = pgTable(
     check("ai_generations_kind", sql`${t.kind} in ('het', 'nap', 'etkezes')`),
   ],
 );
+
+/**
+ * Retention (0022): the decided period per data set, in months; null = no decision yet, everything is kept.
+ * Nothing deletes by it yet: app_retention_report() shows what a decision would affect.
+ */
+export const retentionPolicies = pgTable("retention_policies", {
+  kind: text("kind")
+    .$type<"audit_log" | "order_status_history" | "notifications" | "sessions" | "password_resets" | "ai_generations">()
+    .primaryKey(),
+  months: integer("months"),
+  note: text("note").notNull().default(""),
+  decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+});

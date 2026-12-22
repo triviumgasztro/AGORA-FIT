@@ -329,6 +329,16 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
       .where(eq(t.orderItems.orderId, o.id));
     rawItems.sort((a, b) => a.date.localeCompare(b.date) || SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
 
+    // 0022: swaps of this order's lines, and the first day a line can still be swapped (the 2-day deadline).
+    const swaps = rawItems.length
+      ? ((
+          await tx.execute(sql`select s.old_item_id as "oldId", s.new_item_id as "newId", s.note, s.list_price as "listPrice", s.difference
+            from order_item_swaps s join order_items oi on oi.id = s.old_item_id where oi.order_id = ${o.id}`)
+        ).rows as { oldId: number; newId: number; note: string; listPrice: number | null; difference: number | null }[])
+      : [];
+    const [{ swapFrom }] = (await tx.execute(sql`select (app_today() + 2)::text as "swapFrom"`)).rows as { swapFrom: string }[];
+    const orderOpen = o.status !== "lemondva" && o.status !== "teljesitve";
+
     const health = await loadGuestHealth(tx, o.customerId);
     await logHealthView(tx, user, o.customerId, `rendeles:${o.number}`);
     const warnings = await itemWarnings(tx, rawItems, health);
@@ -374,6 +384,10 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
         status: i.status,
         portion: snapshot.map((s) => `${(s.ingredientId && names.get(s.ingredientId)) || s.ingredient} ${s.amount} ${s.unit}`).join(", "),
         warnings: warnings[n],
+        /** 0022: can be swapped for another approved menu dish (the database checks again). */
+        swappable: orderOpen && i.status !== "lemondva" && i.date >= swapFrom,
+        swappedFor: swaps.find((x) => Number(x.oldId) === i.id) ?? null,
+        swappedFrom: swaps.find((x) => Number(x.newId) === i.id) ?? null,
       })),
       discounts,
       history,

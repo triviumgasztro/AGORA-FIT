@@ -1,9 +1,11 @@
 import { ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/order-labels";
+import { SLOT_LABEL } from "@/lib/admin-labels";
 
 /*
  * The text of each notification, from the event and the data stored with it in the outbox. One place for
  * every message, so a provider (when one is approved) only has to deliver `subject` and `text`.
- * No health data, no internal notes, no prices other than the order's total.
+ * No health data, no internal notes, no prices other than the order's total (and a refund's amount).
+ * 0022: one event may reach several roles; the payload's `audience` (vendeg, edzo, admin, konyha) picks the text.
  */
 
 export type NotificationEvent =
@@ -13,7 +15,16 @@ export type NotificationEvent =
   | "rendeles_lemondva"
   | "edzoi_meghivo"
   | "etrend_kozzeteve"
-  | "jelszo_visszaallitas";
+  | "jelszo_visszaallitas"
+  | "tetel_visszatartva"
+  | "tetel_feloldva"
+  | "tetel_lemondva"
+  | "etel_csere"
+  | "edzo_hozzarendelve"
+  | "recept_visszavonva"
+  | "uj_rendeles"
+  | "allergen_problema"
+  | "visszaterites";
 
 export const EVENT_LABEL: Record<NotificationEvent, string> = {
   regisztracio: "Sikeres regisztráció",
@@ -23,7 +34,19 @@ export const EVENT_LABEL: Record<NotificationEvent, string> = {
   edzoi_meghivo: "Edzői meghívó",
   etrend_kozzeteve: "Új étrend közzététele",
   jelszo_visszaallitas: "Jelszó-visszaállítás",
+  tetel_visszatartva: "Visszatartott étkezés",
+  tetel_feloldva: "Visszatartás feloldva",
+  tetel_lemondva: "Étkezés lemondva",
+  etel_csere: "Ételcsere",
+  edzo_hozzarendelve: "Edző-hozzárendelés",
+  recept_visszavonva: "Visszavont recept",
+  uj_rendeles: "Új rendelés",
+  allergen_problema: "Allergénprobléma",
+  visszaterites: "Visszatérítés",
 };
+
+/** Who an event's message is written for (0022); older rows without `audience` are the guest's. */
+export type Audience = "vendeg" | "edzo" | "admin" | "konyha";
 
 export const NOTIFICATION_EVENTS = Object.keys(EVENT_LABEL) as NotificationEvent[];
 
@@ -42,6 +65,14 @@ const range = (p: Payload) => {
   return a === b ? a : `${a} – ${b}`;
 };
 const hello = (p: Payload) => (s(p, "firstName") ? `Kedves ${s(p, "firstName")}!` : "Kedves Vendégünk!");
+const slot = (p: Payload) => (SLOT_LABEL as Record<string, string>)[s(p, "slot")]?.toLowerCase() ?? s(p, "slot");
+/** "2026. 12. 28. – ebéd (Spenótos rizottó)" */
+const meal = (p: Payload) => `${date(s(p, "date"))} – ${slot(p)} (${s(p, "meal")})`;
+export const audienceOf = (p: Payload): Audience => (["edzo", "admin", "konyha"].includes(s(p, "audience")) ? (s(p, "audience") as Audience) : "vendeg");
+const holdReason = (p: Payload) =>
+  s(p, "kind") === "allergia" ? "élelmiszer-biztonsági (allergén-) ellenőrzés miatt" : "mert az étel receptjét átdolgozás miatt visszavontuk";
+const KITCHEN_SIGN = "\n\n– AGORA FIT konyhai értesítés";
+const STAFF_SIGN = "\n\n– AGORA FIT rendszerüzenet";
 const SIGN = "\n\nÜdvözlettel:\nAGORA FIT";
 
 export function renderNotification(event: NotificationEvent, p: Payload): Rendered {
@@ -72,6 +103,14 @@ export function renderNotification(event: NotificationEvent, p: Payload): Render
           SIGN,
       };
     case "rendeles_lemondva":
+      if (audienceOf(p) === "konyha")
+        return {
+          subject: `Lemondott rendelés – ne készítsd el: ${s(p, "orderNumber")}`,
+          text:
+            `A(z) ${s(p, "orderNumber")} számú, már visszaigazolt rendelést (${s(p, "guestLabel")}) lemondták. ` +
+            `A(z) ${range(p)} napokra szóló tételeit ne készítsd el; a napi listák már nem tartalmazzák.` +
+            KITCHEN_SIGN,
+        };
       return {
         subject: `Rendelésed lemondva – ${s(p, "orderNumber")}`,
         text:
@@ -104,6 +143,100 @@ export function renderNotification(event: NotificationEvent, p: Payload): Render
           `${hello(p)}\n\nÚj jelszót kértél az AGORA FIT fiókodhoz. Az alábbi hivatkozással állíthatod be (${s(p, "minutes") || "60"} percig érvényes, egyszer használható):\n` +
           `${s(p, "link") || "(a hivatkozás kézbesítés után már nem tárolódik)"}\n\nHa nem te kérted, hagyd figyelmen kívül: a jelszavad nem változik.` +
           SIGN,
+      };
+    case "tetel_visszatartva":
+      if (audienceOf(p) === "konyha")
+        return {
+          subject: `Visszatartott tétel – ne készítsd el: ${s(p, "orderNumber")}`,
+          text:
+            `${meal(p)}, ${s(p, "orderNumber")} (${s(p, "guestLabel")}): a tételt ${holdReason(p).replace("visszavontuk", "visszavonták")} visszatartották. ` +
+            "Ne készítsd el, amíg az admin nem dönt róla; a napi lapon a „Ne készítsd el” listában szerepel." +
+            KITCHEN_SIGN,
+        };
+      return {
+        subject: `Egy étkezésed most nem készül el – ${s(p, "orderNumber")}`,
+        text:
+          `A(z) ${s(p, "orderNumber")} számú rendelésed egyik étkezését – ${meal(p)} – ${holdReason(p)} visszatartottuk. ` +
+          "Amíg erről nem döntünk, nem készítjük el. Munkatársunk hamarosan keres; az étkezés állapotát a Rendeléseim oldalon látod." +
+          SIGN,
+      };
+    case "tetel_feloldva":
+      if (audienceOf(p) === "konyha")
+        return {
+          subject: `Feloldott tétel – mehet a gyártásba: ${s(p, "orderNumber")}`,
+          text: `${meal(p)}, ${s(p, "orderNumber")} (${s(p, "guestLabel")}): a visszatartást feloldották, a tétel újra a gyártási listán van.` + KITCHEN_SIGN,
+        };
+      return {
+        subject: `Az étkezésed rendben van – ${s(p, "orderNumber")}`,
+        text: `A(z) ${s(p, "orderNumber")} számú rendelésed visszatartott étkezését – ${meal(p)} – ellenőriztük: elkészítjük.` + SIGN,
+      };
+    case "tetel_lemondva":
+      return {
+        subject: `Egy étkezésed lemondásra került – ${s(p, "orderNumber")}`,
+        text:
+          `A(z) ${s(p, "orderNumber")} számú rendelésed egyik étkezését – ${meal(p)} – lemondtuk, nem készítjük el. ` +
+          "A rendelés többi étkezése változatlan. Ha kérdésed van (például az elszámolásról), keress minket." +
+          SIGN,
+      };
+    case "etel_csere":
+      return {
+        subject: `Ételcsere a rendelésedben – ${s(p, "orderNumber")}`,
+        text:
+          `A(z) ${s(p, "orderNumber")} számú rendelésedben ${date(s(p, "date"))} ${slot(p)} étkezésére a(z) „${s(p, "oldMeal")}” helyett ` +
+          `ezt készítjük: „${s(p, "newMeal")}”. A rendelésed ára nem változott. Az új étel allergénadatait a Rendeléseim oldalon látod.` +
+          SIGN,
+      };
+    case "edzo_hozzarendelve":
+      if (audienceOf(p) === "edzo")
+        return {
+          subject: `Új vendéged van: ${s(p, "guest")}`,
+          text: `${s(p, "guest")} mostantól a te vendéged az AGORA FIT-ben. Az adatait és az étrendjét a Vendégeim oldalon látod.` + SIGN,
+        };
+      return {
+        subject: "Megvan az edződ az AGORA FIT-ben",
+        text: `${hello(p)}\n\nMostantól ${s(p, "trainerName")} az edződ: ő állítja össze az étrendedet, és belépés után látod, amikor közzéteszi.` + SIGN,
+      };
+    case "recept_visszavonva": {
+      if (audienceOf(p) === "edzo") {
+        const diets = Array.isArray(p.diets) ? (p.diets as { title?: string; guest?: string }[]) : [];
+        return {
+          subject: `Visszavont étel az étrendjeidben: ${s(p, "recipeName")}`,
+          text:
+            `A(z) „${s(p, "recipeName")}” receptjét visszavonták. Amíg nincs újra jóváhagyva, az ezt tartalmazó étkezések nem rendelhetők, ` +
+            "és az étrend sem tehető közzé vele. Érintett étrendek:\n" +
+            diets.map((d) => `– ${d.title ?? ""} (${d.guest ?? ""})`).join("\n") +
+            "\n\nCseréld le az ételt az étrend szerkesztőjében." +
+            SIGN,
+        };
+      }
+      return {
+        subject: `Egy étel átmenetileg nem rendelhető: ${s(p, "recipeName")}`,
+        text:
+          `A(z) „${s(p, "dietTitle")}” étrendedben szereplő „${s(p, "recipeName")}” most nem rendelhető, mert a receptjét átdolgozás miatt visszavontuk. ` +
+          "Helyette választhatsz az étlapról, vagy kérheted az étrend frissítését." +
+          SIGN,
+      };
+    }
+    case "uj_rendeles":
+      return {
+        subject: `Új rendelés: ${s(p, "orderNumber")}`,
+        text:
+          `${s(p, "guest")} új rendelést adott le: ${s(p, "orderNumber")}, ${range(p)}, ${s(p, "mealCount")} étkezés, ${ft(p.total)}. ` +
+          "Visszaigazolásra vár a Rendelések oldalon." +
+          STAFF_SIGN,
+      };
+    case "allergen_problema":
+      return {
+        subject: `Allergiaütközés miatt visszatartott tétel: ${s(p, "orderNumber")}`,
+        text:
+          `${s(p, "guest")}, ${s(p, "orderNumber")}: ${meal(p)}. Az allergénellenőrzés ütközést talált, a tétel visszatartva. ` +
+          "Döntés (feloldás, csere vagy lemondás) a Visszatartott tételek oldalon." +
+          STAFF_SIGN,
+      };
+    case "visszaterites":
+      return {
+        subject: `Visszatérítés – ${s(p, "orderNumber")}`,
+        text: `A(z) ${s(p, "orderNumber")} számú rendelésedhez ${ft(p.amount)} visszatérítés teljesült.` + SIGN,
       };
   }
 }

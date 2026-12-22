@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { PendingIcon } from "@/components/ui/LinkPending";
 import { usePathname } from "next/navigation";
-import { ReceiptText, TicketPercent, Users } from "lucide-react";
+import { Bell, ReceiptText, TicketPercent, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const TRAINER_NAV = [
   { href: "/edzo", label: "Vendégeim", icon: Users },
   { href: "/edzo/rendelesek", label: "Rendelések", icon: ReceiptText },
   { href: "/edzo/kupon", label: "Kuponom", icon: TicketPercent },
+  { href: "/edzo/ertesitesek", label: "Értesítések", icon: Bell },
 ] as const;
 
 /** A guest's page and a diet belong under "Vendégeim". */

@@ -15,8 +15,15 @@ const STATUS_LABEL: Record<NotificationStatus, string> = {
   elfogva: "Preview – nem ment ki",
   elkuldve: "Elküldve",
   hiba: "Hiba",
+  belso: "Csak az alkalmazásban",
 };
-const STATUS_TONE: Record<NotificationStatus, "neutral" | "good" | "warn" | "bad"> = { varakozik: "warn", elfogva: "neutral", elkuldve: "good", hiba: "bad" };
+const STATUS_TONE: Record<NotificationStatus, "neutral" | "good" | "warn" | "bad"> = {
+  varakozik: "warn",
+  elfogva: "neutral",
+  elkuldve: "good",
+  hiba: "bad",
+  belso: "neutral",
+};
 const time = (d: Date | null) =>
   d ? new Date(d).toLocaleString("hu-HU", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" }) : "–";
 

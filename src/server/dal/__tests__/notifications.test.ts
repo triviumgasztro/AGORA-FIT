@@ -160,7 +160,12 @@ describe("delivery", () => {
     expect(waiting).toBeGreaterThan(0);
     const r = await deliverPending(conn.db, { env: {} });
     expect(r).toEqual({ processed: waiting, failed: 0 });
-    expect(await sys(sql`select distinct status, transport from notifications`)).toEqual([{ status: "elfogva", transport: "preview" }]);
+    // 0022: the staff's and the kitchen's in-app notices ("belso") are never handed to a transport: they stay as they
+    // were written (this expectation counted every row before in-app notices existed).
+    expect(await sys(sql`select distinct status, transport from notifications where status <> 'belso'`)).toEqual([{ status: "elfogva", transport: "preview" }]);
+    expect(await sys(sql`select distinct transport, processed_at from notifications where status = 'belso'`)).toEqual(
+      (await sys(sql`select 1 from notifications where status = 'belso' limit 1`)).length ? [{ transport: "", processed_at: null }] : [],
+    );
     const list = await N.listNotifications(conn.db, u.admin, N.parseNotificationFilter({ esemeny: "rendeles_allapot" }));
     expect(list.preview).toBe(true);
     expect(list.rows.map((x) => x.subject)).toEqual(["Rendelésed állapota: Visszaigazolva – AF-2026-0421"]);

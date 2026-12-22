@@ -4,6 +4,7 @@ import type { Tx } from "@/server/db/context";
 import * as t from "@/server/db/schema";
 import type { AuthUser } from "@/server/auth/core";
 import { adminRead, adminWrite, fail, ok, type Result } from "./admin-common";
+import { allergenWords } from "@/lib/admin-labels";
 
 /*
  * Held order lines (0018, 0019): lines the kitchen must not make – an allergy clash found after the order was
@@ -126,7 +127,15 @@ export function listHeldItems(db: Database, user: AuthUser, filter: HoldFilter) 
                coalesce(h.resolved_at, h.held_at) desc, h.id desc
       limit 200`);
     const rows = (res.rows as Record<string, unknown>[]).map(
-      (r) => ({ ...r, heldAt: iso(r.heldAt)!, resolvedAt: iso(r.resolvedAt), activeLeft: Number(r.activeLeft) }) as HeldItem,
+      (r) =>
+        ({
+          ...r,
+          reason: allergenWords(String(r.reason)),
+          releaseProblem: r.releaseProblem ? allergenWords(String(r.releaseProblem)) : null,
+          heldAt: iso(r.heldAt)!,
+          resolvedAt: iso(r.resolvedAt),
+          activeLeft: Number(r.activeLeft),
+        }) as HeldItem,
     );
     const [counts] = (
       await tx.execute(sql`select count(*) filter (where resolution is null)::int as open, count(*) filter (where resolution is not null)::int as closed from order_item_holds`)
@@ -151,7 +160,7 @@ export function releaseHeldItem(db: Database, user: AuthUser, itemId: number, no
   if (!note.trim()) return Promise.resolve(fail("Add meg a feloldás indokát (pl. kivel és mit egyeztettél)."));
   return adminWrite(db, user, async (tx) => {
     const [{ problem }] = (await tx.execute(sql`select app_hold_release_problem(${itemId}) as problem`)).rows as { problem: string | null }[];
-    if (problem) return fail(`Nem oldható fel: ${problem}`);
+    if (problem) return fail(`Nem oldható fel: ${allergenWords(problem)}`);
     await tx.execute(sql`select set_config('app.status_note', ${note.trim().slice(0, NOTE_MAX)}, true)`);
     const res = await tx.execute(sql`update order_items set status = 'aktiv' where id = ${itemId} and ${HELD} returning id`);
     return res.rows.length ? ok(undefined) : fail("A tétel nincs visszatartva.");
@@ -177,3 +186,57 @@ export function cancelHeldItem(db: Database, user: AuthUser, itemId: number, not
     return ok({ paid: o.payment === "fizetve", activeLeft: Number(o.active) });
   });
 }
+
+/* ------------------------------------------------------------------------------------------- swap (0022) */
+
+export interface SwapCandidate {
+  recipeId: number;
+  name: string;
+  /** The menu's list price for this dish now; the guest keeps paying the price fixed at ordering. */
+  listPrice: number | null;
+  /** Why it cannot be chosen for this guest (the database's allergen verdict); null = it can. */
+  problem: string | null;
+}
+
+/** Approved dishes of the active menu for the same meal, each with the database's allergen verdict for this guest. */
+export function listSwapCandidates(db: Database, user: AuthUser, itemId: number): Promise<SwapCandidate[]> {
+  return adminRead(db, user, async (tx) => {
+    const res = await tx.execute(sql`select recipe_id as "recipeId", name, list_price as "listPrice", problem
+      from app_swap_candidates(${itemId}) order by (problem is null) desc, name`);
+    return (res.rows as Record<string, unknown>[]).map((r) => ({
+      recipeId: Number(r.recipeId),
+      name: String(r.name),
+      listPrice: r.listPrice === null ? null : Number(r.listPrice),
+      problem: r.problem ? allergenWords(String(r.problem)) : null,
+    }));
+  });
+}
+
+/**
+ * Swaps an ordered (or held) line for another approved menu dish: the old line is cancelled, the new one is checked
+ * for allergens by the database and keeps the price fixed at ordering. Two days ahead, with a reason; the guest is
+ * notified. The list-price difference is recorded, not charged: settling it is a business decision.
+ */
+export function swapOrderItem(
+  db: Database,
+  user: AuthUser,
+  itemId: number,
+  recipeId: number,
+  note: string,
+): Promise<Result<{ newItemId: number; difference: number | null }>> {
+  if (!note.trim()) return Promise.resolve(fail("Add meg a csere okát (pl. kivel és mit egyeztettél)."));
+  return withReadableAllergens(adminWrite(db, user, async (tx) => {
+    const [row] = (await tx.execute(sql`select app_admin_swap_item(${itemId}, ${recipeId}, ${note.trim().slice(0, NOTE_MAX)}) as id`)).rows as {
+      id: number;
+    }[];
+    const [swap] = (await tx.execute(sql`select difference from order_item_swaps where new_item_id = ${row.id}`)).rows as {
+      difference: number | null;
+    }[];
+    return ok({ newItemId: Number(row.id), difference: swap?.difference ?? null });
+  }));
+}
+
+const withReadableAllergens = async <T>(p: Promise<Result<T>>): Promise<Result<T>> => {
+  const r = await p;
+  return r.ok ? r : fail(allergenWords(r.error));
+};

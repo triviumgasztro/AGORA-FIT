@@ -10,6 +10,7 @@ const TABS = [
   { href: "/konyha", label: "Gyártás" },
   { href: "/konyha/csomagolas", label: "Csomagolás" },
   { href: "/konyha/cimkek", label: "Címkék" },
+  { href: "/konyha/ertesitesek", label: "Értesítések" },
 ] as const;
 
 /** The kitchen's three views of the same day; the chosen day goes along. */

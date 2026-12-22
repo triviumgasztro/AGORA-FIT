@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { FileText, HeartPulse, LogOut, ReceiptText, Scale, ShieldCheck, Target, Truck, UserRound } from "lucide-react";
+import { Bell, FileText, HeartPulse, LogOut, ReceiptText, Scale, ShieldCheck, Target, Truck, UserRound } from "lucide-react";
 import { Screen, ScreenHeader } from "@/components/app/Screen";
 import { SettingsGroup, SettingsRow } from "@/components/app/Settings";
 import { HapticsToggle } from "@/components/app/HapticsToggle";
@@ -12,6 +12,7 @@ import { logoutAction } from "@/app/actions/auth";
 import { liveCustomer } from "@/server/auth/session";
 import { getMyAccount, getMyActiveDiet, getMyDeliveryProfile } from "@/server/dal/customer";
 import { getMyHealthProfile } from "@/server/dal/allergies";
+import { unreadNotificationCount } from "@/server/dal/notifications";
 import { ALLERGEN_LABEL } from "@/lib/admin-labels";
 
 export const metadata: Metadata = { title: "Fiók" };
@@ -22,14 +23,15 @@ function requestTime() {
 
 export default async function ProfilePage() {
   const live = await liveCustomer();
-  const [person, p, diet, health] = live
+  const [person, p, diet, health, unread] = live
     ? await Promise.all([
         getMyAccount(live.db, live.user),
         getMyDeliveryProfile(live.db, live.user),
         getMyActiveDiet(live.db, live.user, todayIso(requestTime())),
         getMyHealthProfile(live.db, live.user),
+        unreadNotificationCount(live.db, live.user),
       ])
-    : [{ ...customer }, savedDeliveryPreferences, currentDiet, null];
+    : [{ ...customer }, savedDeliveryPreferences, currentDiet, null, 0];
   const recorded = health ? (Object.keys(health.allergies) as (keyof typeof ALLERGEN_LABEL)[]) : [];
   const healthDetail = !health
     ? "Allergiák, intoleranciák, kerülendő alapanyagok"
@@ -70,6 +72,7 @@ export default async function ProfilePage() {
           <SettingsRow href="/etrend-tervezo" icon={Target} title="Céljaim és saját étrend" detail="Napi célértékek, MI-vel tervezett heti étrend" />
           <SettingsRow href="/etrend-feltoltes" icon={FileText} title="Étrend és feltöltés" detail={diet ? `Aktív: ${diet.title}` : "Még nincs jóváhagyott étrend"} />
           <SettingsRow href="/rendeleseim" icon={ReceiptText} title="Rendelések és fizetések" detail="Korábbi rendelések, fizetési állapot" />
+          <SettingsRow href="/ertesitesek" icon={Bell} title="Értesítések" detail={unread > 0 ? `${unread} olvasatlan` : "Rendelések, ételcserék, visszatérítések"} />
           <HapticsToggle />
         </SettingsGroup>
 

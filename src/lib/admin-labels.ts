@@ -48,3 +48,11 @@ export const DIET_STATUS: Record<string, { label: string; tone: "neutral" | "goo
 };
 export const DIET_SOURCE = { edzo: "edző", ai: "MI", admin: "AGORA", feltoltes: "feltöltött" } as const;
 export { ORDER_STATUS_LABEL } from "./order-labels";
+
+/**
+ * The database's allergen messages name allergens by their key ("tartalmazza: diofelek, tej"; "Súlyos allergia
+ * (foldimogyoro)"): this puts the readable names in their place for the admin's screens. Other words stay.
+ */
+export function allergenWords(text: string): string {
+  return text.replace(/\b[a-z]+\b/g, (w) => (w in ALLERGEN_LABEL ? ALLERGEN_LABEL[w as Allergen].toLowerCase() : w));
+}

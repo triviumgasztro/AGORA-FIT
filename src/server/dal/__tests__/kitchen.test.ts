@@ -106,7 +106,9 @@ describe("the production of one day", () => {
     // Bence's hummus is a recipe with a recorded "may contain tree nuts". The recipe-less meals have no recipe
     // record and the demo records nothing on their ingredients: no trace, but flagged as not assessed
     // (the ingredient-level path is covered in cross-contact.test.ts).
-    const hummus = day.dishes.find((x) => x.recipeId !== null && /Hummusz/.test(x.name));
+    // The demo diet gives meals by weekday, so the hummus falls on day +2 or +3 depending on today's weekday (a
+    // date-dependent assumption that failed on some weekdays): look on both days of Bence's order.
+    const hummus = [...day.dishes, ...(await getKitchenDay(conn.db, u.kitchen, d(3))).dishes].find((x) => x.recipeId !== null && /Hummusz/.test(x.name));
     expect(hummus?.traces).toEqual(["diofelek"]);
     expect(day.dishes.filter((x) => x.recipeId === null).every((x) => x.traces.length === 0 && x.crossContactUnassessed)).toBe(true);
     for (const l of day.labels) {

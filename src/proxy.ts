@@ -20,6 +20,7 @@ export const config = {
     "/etrend/:path*",
     "/rendeles",
     "/rendeleseim/:path*",
+    "/ertesitesek",
     "/profil/:path*",
     "/szallitas",
     "/etrend-feltoltes",

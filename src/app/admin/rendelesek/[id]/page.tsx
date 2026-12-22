@@ -5,6 +5,7 @@ import { AdminForm } from "@/components/admin/AdminForm";
 import { Badge, Input, PageTitle, Section, Select, Table } from "@/components/admin/fields";
 import { liveAdmin } from "@/server/auth/session";
 import { getOrderForAdmin } from "@/server/dal/admin-orders";
+import { getOrderRefunds } from "@/server/dal/admin-refunds";
 import { ALLERGEN_LABEL, day, huf, SEVERITY_LABEL, SLOT_LABEL } from "@/lib/admin-labels";
 import {
   FREQUENCY_LABEL,
@@ -32,6 +33,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
   const o = await getOrderForAdmin(db, user, id);
   if (!o) notFound();
+  const refunds = await getOrderRefunds(db, user, id);
 
   const byDay = new Map<string, typeof o.items>();
   for (const item of o.items) byDay.set(item.date, [...(byDay.get(item.date) ?? []), item]);
@@ -153,12 +155,15 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
           </div>
         </Section>
 
-        <Section title={`Tételek (${o.items.length})`} description="Napok és étkezések szerint, a rendeléskor rögzített adaggal és árral.">
+        <Section
+          title={`Tételek (${o.items.length})`}
+          description="Napok és étkezések szerint, a rendeléskor rögzített adaggal és árral. Csere legkésőbb 2 nappal a nap előtt, az aktív étlap jóváhagyott ételére; az ár nem változik."
+        >
           <div className="flex flex-col gap-5">
             {[...byDay].map(([date, items]) => (
               <div key={date}>
                 <h3 className="mb-2 text-[13.5px] font-semibold text-ink capitalize">{dayName(date)}</h3>
-                <Table head={["Étkezés", "Étel", "Adag", "Forrás", "Ár", "Tétel"]}>
+                <Table head={["Étkezés", "Étel", "Adag", "Forrás", "Ár", "Tétel", ""]} label={`Tételek – ${dayName(date)}`}>
                   {items.map((i) => (
                     <tr key={i.id} data-admin-item={i.status} className={i.status === "lemondva" ? "text-muted" : ""}>
                       <td className="px-3 py-2 whitespace-nowrap">{SLOT_LABEL[i.slot]}</td>
@@ -174,11 +179,27 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
                           </ul>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-[12.5px] text-ink-soft">{i.portion} · {i.quantity} adag</td>
+                      <td className="px-3 py-2 text-[12.5px] text-ink-soft">
+                        {i.portion} · {i.quantity} adag
+                        {i.swappedFor && (
+                          <p className="mt-0.5 text-[12px]" data-item-swapped>
+                            Kicserélve – „{i.swappedFor.note}”
+                            {i.swappedFor.difference ? ` · étlapi árkülönbözet: ${i.swappedFor.difference > 0 ? "+" : "−"}${huf(Math.abs(i.swappedFor.difference))} (nincs felszámítva)` : ""}
+                          </p>
+                        )}
+                        {i.swappedFrom && <p className="mt-0.5 text-[12px]">Csere eredménye: a rendeléskori ár maradt.</p>}
+                      </td>
                       <td className="px-3 py-2">{SOURCE_LABEL_HU[i.source]}</td>
                       <td className="px-3 py-2 tabular-nums whitespace-nowrap">{huf(i.unitPrice * i.quantity)}</td>
                       <td className="px-3 py-2">
                         <Badge tone={i.status === "aktiv" ? "good" : i.status === "lemondva" ? "neutral" : "bad"}>{ITEM_STATUS_LABEL[i.status]}</Badge>
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        {i.swappable && (
+                          <Link href={`/admin/rendelesek/${o.id}/csere/${i.id}`} className="text-[13px] font-medium text-forest-800 underline underline-offset-2" data-item-swap-link>
+                            Csere
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -239,7 +260,70 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             </ol>
           </Section>
         </div>
+
+        <Section
+          title="Visszatérítés"
+          description="Előkészítés és nyilvántartás: a rendszer nem mozgat pénzt. A visszautalás vagy kifizetés után jelöld teljesítettnek, a móddal együtt; ekkor a vendég értesítést kap."
+        >
+          <div className="flex flex-col gap-4" data-refunds>
+            {refunds.refunds.length > 0 && (
+              <ul className="flex flex-col gap-2 text-[13.5px]">
+                {refunds.refunds.map((r) => (
+                  <li key={r.id} className="rounded-lg border border-sand-200 bg-white p-3" data-refund={r.status}>
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold tabular-nums">{huf(r.amount)}</span>
+                      <Badge tone={r.status === "teljesitve" ? "good" : r.status === "elvetve" ? "neutral" : "warn"}>{REFUND_LABEL[r.status]}</Badge>
+                      <span className="text-ink-soft">{r.itemLabel ?? "a rendelésre"}</span>
+                    </p>
+                    <p className="text-ink-soft">„{r.reason}” · {when.format(new Date(r.createdAt))} · {r.createdBy ?? "–"}</p>
+                    {r.closedAt && (
+                      <p className="text-ink-soft">
+                        {r.status === "teljesitve" ? `Teljesítve (${r.method})` : "Elvetve"} · {when.format(new Date(r.closedAt))} · {r.closedBy ?? "–"}
+                        {r.closeNote ? ` – „${r.closeNote}”` : ""}
+                      </p>
+                    )}
+                    {r.status === "elokeszitve" && (
+                      <div className="mt-2 flex flex-col gap-2">
+                        <AdminForm op="refund.close" hidden={{ id: r.id, outcome: "teljesitve" }} layout="inline" submitLabel="Teljesítve" variant="secondary">
+                          <Input label="Mód (kötelező)" name="method" required maxLength={120} placeholder="pl. banki átutalás" className="w-56" />
+                          <Input label="Megjegyzés" name="note" maxLength={450} className="w-56" />
+                        </AdminForm>
+                        <AdminForm op="refund.close" hidden={{ id: r.id, outcome: "elvetve" }} layout="inline" submitLabel="Elvetés" variant="link">
+                          <Input label="Az elvetés oka (kötelező)" name="note" required maxLength={450} className="w-72" />
+                        </AdminForm>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="text-[13px] text-ink-soft tabular-nums">
+              Rögzítve: {huf(refunds.committed)} · még visszatéríthető legfeljebb: {huf(refunds.remaining)}
+            </p>
+            {refunds.canPrepare ? (
+              refunds.remaining > 0 && (
+                <AdminForm op="refund.prepare" hidden={{ id: o.id }} layout="inline" submitLabel="Visszatérítés előkészítése" variant="secondary" resetOnSuccess>
+                  <Select
+                    label="Mire"
+                    name="itemId"
+                    options={[
+                      { value: "", label: "A rendelésre (pl. díj, kedvezmény)" },
+                      ...refunds.cancelledLines.map((l) => ({ value: l.itemId, label: `${l.label} (${huf(l.price)})` })),
+                    ]}
+                    className="w-80"
+                  />
+                  <Input label="Összeg (Ft)" name="amount" type="number" min={1} max={refunds.remaining} step={1} required className="w-32" />
+                  <Input label="Ok (kötelező)" name="reason" required maxLength={450} className="w-72" placeholder="pl. lemondott tétel ára" />
+                </AdminForm>
+              )
+            ) : (
+              <p className="text-[13px] text-muted">Visszatérítés csak kifizetett rendeléshez rögzíthető (a fizetési állapotot fent állíthatod).</p>
+            )}
+          </div>
+        </Section>
       </div>
     </>
   );
 }
+
+const REFUND_LABEL = { elokeszitve: "Előkészítve – teljesítésre vár", teljesitve: "Teljesítve", elvetve: "Elvetve" } as const;

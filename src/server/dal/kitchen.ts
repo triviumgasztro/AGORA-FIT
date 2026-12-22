@@ -40,8 +40,13 @@ interface Row {
   recipe_id: number | null;
   items_snapshot: OrderItemSnapshot[];
   quantity: number;
-  item_status: "aktiv" | "allergia_utkozes" | "recept_visszavonva";
+  item_status: "aktiv" | "allergia_utkozes" | "recept_visszavonva" | "lemondva";
   severe_allergens: Allergen[];
+  /** 0022: when the order was placed, and when the recipe's composition last changed (admin or trainer edit). */
+  placed_at: string | Date;
+  recipe_changed_at: string | Date | null;
+  /** The order was confirmed at some point: its cancelled lines are listed (the kitchen may have planned them). */
+  confirmed: boolean;
 }
 
 interface IngredientRow {
@@ -114,12 +119,22 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
   assertRole(user, "konyha", "admin");
   if (!DATE_RE.test(date)) throw new Error("Hibás dátum.");
   return withContext(db, contextOf(user), async (tx) => {
-    const all = await rows<Row>(tx, sql`select * from kitchen_day_items(${date}::date)`);
+    const rowsOfDay = await rows<Row>(tx, sql`select * from kitchen_day_items(${date}::date)`);
+    // 0022: lines cancelled after the order was confirmed come back too – only to be listed as "do not make".
+    const isCancelled = (r: Row) => r.order_status === "lemondva" || r.item_status === "lemondva";
+    const all = rowsOfDay.filter((r) => !isCancelled(r));
+    const cancelled = rowsOfDay.filter((r) => isCancelled(r) && r.confirmed);
     const confirmed = all.filter((r) => (PRODUCTION_STATUSES as readonly string[]).includes(r.order_status));
     const produce = confirmed.filter((r) => r.item_status === "aktiv");
     // Held for an allergy clash or a withdrawn recipe (0018): listed, never produced.
     const held = confirmed.filter((r) => r.item_status !== "aktiv");
     const pending = all.filter((r) => r.order_status === "leadva");
+    /*
+     * The recipe's composition changed after the order was placed (0022): the portion is made from what was ordered
+     * (the stored snapshot), but the kitchen is told, so the current recipe card is not followed blindly.
+     */
+    const recipeChanged = (r: Row) =>
+      r.recipe_changed_at !== null && new Date(r.recipe_changed_at).getTime() > new Date(r.placed_at).getTime();
 
     const ingredientIds = [...new Set(all.flatMap((r) => r.items_snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number")))];
     const recipeIds = [...new Set(all.map((r) => r.recipe_id).filter((x): x is number => Number.isSafeInteger(x)))];
@@ -174,6 +189,8 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
       allergenDataMissing: boolean;
       crossContactUnassessed: boolean;
       preparation: string;
+      /** Orders whose portion was ordered before the recipe's last change (0022). */
+      changedSinceOrder: string[];
     };
     const dishes = new Map<string, Dish>();
     for (const r of produce) {
@@ -193,7 +210,9 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
           allergenDataMissing: false,
           crossContactUnassessed: false,
           preparation: r.recipe_id !== null ? recipes.get(r.recipe_id)?.preparation ?? "" : "",
+          changedSinceOrder: [],
         } satisfies Dish);
+      if (recipeChanged(r) && !d.changedSinceOrder.includes(r.order_number)) d.changedSinceOrder.push(r.order_number);
       d.portions += r.quantity;
       const text = portionText(r);
       const v = d.variants.find((x) => x.portion === text);
@@ -324,6 +343,15 @@ export async function getKitchenDay(db: Database, user: AuthUser, date: string) 
       needs: needList,
       severe,
       held: held.map((r) => ({ orderNumber: r.order_number, guestLabel: r.guest_label, slot: r.slot, name: r.meal_name, quantity: r.quantity, reason: HOLD_LABEL[r.item_status] })),
+      // 0022: cancelled after confirmation – the kitchen may have planned them; never produced.
+      cancelled: cancelled.map((r) => ({
+        orderNumber: r.order_number,
+        guestLabel: r.guest_label,
+        slot: r.slot,
+        name: r.meal_name,
+        quantity: r.quantity,
+        reason: r.order_status === "lemondva" ? "a rendelést lemondták" : "a tételt lemondták vagy kicserélték",
+      })),
       packing,
       labels,
     };

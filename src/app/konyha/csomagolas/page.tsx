@@ -29,9 +29,11 @@ export default async function KitchenPackingPage({ searchParams }: { searchParam
         </p>
         <PrintButton />
       </div>
-      {day.held.length > 0 && (
+      {(day.held.length > 0 || day.cancelled.length > 0) && (
         <Notice tone="warning" title="Kimaradó tételek" className="mb-5">
-          {day.held.length} visszatartott tétel (allergiaütközés vagy visszavont recept) nem kerül a csomagokba (lásd Gyártás).
+          {day.held.length > 0 && <>{day.held.length} visszatartott tétel (allergiaütközés vagy visszavont recept) nem kerül a csomagokba. </>}
+          {day.cancelled.length > 0 && <>{day.cancelled.length} visszaigazolás után lemondott vagy kicserélt tétel sem. </>}
+          Részletek a Gyártás oldalon.
         </Notice>
       )}
       {day.packing.length === 0 ? (

@@ -13,6 +13,8 @@ import * as A from "@/server/dal/admin-arak";
 import * as R from "@/server/dal/admin-orders";
 import * as H from "@/server/dal/admin-holds";
 import * as N from "@/server/dal/notifications";
+import * as V from "@/server/dal/admin-refunds";
+import * as M from "@/server/dal/admin-retention";
 import { scheduleDelivery } from "@/server/notifications/schedule";
 
 /*
@@ -289,13 +291,38 @@ const OPS: Record<string, Op> = {
     const v = result.ok ? result.value : null;
     const message = [
       "A tétel lemondva; a konyha nem készíti el.",
-      v?.paid ? "A rendelés ki van fizetve: tételenkénti visszatérítést a rendszer nem kezel, a fizetési állapot nem változott." : "",
+      v?.paid ? "A rendelés ki van fizetve: a visszatérítést a rendelés oldalán készítheted elő (pénzmozgás nélkül, kézzel teljesítve)." : "",
       v?.activeLeft === 0 ? "A rendelésnek nincs több elkészítendő tétele: a teljes rendelést a rendelés oldalán mondhatod le." : "",
     ]
       .filter(Boolean)
       .join(" ");
     return { result, message };
   },
+  // swap and refunds (0022): the database checks the deadline, the menu, the meal and the guest's allergies
+  "item.swap": async (db, user, d) => {
+    const result = await H.swapOrderItem(db, user, id(d), int(d, "recipeId"), str(d, "note"));
+    const diff = result.ok ? result.value.difference : null;
+    const message = [
+      "Az étel kicserélve; a vendég értesítést kap. A rendelés ára nem változott.",
+      diff ? `Az étlapi árkülönbözet ${diff > 0 ? "+" : "−"}${Math.abs(diff).toLocaleString("hu-HU")} Ft – rögzítve, nincs felszámítva.` : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return { result, message };
+  },
+  "refund.prepare": async (db, user, d) =>
+    saved(
+      await V.prepareRefund(db, user, id(d), optInt(d, "itemId"), int(d, "amount"), str(d, "reason")),
+      "Visszatérítés előkészítve. Pénz nem mozdult: a visszautalás után jelöld teljesítettnek.",
+    ),
+  "refund.close": async (db, user, d) =>
+    saved(
+      await V.closeRefund(db, user, id(d), str(d, "outcome") === "teljesitve", str(d, "method"), str(d, "note")),
+      str(d, "outcome") === "teljesitve" ? "A visszatérítés teljesítettként rögzítve; a vendég értesítést kap." : "A visszatérítés elvetve.",
+    ),
+  // retention (0022): records the decision only; nothing is deleted
+  "retention.set": async (db, user, d) =>
+    saved(await M.setRetention(db, user, str(d, "kind"), optInt(d, "months"), str(d, "note")), "A megőrzési döntés rögzítve és naplózva. Adat nem törlődött."),
   // pricing and risk notice
   "pricing.create": async (db, user, d) =>
     saved(await A.createPricingVersion(db, user, pricingInput(d), bool(d, "activate")), bool(d, "activate") ? "Új árazási verzió mentve és érvénybe léptetve." : "Új árazási verzió mentve."),

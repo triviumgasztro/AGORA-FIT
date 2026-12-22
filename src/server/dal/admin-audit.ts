@@ -43,6 +43,12 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   visszatartas_lemondva: "Visszatartott tétel lemondva",
   allapotvaltas: "Rendelés állapota",
   fizetes: "Fizetési állapot",
+  // 0022
+  etel_csere: "Ételcsere (admin)",
+  visszaterites_elokeszitve: "Visszatérítés előkészítve",
+  visszaterites_teljesitve: "Visszatérítés teljesítve",
+  visszaterites_elvetve: "Visszatérítés elvetve",
+  megorzes_beallitas: "Megőrzési idő beállítása",
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
@@ -58,6 +64,7 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   customers: "vendég",
   customer_allergies: "vendég allergiái",
   users: "fiók",
+  retention_policies: "megőrzési szabály",
 };
 
 export interface AuditFilter {
