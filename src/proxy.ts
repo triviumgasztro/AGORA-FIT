@@ -28,6 +28,8 @@ const GUARDED = [
   "/konyha",
 ];
 const guarded = (path: string) => GUARDED.some((p) => path === p || path.startsWith(`${p}/`));
+/** Uploaded diet files (0028): the route sets its own, stricter policy (`default-src 'none'; sandbox`) – keep it. */
+const DOWNLOAD = /^\/(etrend-feltoltes|admin\/etrend-feltoltesek)\/fajl\//;
 
 export function proxy(request: NextRequest) {
   const nonce = newNonce();
@@ -40,6 +42,7 @@ export function proxy(request: NextRequest) {
     redirect.headers.set("Content-Security-Policy", csp);
     return redirect;
   }
+  if (DOWNLOAD.test(request.nextUrl.pathname)) return NextResponse.next();
   const headers = new Headers(request.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);

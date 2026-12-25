@@ -6,6 +6,10 @@ import { uploadedDiets } from "@/data/customer";
 import { formatDateLong, formatDateRange } from "@/lib/format";
 import { liveGuest } from "@/server/auth/session";
 import { listMyDiets } from "@/server/dal/customer";
+import { listMyDietUploads, UPLOAD_STATUS_LABEL, type UploadRow } from "@/server/dal/diet-uploads";
+import { formatUploadSize } from "@/lib/upload-types";
+import { todayIso } from "@/lib/ordering/calendar";
+import { WithdrawUpload } from "@/components/diet/WithdrawUpload";
 
 export const metadata: Metadata = { title: "Étrend feltöltése" };
 
@@ -16,18 +20,18 @@ const process = [
     badge: null,
   },
   {
-    title: "Ételek és mennyiségek kinyerése",
-    text: "A dokumentumból kiolvassuk a pontos ételeket és mennyiségeket. Az automatikus (AI-alapú) kinyerés fejlesztés alatt áll.",
-    badge: "Fejlesztés alatt",
-  },
-  {
-    title: "Ellenőrzés",
-    text: "Munkatársunk összeveti a kinyert adatokat az eredeti dokumentummal – csere és módosítás nélkül.",
+    title: "Ellenőrzés és feldolgozás",
+    text: "Munkatársunk megnézi a dokumentumot, és kézzel rögzíti belőle az ételeket és mennyiségeket – csere és módosítás nélkül. Automatikus (MI-alapú) kiolvasás nincs.",
     badge: null,
   },
   {
-    title: "Jóváhagyás",
-    text: "Te is átnézed a feldolgozott étrendet, és jóváhagyás után rendelhetsz belőle.",
+    title: "Visszajelzés",
+    text: "A feltöltés állapotát itt látod. Ha valami nem egyértelmű vagy olvashatatlan, megírjuk az okát.",
+    badge: null,
+  },
+  {
+    title: "Jóváhagyott étrend",
+    text: "A feltöltés magától nem lesz étrend: csak a rögzített és jóváhagyott étrend jelenik meg a fiókodban, és csak abból rendelhetsz.",
     badge: null,
   },
 ];
@@ -52,6 +56,7 @@ export default async function DietUploadPage() {
         status: d.status,
       }))
     : uploadedDiets.map((d) => ({ ...d, detail: d.fileName }));
+  const uploads: UploadRow[] = live ? await listMyDietUploads(live.db, live.user) : [];
 
   return (
     <Screen>
@@ -95,6 +100,48 @@ export default async function DietUploadPage() {
               ))}
             </ol>
           </section>
+
+          {live && (
+            <section data-my-uploads>
+              <h2 className="type-title text-ink">Feltöltéseim</h2>
+              {uploads.length === 0 && <p className="type-body mt-2 text-muted">Még nem töltöttél fel étrendet.</p>}
+              <ul className="mt-2">
+                {uploads.map((up) => (
+                  <li key={up.id} data-upload={up.id} data-upload-status={up.status} className="border-b border-sand-200 py-3.5 last:border-0">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="type-body font-medium text-ink">{up.title ?? `${up.trainerName} étrendje`}</p>
+                      <span className={`shrink-0 type-small font-medium ${up.status === "elutasitva" ? "text-danger" : up.status === "rogzitve" ? "text-forest-800" : up.status === "visszavonva" ? "text-muted" : "text-brass-ink"}`}>
+                        {UPLOAD_STATUS_LABEL[up.status]}
+                      </span>
+                    </div>
+                    <p className="type-small text-muted">
+                      {up.trainerName} · {formatDateLong(todayIso((up.submittedAt ?? up.createdAt).getTime()))}
+                    </p>
+                    <ul className="mt-1">
+                      {up.files.map((f) => (
+                        <li key={f.id} className="truncate type-small">
+                          <a href={`/etrend-feltoltes/fajl/${f.id}`} className="text-forest-800 underline-offset-2 hover:underline" download>
+                            {f.fileName}
+                          </a>{" "}
+                          <span className="text-muted">({formatUploadSize(f.size)})</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {up.reviewNote && (up.status === "elutasitva" || up.status === "rogzitve") && (
+                      <p className="mt-1 type-small text-ink-soft" data-upload-note>
+                        {up.reviewNote}
+                      </p>
+                    )}
+                    {up.status === "feltoltve" && (
+                      <div className="mt-1.5">
+                        <WithdrawUpload id={up.id} />
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section>
             <h2 className="type-title text-ink">Korábbi étrendjeid</h2>

@@ -20,7 +20,7 @@ export const AUDIT_TARGETS = {
   alapanyag: { label: "Alapanyag", entities: ["ingredients", "ingredient_allergens", "ingredient_cross_contact"] },
   recept: { label: "Recept", entities: ["recipes", "recipe_items", "recipe_cross_contact", "severe_allergy_assessment"] },
   rendeles: { label: "Rendelés", entities: ["orders", "order_items"] },
-  vendeg: { label: "Vendég", entities: ["customers", "customer_allergies"] },
+  vendeg: { label: "Vendég", entities: ["customers", "customer_allergies", "diet_uploads"] },
   fiok: { label: "Fiók", entities: ["users"] },
   beallitas: {
     label: "Szabályok, beállítások",
@@ -59,6 +59,12 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   mi_celertek_tartomany: "MI-célértékek automatikus tartománya",
   lemondasi_szabaly: "Vendég általi lemondás szabálya",
   rendeles_lemondva_vendeg: "Rendelés lemondva a vendég által",
+  kedvezmeny_letrehozas: "Kedvezményszabály létrehozása",
+  kedvezmeny_modositas: "Kedvezményszabály módosítása",
+  // 0028
+  etrend_feltoltes_bekuldve: "Étrend feltöltve (vendég)",
+  etrend_feltoltes_visszavonva: "Feltöltött étrend visszavonva (vendég)",
+  etrend_feltoltes_ellenorzes: "Feltöltött étrend ellenőrzése",
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
@@ -78,6 +84,8 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   ai_profiles: "MI-kérdőív célértékei",
   ai_target_review_settings: "MI-célérték tartomány",
   guest_cancellation_settings: "lemondási szabály",
+  discount_rules: "kedvezményszabály",
+  diet_uploads: "feltöltött étrend",
 };
 
 export interface AuditFilter {

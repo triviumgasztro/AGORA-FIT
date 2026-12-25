@@ -17,6 +17,7 @@ import * as V from "@/server/dal/admin-refunds";
 import * as M from "@/server/dal/admin-retention";
 import * as AI from "@/server/dal/admin-ai";
 import * as D from "@/server/dal/admin-discounts";
+import * as UP from "@/server/dal/diet-uploads";
 import { scheduleDelivery } from "@/server/notifications/schedule";
 
 /*
@@ -360,6 +361,12 @@ const OPS: Record<string, Op> = {
     saved(
       await AI.decideAiTargets(db, user, int(d, "customerId"), str(d, "decision") === "jovahagy", str(d, "basis")),
       str(d, "decision") === "jovahagy" ? "A célértéket jóváhagytad; a vendég tervezhet." : "A célértéket elutasítottad; a vendég nem tervezhet vele.",
+    ),
+  // the guest's uploaded diet (0028): review only – never a diet or an approval by itself
+  "dietUpload.review": async (db, user, d) =>
+    saved(
+      await UP.reviewDietUpload(db, user, id(d), str(d, "next") as UP.ReviewStatus, str(d, "note"), str(d, "dietId") ? id(d, "dietId") || -1 : null),
+      "A feltöltés állapota mentve és naplózva; a vendég értesítést kap a fiókjában.",
     ),
   // discount rules (0027): the database logs every change with the basis; D8 (no stacking) stays
   "discount.update": async (db, user, d) => saved(await D.updateDiscountRule(db, user, id(d), discountInput(d), str(d, "basis")), "A kedvezményszabály mentve és naplózva; csak az új rendelésekre hat."),

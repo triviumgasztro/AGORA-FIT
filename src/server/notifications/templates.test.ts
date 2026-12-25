@@ -37,6 +37,7 @@ const AUDIENCES: Partial<Record<NotificationEvent, string[]>> = {
   recept_visszavonva: ["vendeg", "edzo"],
   uj_rendeles: ["admin"],
   allergen_problema: ["admin"],
+  etrend_feltoltes: ["vendeg", "admin"],
 };
 
 describe("notification texts", () => {

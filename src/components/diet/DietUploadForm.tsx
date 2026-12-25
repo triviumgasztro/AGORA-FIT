@@ -1,22 +1,25 @@
 "use client";
 
 import { useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { FileText, ImageIcon, UploadCloud, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Checkbox, TextArea, TextField } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { cn } from "@/lib/cn";
+import { extensionType, formatUploadSize, UPLOAD_ACCEPT, UPLOAD_MAX_BYTES, UPLOAD_MAX_FILES } from "@/lib/upload-types";
+import { addDietUploadFileAction, startDietUploadAction, submitDietUploadAction, withdrawDietUploadAction } from "@/app/actions/diet-upload";
 
-const ACCEPTED_TYPES = [
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/heic",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-];
-const ACCEPT_ATTR = ".pdf,.jpg,.jpeg,.png,.heic,.docx";
-const MAX_SIZE = 15 * 1024 * 1024; // 15 MB
-const MAX_FILES = 10;
+/*
+ * The guest's diet upload (0028). The browser only warns early (by the extension and the size); the server decides by
+ * the file's own bytes, and the database checks them again. The upload is sent in steps – open, each file, submit – so
+ * that no request carries more than one file. If a file is refused, the half-done upload is withdrawn and nothing is
+ * submitted. A submitted upload is never a diet by itself: a member of staff reviews it.
+ */
+
+const MAX_SIZE = UPLOAD_MAX_BYTES;
+const MAX_FILES = UPLOAD_MAX_FILES;
+const formatSize = formatUploadSize;
 
 interface SelectedFile {
   id: string;
@@ -24,31 +27,29 @@ interface SelectedFile {
   error?: string;
 }
 
-function formatSize(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
-}
-
 function validate(file: File): string | undefined {
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
-  const typeOk = ACCEPTED_TYPES.includes(file.type) || ["pdf", "jpg", "jpeg", "png", "heic", "docx"].includes(ext);
-  if (!typeOk) return "Nem támogatott fájltípus.";
-  if (file.size > MAX_SIZE) return "A fájl nagyobb 15 MB-nál.";
+  if (!extensionType(file.name)) return "Nem támogatott fájltípus.";
+  if (file.size === 0) return "A fájl üres.";
+  if (file.size > MAX_SIZE) return "A fájl nagyobb 4 MB-nál.";
   return undefined;
 }
+
+type Outcome = { tone: "success"; text: string } | { tone: "error"; text: string } | null;
 
 export function DietUploadForm() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<SelectedFile[]>([]);
   const [dragging, setDragging] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const router = useRouter();
 
   function addFiles(list: FileList | null) {
     if (!list) return;
     // Copy now: the FileList is live and is emptied when the input is reset.
     const picked = Array.from(list);
-    setSubmitted(false);
+    setOutcome(null);
     setFiles((prev) => {
       const next = [...prev];
       for (const file of picked) {
@@ -76,7 +77,52 @@ export function DietUploadForm() {
     if (!d.get("validFrom")) next.validFrom = "Add meg, mikortól érvényes az étrend.";
     if (!d.get("confirm")) next.confirm = "Erősítsd meg, hogy az étrendet a személyi edződ készítette.";
     setErrors(next);
-    setSubmitted(Object.keys(next).length === 0);
+    if (Object.keys(next).length > 0) return;
+    const form = event.currentTarget;
+    void send(form, d);
+  }
+
+  async function send(form: HTMLFormElement, d: FormData) {
+    const text = (k: string) => String(d.get(k) ?? "");
+    setOutcome(null);
+    setBusy("Feltöltés indítása…");
+    try {
+      const started = await startDietUploadAction({
+        trainerName: text("trainerName"),
+        trainerEmail: text("trainerEmail"),
+        title: text("title"),
+        validFrom: text("validFrom"),
+        note: text("note"),
+        confirm: Boolean(d.get("confirm")),
+      });
+      if (!started.ok) return setOutcome({ tone: "error", text: started.error });
+      const ready = files.filter((f) => !f.error);
+      for (const [i, { file }] of ready.entries()) {
+        setBusy(`Fájlok küldése: ${i + 1} / ${ready.length}`);
+        const one = new FormData();
+        one.set("uploadId", String(started.value));
+        one.set("file", file);
+        const added = await addDietUploadFileAction(one);
+        if (!added.ok) {
+          await withdrawDietUploadAction(started.value);
+          return setOutcome({ tone: "error", text: `${added.error} A feltöltést nem küldtük be; javítsd, és próbáld újra.` });
+        }
+      }
+      setBusy("Beküldés…");
+      const done = await submitDietUploadAction(started.value);
+      if (!done.ok) return setOutcome({ tone: "error", text: done.error });
+      form.reset();
+      setFiles([]);
+      setOutcome({
+        tone: "success",
+        text: "Beküldted. Munkatársunk ellenőrzi; automatikusan nem lesz belőle étrend. Az állapotát lent, a Feltöltéseim között látod.",
+      });
+      router.refresh();
+    } catch {
+      setOutcome({ tone: "error", text: "A feltöltés megszakadt (hálózati hiba vagy túl nagy fájl). Próbáld újra." });
+    } finally {
+      setBusy(null);
+    }
   }
 
   return (
@@ -103,7 +149,7 @@ export function DietUploadForm() {
           </span>
           <p className="mt-5 text-[17px] font-semibold text-ink">Húzd ide az étrended fájljait</p>
           <p className="mt-1.5 max-w-sm type-small text-muted">
-            PDF, Word (DOCX) vagy fotó (JPG, PNG, HEIC) · fájlonként legfeljebb 15 MB, összesen {MAX_FILES} fájl
+            PDF, Word (DOCX) vagy fotó (JPG, PNG, HEIC) · fájlonként legfeljebb 4 MB, összesen {MAX_FILES} fájl
           </p>
           <Button variant="secondary" size="sm" className="mt-5" onClick={() => inputRef.current?.click()}>
             Fájlok kiválasztása
@@ -112,7 +158,7 @@ export function DietUploadForm() {
             ref={inputRef}
             type="file"
             multiple
-            accept={ACCEPT_ATTR}
+            accept={UPLOAD_ACCEPT}
             className="sr-only"
             aria-label="Étrend fájlok kiválasztása"
             onChange={(e) => {
@@ -183,15 +229,18 @@ export function DietUploadForm() {
 
       <div className="flex flex-col gap-4 border-t border-sand-200 pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p className="type-small text-muted">Az étrend egészségügyi adatnak minősül – bizalmasan kezeljük.</p>
-        <Button type="submit" size="lg">
-          Étrend beküldése
+        <Button type="submit" size="lg" disabled={busy !== null} data-upload-submit>
+          {busy ?? "Étrend beküldése"}
         </Button>
       </div>
 
-      {submitted && (
-        <Notice tone="warning" title="A feltöltés még nincs bekötve" className="-mt-1">
-          Az űrlap rendben van, de a fájlok tárolása és feldolgozása a szerveroldal elkészültével lesz elérhető. A
-          kiválasztott fájlok nem hagyták el az eszközödet.
+      {outcome && (
+        <Notice
+          tone={outcome.tone === "success" ? "success" : "warning"}
+          title={outcome.tone === "success" ? "Az étrendet megkaptuk" : "A feltöltés nem sikerült"}
+          className="-mt-1"
+        >
+          <span data-upload-outcome={outcome.tone}>{outcome.text}</span>
         </Notice>
       )}
     </form>

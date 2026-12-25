@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -1214,6 +1215,8 @@ export const notificationEventEnum = pgEnum("notification_event", [
   "uj_rendeles",
   "allergen_problema",
   "visszaterites",
+  // 0028
+  "etrend_feltoltes",
 ]);
 
 /**
@@ -1381,6 +1384,46 @@ export const aiTargetReviewSettings = pgTable("ai_target_review_settings", {
   basis: text("basis").notNull().default(""),
   updatedBy: integer("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
+
+/**
+ * A diet the guest received from their (outside) trainer and uploaded (0028). Never becomes a diet or an approval on
+ * its own: piszkozat → feltoltve → ellenorzes_alatt → rogzitve | elutasitva (or visszavonva by the guest). Written
+ * only through the app_diet_upload_* functions; read by the guest (own) and the admin.
+ */
+export const dietUploads = pgTable("diet_uploads", {
+  id: serial("id").primaryKey(),
+  customerId: integer("customer_id")
+    .notNull()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  trainerName: text("trainer_name").notNull(),
+  trainerEmail: text("trainer_email"),
+  title: text("title"),
+  validFrom: date("valid_from").notNull(),
+  guestNote: text("guest_note"),
+  status: text("status").notNull().default("piszkozat"),
+  reviewNote: text("review_note"),
+  reviewedBy: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  dietId: integer("diet_id").references(() => diets.id, { onDelete: "set null" }),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  createdAt: created(),
+});
+
+/** The files of an upload (0028): PDF, JPEG, PNG, HEIC or DOCX, at most 4 MB each, the type checked by its first bytes. */
+export const dietUploadFiles = pgTable("diet_upload_files", {
+  id: serial("id").primaryKey(),
+  uploadId: integer("upload_id")
+    .notNull()
+    .references(() => dietUploads.id, { onDelete: "cascade" }),
+  fileName: text("file_name").notNull(),
+  mime: text("mime").notNull(),
+  size: integer("size").notNull(),
+  sha256: text("sha256").notNull(),
+  content: bytea("content").notNull(),
+  createdAt: created(),
 });
 
 /** The admin's rule for a guest cancelling their own order (0026). Off until the admin sets a deadline. */

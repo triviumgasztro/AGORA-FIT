@@ -64,7 +64,7 @@ A „Teszt” oszlop: DB = adatbázisos Vitest (PGlite és PostgreSQL 16); U = u
 | Rendeléseim, rendelés részletei | 1 | DB, E2E | |
 | Vendég saját lemondása | 2 | DB, E2E | 2026-12-25 (`docs/vendeg-lemondas.md`): kész, admin-szabály szerint; alapból kikapcsolva. A határidő üzleti döntés. |
 | Értesítések az alkalmazáson belül (postafiók, olvasottnak jelölés) | 1 | DB, E2E | |
-| Edzői étrend feltöltése fájlból | 4 | – | Csak űrlap, a fájl nem kerül feltöltésre. Az automatikus kinyerés nincs kész. |
+| Edzői étrend feltöltése fájlból, admin-ellenőrzéssel | 2 | DB, E2E | 2026-12-25 (`docs/etrend-feltoltes.md`): feltöltés, típusellenőrzés a fájl bájtjai alapján, ellenőrzési sor; soha nem automatikus jóváhagyás. Kell: adatkezelési tájékoztató, megőrzési idő. Automatikus kinyerés (MI) nincs. |
 | Online fizetés | 4 | – | Nincs szolgáltató. A fizetési állapotot az admin állítja kézzel. |
 | PWA (telepíthető, offline oldal) | 2 | E2E | Valódi telefonon nem próbáltam. |
 | Haptikus visszajelzés, csökkentett mozgás | 1 | U, E2E | Emulált iOS/Android. |

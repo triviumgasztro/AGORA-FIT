@@ -24,7 +24,8 @@ export type NotificationEvent =
   | "recept_visszavonva"
   | "uj_rendeles"
   | "allergen_problema"
-  | "visszaterites";
+  | "visszaterites"
+  | "etrend_feltoltes";
 
 export const EVENT_LABEL: Record<NotificationEvent, string> = {
   regisztracio: "Sikeres regisztráció",
@@ -43,6 +44,7 @@ export const EVENT_LABEL: Record<NotificationEvent, string> = {
   uj_rendeles: "Új rendelés",
   allergen_problema: "Allergénprobléma",
   visszaterites: "Visszatérítés",
+  etrend_feltoltes: "Feltöltött étrend",
 };
 
 /** Who an event's message is written for (0022); older rows without `audience` are the guest's. */
@@ -247,5 +249,25 @@ export function renderNotification(event: NotificationEvent, p: Payload): Render
         subject: `Visszatérítés – ${s(p, "orderNumber")}`,
         text: `A(z) ${s(p, "orderNumber")} számú rendelésedhez ${ft(p.amount)} visszatérítés teljesült.` + SIGN,
       };
+    // 0028: no file name, no diet content, no review note in the message – only that something changed.
+    case "etrend_feltoltes": {
+      if (audienceOf(p) === "admin")
+        return {
+          subject: `Új feltöltött étrend ellenőrzésre: ${s(p, "guest")}`,
+          text:
+            `${s(p, "guest")} feltöltötte az edzőjétől kapott étrendjét (${s(p, "fileCount")} fájl). ` +
+            "Ellenőrzésre vár az admin felület Feltöltött étrendek oldalán. Automatikusan nem lesz belőle étrend." +
+            SIGN,
+        };
+      const state: Record<string, string> = {
+        ellenorzes_alatt: "Munkatársunk elkezdte ellenőrizni.",
+        rogzitve: "Munkatársunk ellenőrizte és feldolgozta. Az étrendet a megszokott módon, jóváhagyás után látod.",
+        elutasitva: "Munkatársunk nem tudta feldolgozni. Az okát a fiókodban, az Étrend feltöltése oldalon látod.",
+      };
+      return {
+        subject: "A feltöltött étrended állapota változott",
+        text: `${state[s(p, "status")] ?? "A feltöltött étrended állapota változott."}` + SIGN,
+      };
+    }
   }
 }

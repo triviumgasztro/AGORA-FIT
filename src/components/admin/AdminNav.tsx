@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { PendingIcon } from "@/components/ui/LinkPending";
 import { usePathname } from "next/navigation";
-import { Archive, BadgePercent, Bell, BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, OctagonAlert, Receipt, ScrollText, ShieldCheck, Mail, Sparkles, UserRound, Users } from "lucide-react";
+import { Archive, BadgePercent, Bell, FileUp, BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, OctagonAlert, Receipt, ScrollText, ShieldCheck, Mail, Sparkles, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const ADMIN_NAV = [
@@ -18,6 +18,7 @@ export const ADMIN_NAV = [
   { href: "/admin/kedvezmenyek", label: "Kedvezmények", icon: BadgePercent },
   { href: "/admin/edzok", label: "Edzők és kuponok", icon: UserRound },
   { href: "/admin/vendegek", label: "Vendégek", icon: Users },
+  { href: "/admin/etrend-feltoltesek", label: "Feltöltött étrendek", icon: FileUp },
   { href: "/admin/mi-etrendek", label: "MI-étrendek", icon: Sparkles },
   { href: "/admin/tajekoztato", label: "Kockázati tájékoztató", icon: FileWarning },
   { href: "/admin/postafiok", label: "Postafiók", icon: Bell },
