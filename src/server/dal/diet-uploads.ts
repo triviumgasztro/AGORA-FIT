@@ -46,7 +46,7 @@ export interface UploadRow {
   files: UploadFileInfo[];
 }
 
-const guestWrite = async <T>(db: Database, user: AuthUser, fn: (tx: Tx) => Promise<Result<T>>): Promise<Result<T>> => {
+const write = async <T>(db: Database, user: AuthUser, fn: (tx: Tx) => Promise<Result<T>>): Promise<Result<T>> => {
   assertRole(user, "ugyfel");
   try {
     return await withContext(db, contextOf(user), fn);
@@ -104,7 +104,7 @@ export function startMyDietUpload(db: Database, user: AuthUser, input: UploadSta
   if (input.title.trim().length > 120) return Promise.resolve(fail("Az étrend megnevezése legfeljebb 120 karakter lehet."));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.validFrom) || Number.isNaN(Date.parse(input.validFrom))) return Promise.resolve(fail("Add meg, mikortól érvényes az étrend."));
   if (input.note.trim().length > 1000) return Promise.resolve(fail("A megjegyzés legfeljebb 1000 karakter lehet."));
-  return guestWrite(db, user, async (tx) => {
+  return write(db, user, async (tx) => {
     const r = await tx.execute(sql`select app_diet_upload_start(${trainer}, ${email}, ${input.title.trim()}, ${input.validFrom}::date, ${input.note.trim()}) as id`);
     return ok(Number((r.rows[0] as { id: number }).id));
   });
@@ -117,21 +117,21 @@ export function addMyDietUploadFile(db: Database, user: AuthUser, uploadId: numb
   const fileName = safeFileName(name);
   const mime = detectUploadType(bytes, fileName);
   if (!mime) return Promise.resolve(fail(`A(z) „${fileName}” nem PDF, JPG, PNG, HEIC vagy DOCX fájl (a tartalma alapján).`));
-  return guestWrite(db, user, async (tx) => {
+  return write(db, user, async (tx) => {
     const r = await tx.execute(sql`select app_diet_upload_add_file(${uploadId}, ${fileName}, ${mime}, ${Buffer.from(bytes)}::bytea) as id`);
     return ok(Number((r.rows[0] as { id: number }).id));
   });
 }
 
 export function submitMyDietUpload(db: Database, user: AuthUser, uploadId: number): Promise<Result<undefined>> {
-  return guestWrite(db, user, async (tx) => {
+  return write(db, user, async (tx) => {
     await tx.execute(sql`select app_diet_upload_submit(${uploadId})`);
     return ok(undefined);
   });
 }
 
 export function withdrawMyDietUpload(db: Database, user: AuthUser, uploadId: number): Promise<Result<undefined>> {
-  return guestWrite(db, user, async (tx) => {
+  return write(db, user, async (tx) => {
     await tx.execute(sql`select app_diet_upload_withdraw(${uploadId})`);
     return ok(undefined);
   });

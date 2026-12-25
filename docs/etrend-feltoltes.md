@@ -72,6 +72,9 @@ legrégebben beküldöttet, alatta a lezártakat. Egy feltöltésnél ezt teheti
 | Edző | nem | nem | nem (nincs jog a táblára) | nem |
 | Konyha | nem | nem | nem (nincs jog a táblára) | nem |
 
+- A vendég sorszintű szabályai (0030 óta) a 0024-es konvenció szerint az `agora_trainer`-re is vonatkoznak. Ettől az
+  edző nem lát semmit: a táblákra nincs joga, és a feltétel csak a vendég saját sorait engedi. Ezt a
+  `trainer-db-role` és a `diet-uploads` teszt is ellenőrzi.
 - Közvetlen írás (INSERT, UPDATE, DELETE) **senkinek** nincs, csak a `app_diet_upload_*` függvényeken át. Törlés
   egyáltalán nincs. A megőrzés a megőrzési szabályokhoz tartozik, automatikus törlés nélkül.
 - Minden lépés naplózva van (`audit_log`, entitás `diet_uploads`), a fájl tartalma nélkül.
