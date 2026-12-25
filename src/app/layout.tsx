@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { Fraunces, Geist } from "next/font/google";
 import { InteractionLayer } from "@/components/app/InteractionLayer";
 import { ServiceWorker } from "@/components/app/ServiceWorker";
@@ -38,7 +39,10 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page is rendered per request: the script policy's nonce is new each time (src/proxy.ts, src/lib/csp.ts),
+  // and a page built in advance would carry scripts without it.
+  await connection();
   return (
     <html lang="hu" className={`${fraunces.variable} ${geist.variable} antialiased`}>
       <body className="min-h-dvh">

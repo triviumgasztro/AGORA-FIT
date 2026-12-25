@@ -120,7 +120,7 @@ A „Teszt” oszlop: DB = adatbázisos Vitest (PGlite és PostgreSQL 16); U = u
 | NTAK | 4 | Döntés kell, hogy érinti-e a szolgáltatást. |
 | Készletkezelés | 4 | |
 | Biztonsági fejlécek (clickjacking, MIME, Referrer, Permissions-Policy) | 1 | 2026-12-22. |
-| Teljes, nonce-alapú script-CSP | 4 | Nyitott technikai tétel. |
+| Teljes, nonce-alapú script-CSP | 1 | 2026-12-25 (`docs/csp.md`). A stílusnál tudatos kivétel az `unsafe-inline`. |
 | Mentés, hibafigyelés, riasztás | 4 | Éles infrastruktúra része. |
 
 ---
@@ -180,8 +180,8 @@ kérés frissen olvassa. A gyorsulást párhuzamos olvasás és összevont leké
 
 ### 3.1 Javítandó vagy ellenőrizendő (technikai)
 
-- **Teljes script-CSP nincs.** Csak a beágyazás, a `base-uri`, a `form-action` és az `object-src` tiltott. A nonce-alapú
-  CSP külön munka, a Next.js renderelését érinti.
+- ~~Teljes script-CSP nincs.~~ **Javítva 2026-12-25:** nonce-alapú script-CSP minden oldalon (`docs/csp.md`), E2E-vel
+  (befecskendezett script nem fut, a szerepkörök képernyőin nincs CSP-sértés).
 - ~~Az edző adatbázis-szerepköre technikailag olvashatja a rendelés fizetési állapotát.~~ **Javítva 2026-12-25:**
   saját `agora_trainer` szerepkör (0024), közvetlen SQL-teszttel (`trainer-db-role.test.ts`).
 - **Valódi eszközön nem próbáltam** (iPhone, Android, nyomtató). A próbaüzem része.
@@ -231,7 +231,7 @@ Ez technikai felsorolás, nem jogi megfelelőségi nyilatkozat.
 
 ### Hiány vagy döntés
 
-- teljes script-CSP;
+- ~~teljes script-CSP~~ (kész, 2026-12-25);
 - automatikus adattörlés a megőrzési idő után;
 - adatkérés és adattörlés a vendég saját kérésére (felület nincs, kézzel kell);
 - adatfeldolgozói szerződések (hosting, adatbázis, majd e-mail- és fizetési szolgáltató);
