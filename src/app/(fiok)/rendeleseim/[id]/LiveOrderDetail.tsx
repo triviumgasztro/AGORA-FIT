@@ -9,6 +9,7 @@ import { formatDateRange, formatDateShort, formatFt } from "@/lib/format";
 import { FULFILMENT_LABEL, ITEM_STATUS_LABEL, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from "@/lib/order-labels";
 import { cn } from "@/lib/cn";
 import type { MyOrderDetail } from "@/server/dal/orders";
+import { CancelOrder } from "./CancelOrder";
 
 const dateTime = new Intl.DateTimeFormat("hu-HU", { year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Budapest" });
 
@@ -113,6 +114,8 @@ export function LiveOrderDetail({ order, justPlaced }: { order: MyOrderDetail; j
         </div>
       </dl>
       <p className="type-small mt-2 text-muted">Bruttó árak, a rendelés pillanatában érvényes árazás szerint rögzítve.</p>
+
+      <CancelOrder number={order.number} check={order.cancel} />
 
       <div className="mt-8 flex flex-wrap gap-3">
         <ButtonLink href="/rendeleseim" variant="secondary">

@@ -284,6 +284,18 @@ const OPS: Record<string, Op> = {
   // orders
   "order.status": async (db, user, d) => saved(await R.setOrderStatus(db, user, id(d), str(d, "to"), str(d, "note")), "Az állapot mentve és naplózva."),
   "order.cancel": async (db, user, d) => saved(await R.cancelOrder(db, user, id(d), str(d, "reason")), "A rendelés lemondva; a tételei nem kerülnek gyártásba."),
+  // the guest's own cancellation (0026): the database requires the deadline to switch it on, and a basis
+  "order.guestCancel": async (db, user, d) =>
+    saved(
+      await R.setGuestCancelSettings(db, user, {
+        enabled: bool(d, "enabled"),
+        minDaysBefore: optInt(d, "minDaysBefore"),
+        allowConfirmed: bool(d, "allowConfirmed"),
+        allowPaid: bool(d, "allowPaid"),
+        basis: str(d, "basis"),
+      }),
+      "A lemondási szabály mentve és naplózva.",
+    ),
   "order.payment": async (db, user, d) => saved(await R.setPaymentStatus(db, user, id(d), str(d, "to"), str(d, "note")), "A fizetési állapot rögzítve."),
   // held order lines (0018, 0019): the database decides whether a release is allowed
   "hold.release": async (db, user, d) => saved(await H.releaseHeldItem(db, user, id(d), str(d, "note")), "A tétel feloldva: visszakerült a konyhai gyártásba."),

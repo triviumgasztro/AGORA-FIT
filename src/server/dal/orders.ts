@@ -916,6 +916,8 @@ export function getMyOrderDetail(db: Database, user: AuthUser, number: string) {
       .select({ label: t.orderDiscounts.label, kind: t.orderDiscounts.kind, value: t.orderDiscounts.value, amount: t.orderDiscounts.amount })
       .from(t.orderDiscounts)
       .where(eq(t.orderDiscounts.orderId, o.id));
+    // Whether the guest may cancel it now, by the admin's rule (0026). Asked of the database, which decides again.
+    const [chk] = (await tx.execute(sql`select app_my_order_cancel_check(${o.id}) as c`)).rows as { c: CancelCheck }[];
     const ids = [...new Set(items.flatMap((i) => i.snapshot.map((s) => s.ingredientId).filter((x): x is number => typeof x === "number")))];
     const names = ids.length
       ? new Map((await tx.select({ id: t.ingredients.id, name: t.ingredients.name }).from(t.ingredients).where(inArray(t.ingredients.id, ids))).map((r) => [r.id, r.name]))
@@ -930,9 +932,46 @@ export function getMyOrderDetail(db: Database, user: AuthUser, number: string) {
           portion: snapshot.map((s) => `${(s.ingredientId && names.get(s.ingredientId)) || s.ingredient} ${s.amount} ${s.unit}`).join(", "),
         })),
       discounts,
+      cancel: chk?.c ?? { allowed: false, code: "nincs" as const },
     };
   });
 }
 
 export type MyOrderDetail = NonNullable<Awaited<ReturnType<typeof getMyOrderDetail>>>;
+
+/** The database's answer on a guest's own cancellation (app_my_order_cancel_check, 0026). */
+export interface CancelCheck {
+  allowed: boolean;
+  code: null | "kikapcsolva" | "nincs" | "allapot" | "visszaigazolt" | "fizetett" | "hatarido";
+  minDays?: number;
+  /** The last day the guest can cancel this order themselves. */
+  lastDay?: string | null;
+}
+
+/**
+ * The guest cancels their own order, if the admin's rule allows it (0026). The database checks the rule, the owner
+ * and the deadline again, keeps the prices, cancels the lines, logs it and notifies; a paid order waits for a refund.
+ */
+export async function cancelMyOrder(
+  db: Database,
+  user: AuthUser,
+  number: string,
+  reason: string,
+): Promise<{ ok: true; paymentStatus: string } | { ok: false; error: string }> {
+  try {
+    return await run(db, user, async (tx, customerId) => {
+      const [o] = await tx
+        .select({ id: t.orders.id })
+        .from(t.orders)
+        .where(and(eq(t.orders.customerId, customerId), eq(t.orders.number, number)));
+      if (!o) return { ok: false as const, error: "Nincs ilyen rendelésed." };
+      const [r] = (await tx.execute(sql`select app_my_order_cancel(${o.id}, ${reason.slice(0, 300)}) as p`)).rows as { p: string }[];
+      return { ok: true as const, paymentStatus: r.p };
+    });
+  } catch (e) {
+    const message = refusal(e);
+    if (message) return { ok: false, error: message };
+    throw e;
+  }
+}
 

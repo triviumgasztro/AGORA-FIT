@@ -1383,6 +1383,18 @@ export const aiTargetReviewSettings = pgTable("ai_target_review_settings", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** The admin's rule for a guest cancelling their own order (0026). Off until the admin sets a deadline. */
+export const guestCancellationSettings = pgTable("guest_cancellation_settings", {
+  id: integer("id").primaryKey().default(1),
+  enabled: boolean("enabled").notNull().default(false),
+  minDaysBefore: integer("min_days_before"),
+  allowConfirmed: boolean("allow_confirmed").notNull().default(false),
+  allowPaid: boolean("allow_paid").notNull().default(false),
+  basis: text("basis").notNull().default(""),
+  updatedBy: integer("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const retentionPolicies = pgTable("retention_policies", {
   kind: text("kind")
     .$type<"audit_log" | "order_status_history" | "notifications" | "sessions" | "password_resets" | "ai_generations">()

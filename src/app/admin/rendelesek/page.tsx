@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Badge, Input, PageTitle, Select, Table } from "@/components/admin/fields";
+import { Badge, Check, Input, PageTitle, Select, Table } from "@/components/admin/fields";
+import { AdminForm } from "@/components/admin/AdminForm";
 import { buttonStyle } from "@/components/admin/button-style";
 import { liveAdmin } from "@/server/auth/session";
-import { listOrders, ORDER_STATUSES, parseOrderFilter } from "@/server/dal/admin-orders";
+import { getGuestCancelSettings, listOrders, ORDER_STATUSES, parseOrderFilter, type GuestCancelSettings } from "@/server/dal/admin-orders";
 import { day, huf } from "@/lib/admin-labels";
 import { FULFILMENT_LABEL, ORDER_STATUS_LABEL, ORDER_STATUS_TONE, PAYMENT_STATUS_LABEL } from "@/lib/order-labels";
 import { cn } from "@/lib/cn";
@@ -18,7 +19,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const { db, user } = await liveAdmin();
   const params = await searchParams;
   const filter = parseOrderFilter(params);
-  const { rows, counts } = await listOrders(db, user, filter);
+  const [{ rows, counts }, cancelRule] = await Promise.all([listOrders(db, user, filter), getGuestCancelSettings(db, user)]);
   const filtered = Boolean(filter.q || filter.from || filter.to || filter.status);
   const chip = (status: string | null, label: string, n?: number) => {
     const qs = new URLSearchParams();
@@ -47,6 +48,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageTitle eyebrow="Rendeléskezelés" title="Rendelések" />
+      <GuestCancelRule rule={cancelRule} />
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2" data-order-filter>
         <Input label="Vendég vagy rendelésszám" name="q" defaultValue={filter.q ?? ""} placeholder="név, e-mail, telefon, AF-…" className="w-64" />
         <Select
@@ -119,5 +121,51 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         ))}
       </Table>
     </>
+  );
+}
+
+/**
+ * The rule for a guest cancelling their own order (0026). Off until an admin switches it on with a deadline; the
+ * values come from the business (e.g. the terms and conditions), not from the system. Every change is logged.
+ */
+function GuestCancelRule({ rule }: { rule: GuestCancelSettings }) {
+  const summary = rule.enabled
+    ? `bekapcsolva – legkésőbb ${rule.minDaysBefore} nappal az első kiszállítási nap előtt` +
+      `${rule.allowConfirmed ? ", visszaigazolt rendelésnél is" : ""}${rule.allowPaid ? ", kifizetett rendelésnél is" : ""}`
+    : "kikapcsolva (csak az admin mondhat le)";
+  return (
+    <details className="mb-5 rounded-[var(--radius-control)] border border-sand-200 bg-white px-4 py-3" data-guest-cancel-rule={rule.enabled ? "be" : "ki"}>
+      <summary className="cursor-pointer text-[13.5px] font-medium text-ink">
+        Vendég általi lemondás: <span className={rule.enabled ? "text-forest-800" : "text-muted"}>{summary}</span>
+      </summary>
+      <div className="mt-3 max-w-3xl text-[13.5px] text-ink-soft">
+        <p>
+          Bekapcsolva a vendég a saját rendelését a Rendeléseim oldalon egészében lemondhatja, ha még nem került a konyhára (leadva, illetve
+          engedéllyel visszaigazolva), és egyik napja sem esik a határidőn belülre. A határidőt a rendszer nem javasolja: az ÁSZF szerint
+          add meg. Az árak nem változnak; kifizetett rendelés lemondásakor a rendelés visszatérítésre vár (pénz nem mozdul).
+        </p>
+        {rule.basis && (
+          <p className="mt-1 text-[12.5px] text-muted">
+            Utolsó módosítás alapja: „{rule.basis}”{rule.updatedBy ? ` · ${rule.updatedBy}` : ""} · {day(rule.updatedAt)}
+          </p>
+        )}
+        <AdminForm op="order.guestCancel" layout="inline" submitLabel="Szabály mentése" variant="secondary" className="mt-3">
+          <Check label="Vendég általi lemondás bekapcsolva" name="enabled" defaultChecked={rule.enabled} />
+          <Input
+            label="Határidő: legalább ennyi nappal az első kiszállítási nap előtt"
+            name="minDaysBefore"
+            type="number"
+            min={0}
+            max={60}
+            step={1}
+            defaultValue={rule.minDaysBefore ?? ""}
+            className="w-80"
+          />
+          <Check label="Visszaigazolt rendelésnél is" name="allowConfirmed" defaultChecked={rule.allowConfirmed} />
+          <Check label="Kifizetett rendelésnél is (visszatérítésre vár)" name="allowPaid" defaultChecked={rule.allowPaid} />
+          <Input label="A szabály alapja (kötelező, pl. ÁSZF pont)" name="basis" required maxLength={450} className="w-72" />
+        </AdminForm>
+      </div>
+    </details>
   );
 }

@@ -32,7 +32,7 @@ const base = {
 const AUDIENCES: Partial<Record<NotificationEvent, string[]>> = {
   tetel_visszatartva: ["vendeg", "konyha"],
   tetel_feloldva: ["vendeg", "konyha"],
-  rendeles_lemondva: ["vendeg", "konyha"],
+  rendeles_lemondva: ["vendeg", "konyha", "admin"],
   edzo_hozzarendelve: ["vendeg", "edzo"],
   recept_visszavonva: ["vendeg", "edzo"],
   uj_rendeles: ["admin"],
@@ -63,6 +63,10 @@ describe("notification texts", () => {
     expect(renderNotification("edzo_hozzarendelve", { ...base, audience: "edzo" }).subject).toMatch(/Teszt Elek/);
     expect(renderNotification("recept_visszavonva", { ...base, audience: "edzo" }).text).toMatch(/Alapétrend \(Teszt Elek\)/);
     expect(renderNotification("visszaterites", base).text).toMatch(/2[\s ]?290/);
+    // The guest's own cancellation (0026): the admins are told, with the refund when it was paid.
+    const admin = renderNotification("rendeles_lemondva", { ...base, audience: "admin", payment: "visszateritesre_var" });
+    expect(admin.subject).toMatch(/vendég lemondta/);
+    expect(admin.text).toMatch(/Teszt Elek[\s\S]*visszatérítésre vár/);
     // Older rows without an audience are the guest's.
     expect(audienceOf({})).toBe("vendeg");
     expect(audienceOf({ audience: "valami" })).toBe("vendeg");

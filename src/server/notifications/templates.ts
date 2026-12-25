@@ -103,6 +103,15 @@ export function renderNotification(event: NotificationEvent, p: Payload): Render
           SIGN,
       };
     case "rendeles_lemondva":
+      if (audienceOf(p) === "admin")
+        return {
+          subject: `A vendég lemondta: ${s(p, "orderNumber")}`,
+          text:
+            `${s(p, "guest")} a beállított lemondási szabály szerint maga mondta le a(z) ${s(p, "orderNumber")} számú rendelését (${range(p)}, ${ft(p.total)}). ` +
+            (s(p, "payment") === "visszateritesre_var" ? "A rendelés ki volt fizetve: visszatérítésre vár (Visszatérítések oldal). " : "") +
+            "Az ok és az előzmény a rendelés oldalán látható." +
+            STAFF_SIGN,
+        };
       if (audienceOf(p) === "konyha")
         return {
           subject: `Lemondott rendelés – ne készítsd el: ${s(p, "orderNumber")}`,

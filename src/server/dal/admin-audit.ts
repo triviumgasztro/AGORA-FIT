@@ -22,6 +22,10 @@ export const AUDIT_TARGETS = {
   rendeles: { label: "Rendelés", entities: ["orders", "order_items"] },
   vendeg: { label: "Vendég", entities: ["customers", "customer_allergies"] },
   fiok: { label: "Fiók", entities: ["users"] },
+  beallitas: {
+    label: "Szabályok, beállítások",
+    entities: ["guest_cancellation_settings", "ai_target_review_settings", "ai_profiles", "discount_rules", "retention_policies"],
+  },
 } as const;
 export type AuditTarget = keyof typeof AUDIT_TARGETS;
 
@@ -49,6 +53,12 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   visszaterites_teljesitve: "Visszatérítés teljesítve",
   visszaterites_elvetve: "Visszatérítés elvetve",
   megorzes_beallitas: "Megőrzési idő beállítása",
+  // 0025–0026 (2026-12-25)
+  mi_celertek_jovahagyva: "MI-célérték jóváhagyva (szakmai ellenőrzés)",
+  mi_celertek_elutasitva: "MI-célérték elutasítva (szakmai ellenőrzés)",
+  mi_celertek_tartomany: "MI-célértékek automatikus tartománya",
+  lemondasi_szabaly: "Vendég általi lemondás szabálya",
+  rendeles_lemondva_vendeg: "Rendelés lemondva a vendég által",
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
@@ -65,6 +75,9 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   customer_allergies: "vendég allergiái",
   users: "fiók",
   retention_policies: "megőrzési szabály",
+  ai_profiles: "MI-kérdőív célértékei",
+  ai_target_review_settings: "MI-célérték tartomány",
+  guest_cancellation_settings: "lemondási szabály",
 };
 
 export interface AuditFilter {

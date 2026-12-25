@@ -441,6 +441,47 @@ export function cancelOrder(db: Database, user: AuthUser, id: number, reason: st
   });
 }
 
+/* ------------------------------------------------------------ the guest's own cancellation (0026) */
+
+export interface GuestCancelSettings {
+  enabled: boolean;
+  minDaysBefore: number | null;
+  allowConfirmed: boolean;
+  allowPaid: boolean;
+  basis: string;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+
+/** The rule for a guest cancelling their own order. Off, with no deadline, until an admin sets one. */
+export function getGuestCancelSettings(db: Database, user: AuthUser): Promise<GuestCancelSettings> {
+  return adminRead(db, user, async (tx) => {
+    const [s] = (
+      await tx.execute(sql`
+        select s.enabled, s.min_days_before as "minDaysBefore", s.allow_confirmed as "allowConfirmed", s.allow_paid as "allowPaid",
+               s.basis, s.updated_at as "updatedAt", nullif(btrim(coalesce(u.last_name, '') || ' ' || coalesce(u.first_name, '')), '') as "updatedBy"
+        from guest_cancellation_settings s left join users u on u.id = s.updated_by where s.id = 1`)
+    ).rows as unknown as (Omit<GuestCancelSettings, "updatedAt"> & { updatedAt: Date | string })[];
+    return s
+      ? { ...s, minDaysBefore: s.minDaysBefore === null ? null : Number(s.minDaysBefore), updatedAt: new Date(s.updatedAt).toISOString() }
+      : { enabled: false, minDaysBefore: null, allowConfirmed: false, allowPaid: false, basis: "", updatedAt: new Date(0).toISOString(), updatedBy: null };
+  });
+}
+
+/** Sets the rule. The database requires the deadline for switching it on and a basis for every change, and logs it. */
+export function setGuestCancelSettings(
+  db: Database,
+  user: AuthUser,
+  v: { enabled: boolean; minDaysBefore: number | null; allowConfirmed: boolean; allowPaid: boolean; basis: string },
+): Promise<Result<undefined>> {
+  return adminWrite(db, user, async (tx) => {
+    await tx.execute(
+      sql`select app_guest_cancel_settings_set(${v.enabled}, ${v.minDaysBefore}, ${v.allowConfirmed}, ${v.allowPaid}, ${v.basis.trim().slice(0, 450)})`,
+    );
+    return ok(undefined);
+  });
+}
+
 /** Records a payment state by hand: received (e.g. cash on pick-up) or refunded. Nothing is charged or paid out here. */
 export function setPaymentStatus(db: Database, user: AuthUser, id: number, to: string, note = ""): Promise<Result<PaymentStatus>> {
   if (!(t.paymentStatusEnum.enumValues as readonly string[]).includes(to)) return Promise.resolve(fail("Ismeretlen fizetési állapot."));
