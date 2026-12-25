@@ -62,7 +62,7 @@ A „Teszt” oszlop: DB = adatbázisos Vitest (PGlite és PostgreSQL 16); U = u
 | Ma és Hét nézet, étel részletei, nyomokban-figyelmeztetés | 1 | DB, E2E | |
 | Rendelés: naptár, 2 napos határidő, 4 hetes ablak, részleges nap, több egymást követő étrend, 2000 Ft-os minimum, csomagolás, kiszállítás vagy átvétel, kupon | 1 | DB, E2E | Az átvételi cím helyőrző (`src/data/ordering.ts`). |
 | Rendeléseim, rendelés részletei | 1 | DB, E2E | |
-| Vendég saját lemondása | 4 | – | Jelenleg az admin mondja le. Üzleti döntés kell a lemondási határidőről. |
+| Vendég saját lemondása | 2 | DB, E2E | 2026-12-25 (`docs/vendeg-lemondas.md`): kész, admin-szabály szerint; alapból kikapcsolva. A határidő üzleti döntés. |
 | Értesítések az alkalmazáson belül (postafiók, olvasottnak jelölés) | 1 | DB, E2E | |
 | Edzői étrend feltöltése fájlból | 4 | – | Csak űrlap, a fájl nem kerül feltöltésre. Az automatikus kinyerés nincs kész. |
 | Online fizetés | 4 | – | Nincs szolgáltató. A fizetési állapotot az admin állítja kézzel. |
@@ -89,7 +89,7 @@ A „Teszt” oszlop: DB = adatbázisos Vitest (PGlite és PostgreSQL 16); U = u
 | Súlyos allergiára alkalmasság felmérése (két különböző admin) | 1 | DB, E2E | |
 | Kínálatok (MI-kínálat, edzői kínálat), ár recept szerint | 1 | DB, E2E | |
 | Árazás: mintaár vagy alapanyag-alapú, díjak, minimum rendelési érték, verziózva | 1 | DB, E2E | Az ÁFA-kulcs nincs megadva. |
-| Kedvezményszabályok (előre fizetett 10%) szerkesztése | 4 | – | A szabály adatbázisban van, felület nincs hozzá. |
+| Kedvezményszabályok szerkesztése, kombinálhatóság, új kupon | 1 | DB, E2E | 2026-12-25 (`docs/kedvezmenyek-admin.md`). D8 (nincs halmozás) adatbázis-szinten is marad; minden változás naplózva. |
 | Rendelések: állapot, lemondás, fizetési állapot kézzel | 1 | DB, E2E | A leadott rendelés árai 2026-12-22 óta adatbázis-szinten rögzítettek. |
 | Tétel cseréje másik jóváhagyott ételre, árkülönbözet rögzítése | 1 | DB, E2E | A különbözet csak rögzítve van, nincs elszámolva. |
 | Részleges visszatérítés előkészítése és lezárása | 1 | DB, E2E | Kézi folyamat, pénz nem mozdul. |
@@ -285,8 +285,10 @@ Ez technikai felsorolás, nem jogi megfelelőségi nyilatkozat.
 
 1. Felső kalóriakorlát az MI-tervezőben (most 6880 kcal is lehetséges).
 2. A csere árkülönbözetének elszámolása.
-3. A vendég saját lemondásának határideje és módja.
-4. A kedvezményszabályok szerkesztése felületről vagy továbbra is csak adatbázisból.
+3. A vendég saját lemondásának határideje és módja. A funkció kész, alapból kikapcsolva; a határidőt az admin állítja be
+   (`docs/vendeg-lemondas.md`).
+4. ~~A kedvezményszabályok szerkesztése felületről vagy továbbra is csak adatbázisból.~~ A felület kész (2026-12-25). Döntés kell
+   arról, legyenek-e induláskor általános kuponok vagy napi kedvezmények, és a halmozás (D8) későbbi engedélyezéséről.
 5. Megőrzési idők és az automatikus törlés.
 6. Fizetési, számlázó és e-mail-szolgáltató.
 

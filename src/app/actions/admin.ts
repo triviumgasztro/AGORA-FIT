@@ -16,6 +16,7 @@ import * as N from "@/server/dal/notifications";
 import * as V from "@/server/dal/admin-refunds";
 import * as M from "@/server/dal/admin-retention";
 import * as AI from "@/server/dal/admin-ai";
+import * as D from "@/server/dal/admin-discounts";
 import { scheduleDelivery } from "@/server/notifications/schedule";
 
 /*
@@ -53,6 +54,20 @@ const int = (d: FormData, k: string) => {
 };
 const optInt = (d: FormData, k: string) => (str(d, k).trim() === "" ? null : int(d, k));
 const bool = (d: FormData, k: string) => d.get(k) === "on" || d.get(k) === "true";
+const discountInput = (d: FormData): D.DiscountRuleInput => ({
+  label: str(d, "label"),
+  amount: num(d, "amount"),
+  active: bool(d, "active"),
+  validFrom: str(d, "validFrom") || null,
+  validTo: str(d, "validTo") || null,
+  priority: str(d, "priority").trim() === "" ? 50 : int(d, "priority"),
+  maxUses: optInt(d, "maxUses"),
+  maxUsesPerCustomer: optInt(d, "maxUsesPerCustomer"),
+  minBasket: optInt(d, "minBasket"),
+  minDaysPerWeek: optInt(d, "minDaysPerWeek"),
+  minMealsPerDay: optInt(d, "minMealsPerDay"),
+  combinableWith: d.getAll("combinableWith").filter((v): v is string => typeof v === "string"),
+});
 const id = (d: FormData, k = "id") => {
   const n = Number(str(d, k));
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -345,6 +360,21 @@ const OPS: Record<string, Op> = {
     saved(
       await AI.decideAiTargets(db, user, int(d, "customerId"), str(d, "decision") === "jovahagy", str(d, "basis")),
       str(d, "decision") === "jovahagy" ? "A célértéket jóváhagytad; a vendég tervezhet." : "A célértéket elutasítottad; a vendég nem tervezhet vele.",
+    ),
+  // discount rules (0027): the database logs every change with the basis; D8 (no stacking) stays
+  "discount.update": async (db, user, d) => saved(await D.updateDiscountRule(db, user, id(d), discountInput(d), str(d, "basis")), "A kedvezményszabály mentve és naplózva; csak az új rendelésekre hat."),
+  "discount.create": async (db, user, d) =>
+    saved(
+      await D.createDiscountRule(
+        db,
+        user,
+        str(d, "type") as "kupon" | "napi",
+        str(d, "kind") as "szazalek" | "fix",
+        str(d, "code") || null,
+        discountInput(d),
+        str(d, "basis"),
+      ),
+      "Az új kedvezményszabály létrejött és naplózva.",
     ),
   // pricing and risk notice
   "pricing.create": async (db, user, d) =>
