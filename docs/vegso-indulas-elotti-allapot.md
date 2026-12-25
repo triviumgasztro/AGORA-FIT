@@ -195,7 +195,9 @@ kérés frissen olvassa. A gyorsulást párhuzamos olvasás és összevont leké
 - **Szinten tartás célnál** a demó ételek fehérjében túl gazdagok, a cél gyakran +11–44%-kal túllépi a fehérjét.
   Ilyenkor a tervező nem ad étrendet.
 - **A képlet felső értéke:** 230 cm, 211 kg, nagyon aktív, izomépítés esetén 6880 kcal. A képletet nem módosítottam.
-  Felső korlátról az AGORA-nak vagy dietetikusnak kell döntenie.
+  **2026-12-25 (0025):** ilyen cél már nem fogadódik el automatikusan. Amíg dietetikus nem rögzít elfogadható
+  tartományt, minden MI-cél admin-ellenőrzésre vár (`docs/ai-etrendtervezes.md`). A tartományról az AGORA-nak vagy
+  dietetikusnak kell döntenie.
 - **Az ételcsere árkülönbözete csak rögzítve van.** Elszámolás (pótdíj vagy jóváírás) üzleti döntés.
 
 ---
@@ -232,7 +234,8 @@ Ez technikai felsorolás, nem jogi megfelelőségi nyilatkozat.
 ### Hiány vagy döntés
 
 - ~~teljes script-CSP~~ (kész, 2026-12-25);
-- automatikus adattörlés a megőrzési idő után;
+- automatikus adattörlés a megőrzési idő után (szándékosan nincs; a szabályok rögzíthetők, próbafuttatás van,
+  `docs/adatmegorzes.md`);
 - adatkérés és adattörlés a vendég saját kérésére (felület nincs, kézzel kell);
 - adatfeldolgozói szerződések (hosting, adatbázis, majd e-mail- és fizetési szolgáltató);
 - adatkezelési tájékoztató.
@@ -283,14 +286,17 @@ Ez technikai felsorolás, nem jogi megfelelőségi nyilatkozat.
 
 ## 8. Döntést igényel (nem találtam ki szabályt)
 
-1. Felső kalóriakorlát az MI-tervezőben (most 6880 kcal is lehetséges).
+1. Az automatikusan elfogadható napi energiatartomány az MI-tervezőben. Amíg nincs, minden cél admin-ellenőrzésre
+   vár (0025); a 6880 kcal-os eset nem fogadódik el automatikusan.
 2. A csere árkülönbözetének elszámolása.
 3. A vendég saját lemondásának határideje és módja. A funkció kész, alapból kikapcsolva; a határidőt az admin állítja be
    (`docs/vendeg-lemondas.md`).
 4. ~~A kedvezményszabályok szerkesztése felületről vagy továbbra is csak adatbázisból.~~ A felület kész (2026-12-25). Döntés kell
    arról, legyenek-e induláskor általános kuponok vagy napi kedvezmények, és a halmozás (D8) későbbi engedélyezéséről.
-5. Megőrzési idők és az automatikus törlés.
+5. Megőrzési idők és művelet (törlés vagy anonimizálás) adatkörönként. A felület kész, a rendszer nem töröl
+   (`docs/adatmegorzes.md`).
 6. Fizetési, számlázó és e-mail-szolgáltató.
+7. Étrendfájl-feltöltés: adatkezelési szöveg, az AGORA-edző hozzáférése, víruskeresés (`docs/etrend-feltoltes.md`).
 
 ## 9. Próbaüzem
 
@@ -312,7 +318,16 @@ Az indulás **nem javasolt**, amíg az alábbiak nem teljesülnek:
 6. Sikeres próbaüzem valódi eszközökön, a forgatókönyv minden lépésével.
 7. A teljes tesztcsomag zöld a kiadandó commiton.
 
-## 11. Ellenőrzések ebben a körben (2026-12-22, a `c6ffc1a` utáni kódon)
+## 11. Ellenőrzések
+
+A 2026-12-25-i kör eredményei külön dokumentumban vannak:
+- [regresszio-2026-12-25.md](regresszio-2026-12-25.md);
+- végleges ellenőrzőlista (mi alkalmas próbaüzemre, és mi akadályozza az éles indulást):
+  [technikai-ellenorzolista.md](technikai-ellenorzolista.md).
+
+Az alábbi táblázat az előző kör (2026-12-22) eredménye.
+
+### 2026-12-22, a `c6ffc1a` utáni kódon
 
 | Ellenőrzés | Eredmény |
 | --- | --- |

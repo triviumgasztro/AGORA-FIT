@@ -112,6 +112,32 @@ A hibákat egy közös táblázatba kell gyűjteni (súlyosság: blokkoló, font
 2. A rendeléseinél nincs cím és fizetési adat.
 3. Egy recept visszavonása után (admin) az edző értesítést kap.
 
+## 6b. A 2026-12-25-i kör funkciói
+
+1. **MI-célérték ellenőrzése:**
+   - B vendég kérdőívében az aktivitási szint legyen magasabb, mint amit a válaszai alátámasztanak;
+   - a vendég „szakmai ellenőrzésre vár” üzenetet lát, és nem tervezhet;
+   - az admin a `/admin/mi-etrendek` oldalon látja a levezetést, és indoklással jóváhagyja vagy elutasítja;
+   - az automatikusan elfogadható tartományt csak dietetikus döntése után szabad beállítani.
+2. **Vendég saját lemondása:**
+   - alapból ki van kapcsolva; az admin a `/admin/rendelesek` oldalon beállíthat egy **próbaszabályt**;
+   - a valós határidő üzleti döntés;
+   - A vendég lemond egy rendelést, az admin értesítést kap, a konyhán a sor „Ne készítsd el”.
+3. **Kedvezmények:**
+   - az admin a `/admin/kedvezmenyek` oldalon megnézi a kombinálhatósági mátrixot;
+   - módosít egy szabályt indoklással; a napló mutatja;
+   - a már leadott rendelés összege nem változik.
+4. **Étrendfájl feltöltése:**
+   - A vendég feltölti a külső edzője étrendjét (PDF vagy fotó);
+   - az admin a `/admin/etrend-feltoltesek` oldalon letölti, „Ellenőrzés megkezdése”, majd „Feldolgozva” vagy
+     „Elutasítás” indoklással;
+   - a vendég látja az eredményt;
+   - **Elvárt:** a feltöltésből magától nem lesz étrend, és az edző, valamint a konyha nem látja.
+5. **Adatmegőrzés:**
+   - az admin a `/admin/megorzes` oldalon **csak tesztként** rögzít egy szabályt, majd próbafuttatást indít;
+   - **Elvárt:** adat nem törlődik;
+   - a próba után a szabályt vissza kell állítani „nincs döntés”-re.
+
 ## 7. Akadálymentesség és eszközök
 
 - Mindkét telefonon:
