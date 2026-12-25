@@ -112,7 +112,6 @@ export function getCustomerOrders(db: Database, user: AuthUser, customerId: numb
         number: t.orders.number,
         placedAt: t.orders.placedAt,
         status: t.orders.status,
-        paymentStatus: t.orders.paymentStatus,
         mode: t.orders.mode,
         firstDate: t.orders.firstDate,
         lastDate: t.orders.lastDate,
@@ -122,8 +121,9 @@ export function getCustomerOrders(db: Database, user: AuthUser, customerId: numb
       .from(t.orders)
       .where(eq(t.orders.customerId, customerId))
       .orderBy(desc(t.orders.firstDate));
-    // The payment state is the guest's and AGORA's business, not the trainer's (pre-launch audit 2026-12-22).
-    return (await toPastOrders(tx, rows)).map((o): TrainerPastOrder => {
+    // The payment state is the guest's and AGORA's business, not the trainer's (pre-launch audit 2026-12-22): it is
+    // not even read – the trainer's database role (agora_trainer, 0024) has no right to the column.
+    return (await toPastOrders(tx, rows.map((r) => ({ ...r, paymentStatus: null })))).map((o): TrainerPastOrder => {
       const order: Partial<PastOrder> = { ...o };
       delete order.payment;
       delete order.paymentMethod;

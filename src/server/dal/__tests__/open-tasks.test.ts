@@ -1,3 +1,4 @@
+import { pinDatabaseToday } from "./test-clock";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql, type SQL } from "drizzle-orm";
 import { connect, migrate, type Connection } from "@/server/db/connect";
@@ -29,8 +30,12 @@ import { addDays, mondayOf, todayIso } from "@/lib/ordering/calendar";
 
 let conn: Connection;
 const PASSWORD = "demo-jelszo-123";
+// The swap deadline and the kitchen's lists use the database's own date (app_today()), so the demo is seeded for that
+// same day. (Until 2026-12-25 the file moved "today" to the next Monday from Friday to Sunday, while the database
+// kept the real date: the 2-day swap deadline then fell between the wrong lines and three tests failed at weekends.)
+// TEST_TODAY=YYYY-MM-DD runs the file as on that day (./test-clock.ts), so every weekday can be checked.
 const realToday = todayIso(Date.now());
-const today = realToday <= addDays(mondayOf(realToday), 3) ? realToday : addDays(mondayOf(realToday), 7);
+const today = realToday;
 const d = (n: number) => addDays(today, n);
 const u = {} as Record<"kitchen" | "admin" | "bence" | "eszter" | "reka" | "trainer", AuthUser>;
 
@@ -63,6 +68,7 @@ const menuRecipe = async (name: string) => Number((await sys(sql`select id from 
 beforeAll(async () => {
   conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
+  await pinDatabaseToday(conn);
   await seedReference(conn.db);
   await seedPreviewDemo(conn.db, PASSWORD, today);
   u.kitchen = await login("konyha@example.hu");

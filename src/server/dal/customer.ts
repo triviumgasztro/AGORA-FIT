@@ -298,7 +298,10 @@ const orderColumns = {
   total: t.orders.total,
 };
 
-type OrderRow = { [K in keyof typeof orderColumns]: (typeof orderColumns)[K]["_"]["data"] };
+type OrderRow = Omit<{ [K in keyof typeof orderColumns]: (typeof orderColumns)[K]["_"]["data"] }, "paymentStatus"> & {
+  /** null for the trainer, whose database role cannot read it (0024); the field is then dropped. */
+  paymentStatus: (typeof orderColumns)["paymentStatus"]["_"]["data"] | null;
+};
 
 export async function toPastOrders(tx: Tx, rows: OrderRow[]): Promise<PastOrder[]> {
   if (rows.length === 0) return [];
@@ -319,7 +322,7 @@ export async function toPastOrders(tx: Tx, rows: OrderRow[]): Promise<PastOrder[
       discount: key === "elore_fizetett" || key === "edzoi_ajanlas" ? key : "nincs",
       total: r.total,
       status: r.status === "teljesitve" ? "teljesitve" : r.status === "lemondva" ? "lemondva" : "folyamatban",
-      payment: r.paymentStatus,
+      payment: r.paymentStatus ?? "fizetesre_var",
       paymentMethod: "—",
     };
   });

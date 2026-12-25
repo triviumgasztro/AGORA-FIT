@@ -169,6 +169,13 @@
       "when": 1797600000000,
       "tag": "0023_leadott_rendeles_arai_rogzitve",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0024_edzo_adatbazis_szerepkor",
+      "breakpoints": true
     }
   ]
 }

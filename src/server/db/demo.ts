@@ -483,6 +483,10 @@ async function load(db: Database, password: string, today: string) {
     const rules = await tx.select().from(t.discountRules);
     const rule = (key: string) => rules.find((r) => r.key === key || r.code === key)!;
     const eszterDiet = (await tx.select({ id: t.diets.id }).from(t.diets).where(eq(t.diets.customerId, eszter)))[0].id;
+    // Her uploaded sample diet (src/data/meal-plan.ts) has fixed dates, 2026-12-07 – 2027-01-03: seeded later, she had
+    // no diet in force and her orders none behind them (found 2026-12-25). Its four weeks now start on the Monday
+    // before the seed's week, so they cover yesterday's delivered order (a Monday seed too) and next week's order.
+    await tx.update(t.diets).set({ validFrom: plusDays(week, -7), validTo: plusDays(week, 20) }).where(eq(t.diets.id, eszterDiet));
 
     const order = async (o: {
       number: string;
@@ -602,7 +606,9 @@ async function load(db: Database, password: string, today: string) {
       number: "AF-2026-0419",
       customerId: eszter,
       dietId: eszterDiet,
-      dates: [0, 1, 2, 3, 4].map((n) => plusDays(nextWeek, n)),
+      // Never the days of AF-2026-0412 (seeded from Friday to Sunday they would overlap): one guest has at most one
+      // live order per meal, as the database enforces for real orders (2026-12-25).
+      dates: [0, 1, 2, 3, 4].map((n) => plusDays(nextWeek, n)).filter((date) => date > plusDays(today, 3)),
       slots: ["reggeli", "ebed", "vacsora"],
       status: "leadva",
       paid: false,

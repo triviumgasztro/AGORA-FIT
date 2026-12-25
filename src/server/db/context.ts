@@ -7,7 +7,9 @@ import type { Database, Schema } from "./connect";
  * Who a database operation runs for. Every operation runs in a transaction that
  * switches to a narrow database role and sets the context the row-level
  * security policies read (drizzle/0001_jogosultsagok.sql):
- *   ugyfel / edzo  → role agora_app: only their own, or their assigned customers' rows
+ *   ugyfel         → role agora_app: only their own rows
+ *   edzo           → role agora_trainer (0024): only the assigned customers' rows, and without the payment state,
+ *                    the delivery addresses and the guest's own questionnaire tables
  *   admin / system → role agora_staff: everything ("system" = login, registration, scripts)
  *   konyha         → role agora_kitchen: no table at all, only the kitchen's read functions (drizzle/0007)
  */
@@ -20,7 +22,7 @@ export type DbContext =
 
 export type Tx = Parameters<Parameters<NodePgDatabase<Schema>["transaction"]>[0]>[0];
 
-const DB_ROLE = { system: "agora_staff", admin: "agora_staff", ugyfel: "agora_app", edzo: "agora_app", konyha: "agora_kitchen" } as const;
+const DB_ROLE = { system: "agora_staff", admin: "agora_staff", ugyfel: "agora_app", edzo: "agora_trainer", konyha: "agora_kitchen" } as const;
 
 /** The context as SQL literals: the role comes from the fixed list above, the ids must be whole numbers. */
 function contextSettings(ctx: DbContext) {

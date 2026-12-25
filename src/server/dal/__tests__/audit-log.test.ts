@@ -1,3 +1,4 @@
+import { pinDatabaseToday } from "./test-clock";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -45,6 +46,7 @@ let order = { id: 0, number: "" };
 beforeAll(async () => {
   conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
+  await pinDatabaseToday(conn);
   await seedReference(conn.db);
   await seedPreviewDemo(conn.db, PASSWORD, today);
   u.kitchen = await login("konyha@example.hu");

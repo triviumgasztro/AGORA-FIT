@@ -1,3 +1,4 @@
+import { pinDatabaseToday } from "./test-clock";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql, type SQL } from "drizzle-orm";
 import { connect, migrate, type Connection } from "@/server/db/connect";
@@ -53,6 +54,7 @@ let nextId = 0;
 beforeAll(async () => {
   conn = connect(process.env.TEST_DATABASE_URL ?? "pglite:memory");
   await migrate(conn);
+  await pinDatabaseToday(conn);
   await seedReference(conn.db);
   await seedPreviewDemo(conn.db, PASSWORD, today);
   u.bence = await login("toth.bence@example.hu");

@@ -53,7 +53,9 @@ Production és helyi build esetén nem csinál semmit.
   érvényben.
 - Lefelé (visszaállító) migráció **nincs**. Visszaállítás csak mentésből.
 - **Adatbázis-szerepkörök.** A 0001 és a 0007 hozza létre őket (`NOLOGIN`, `NOBYPASSRLS`):
-  - `agora_app`: vendég és edző;
+  - `agora_app`: vendég;
+  - `agora_trainer`: edző (a 0024 hozza létre, a vendég jogainak szűkített másolata, fizetési állapot, cím és a
+    vendég saját kérdőívtáblái nélkül);
   - `agora_staff`: admin és rendszer;
   - `agora_kitchen`: konyha.
 

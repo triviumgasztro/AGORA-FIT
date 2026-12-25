@@ -182,9 +182,8 @@ kérés frissen olvassa. A gyorsulást párhuzamos olvasás és összevont leké
 
 - **Teljes script-CSP nincs.** Csak a beágyazás, a `base-uri`, a `form-action` és az `object-src` tiltott. A nonce-alapú
   CSP külön munka, a Next.js renderelését érinti.
-- **Az edző adatbázis-szerepköre technikailag olvashatja a rendelés fizetési állapotát.** Az oszlopjog közös a
-  vendégével. Az edzői felület és adatfüggvény ezt nem adja ki (teszt bizonyítja). A teljes elzáráshoz külön
-  adatbázis-szerepkör kellene.
+- ~~Az edző adatbázis-szerepköre technikailag olvashatja a rendelés fizetési állapotát.~~ **Javítva 2026-12-25:**
+  saját `agora_trainer` szerepkör (0024), közvetlen SQL-teszttel (`trainer-db-role.test.ts`).
 - **Valódi eszközön nem próbáltam** (iPhone, Android, nyomtató). A próbaüzem része.
 - **Terhelési teszt nincs.** A párhuzamos beküldést teszt ellenőrzi (3 egyidejű rendelés, visszatérítés, csere).
   Valós forgalommal nem mértem.

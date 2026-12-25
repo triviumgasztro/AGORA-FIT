@@ -65,9 +65,10 @@ describe("the delivery address", () => {
     expect(await raw(ctx, sql`select number from orders where id = ${eszterOrder}`)).toEqual([{ number: "AF-2026-0412" }]);
     await expect(raw(ctx, sql`select address_snapshot from orders where id = ${eszterOrder}`)).rejects.toThrow(/permission denied/);
     await expect(raw(ctx, sql`select * from orders where id = ${eszterOrder}`)).rejects.toThrow(/permission denied/);
-    expect(await raw(ctx, sql`select app_my_order_address(${eszterOrder}) as a`)).toEqual([{ a: null }]);
-    // the saved delivery profile was already the guest's alone
-    expect(await raw(ctx, sql`select street from delivery_profiles`)).toEqual([]);
+    // 0024: the trainer's own database role may not even call the guest's address function, nor read the saved
+    // delivery profiles (both used to return nothing; now the right itself is missing).
+    await expect(raw(ctx, sql`select app_my_order_address(${eszterOrder}) as a`)).rejects.toThrow(/permission denied/);
+    await expect(raw(ctx, sql`select street from delivery_profiles`)).rejects.toThrow(/permission denied/);
   });
 
   it("is given to the guest for their own order only", async () => {

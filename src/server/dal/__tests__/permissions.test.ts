@@ -300,7 +300,8 @@ describe("5. a trainer sees only the assigned customers", () => {
     expect((await raw(T1, sql`select email from users order by email`)).map((r) => r.email)).toEqual(["a@pelda.hu", "t1@pelda.hu"]);
     expect((await raw(T1, sql`select code from trainer_codes`)).map((r) => r.code)).toEqual(["ELSO-24"]);
     // The delivery address is not part of a trainer's view.
-    expect(await raw(T1, sql`select street from delivery_profiles`)).toEqual([]);
+    // 0024: the trainer's own database role has no right to the delivery profiles at all (it used to see no row).
+    await expect(raw(T1, sql`select street from delivery_profiles`)).rejects.toThrow(/permission denied/);
     const T2 = ctxOf(u.T2);
     expect(await raw(T2, sql`select id from diets`)).toEqual([]);
     expect(await raw(T2, sql`select id from customers`)).toEqual([]);

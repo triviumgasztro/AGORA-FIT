@@ -460,7 +460,8 @@ describe("9. más vendég adatai", () => {
     expect(await raw(contextOf(u.reka), sql`select id from ai_profiles`)).toHaveLength(0);
     expect(await raw(contextOf(u.other), sql`select id from ai_profiles where risk_flag = false`)).toHaveLength(0);
     expect(await raw(contextOf(u.trainer), sql`select id from diets where id = ${dietId}`)).toHaveLength(0);
-    expect(await raw(contextOf(u.trainer), sql`select id from ai_profiles`)).toHaveLength(0);
+    // 0024: the trainer's own database role has no right to the guest's questionnaire at all (it used to see no row).
+    await expect(raw(contextOf(u.trainer), sql`select id from ai_profiles`)).rejects.toThrow(/permission denied/);
     const plan = (await ai.getAiPlan(conn.db, u.self, dietId))!;
     const mealId = plan.days[0].meals[0].id;
     expect((await ai.swapMeal(conn.db, u.reka, mealId, plan.days[0].meals[0].recipeId!)).ok).toBe(false);

@@ -29,9 +29,17 @@ Ha az első kettő hibázna, a harmadik akkor is megállít.
 
 ## Adatbázis-szerepkörök
 
-- **`agora_app`** (vendég és edző):
-  - sorszintű szabályok: a vendég a saját sorait látja, az edző a hozzárendelt vendégekét;
+- **`agora_app`** (vendég):
+  - sorszintű szabályok: a vendég a saját sorait látja;
   - oszlopjogok.
+- **`agora_trainer`** (edző, 2026-12-25, 0024-es migráció):
+  - a vendég jogainak szűkített másolata; a sorszintű szabályok a hozzárendelt vendégekre engednek;
+  - **nincs joga:** `orders.payment_status`, `delivery_profiles`, `ai_profiles`, `ai_generations`,
+    `risk_acknowledgements`, `app_my_order_address`, `app_set_my_path`;
+  - az előre fizetett kedvezmény sorát (`order_discounts`, `elore_fizetett`) korlátozó sorszabály rejti el;
+  - **új migrációnál:** ha az `agora_app` új jogot kap, külön kell dönteni az `agora_trainer`-ről. A
+    `trainer-db-role.test.ts` elbukik, ha az edző több jogot kap a vendégnél, vagy ha egy vendégre vonatkozó
+    sorszabály nem vonatkozik az edzőre.
 - **`agora_staff`** (admin és rendszer):
   - az alapértelmezett jogok miatt **új táblánál külön vissza kell vonni a jogot**, és sorszintű szabályt kell
     írni. A 0022-es táblák így készültek;
@@ -39,15 +47,21 @@ Ha az első kettő hibázna, a harmadik akkor is megállít.
 - **`agora_kitchen`:** egyetlen táblához sincs közvetlen joga, csak függvényeken át olvas. A konyhai függvények
   kimenetében nincs cím, elérhetőség vagy fizetési adat (teszt ellenőrzi).
 
-## Ismert korlát
+## Korábbi korlát (megszűnt 2026-12-25)
 
-Az `agora_app` oszlopjoga közös a vendégnek és az edzőnek. Ezért az edző adatbázis-szinten technikailag
-olvashatná a `orders.payment_status` oszlopot. Az edzői adatfüggvények és felületek ezt nem adják ki (teszt
-bizonyítja). A teljes elzáráshoz külön edzői adatbázis-szerepkör kellene. Ez a sorszintű szabályok átírásával
-járna, ezért nem tettem bele ebbe a körbe.
+Az edző korábban a vendég szerepkörét (`agora_app`) használta, így adatbázis-szinten olvashatta volna a
+`orders.payment_status` oszlopot. A 0024-es migráció óta az edző saját szerepkörben fut, amelynek ehhez nincs joga.
+A `src/server/dal/__tests__/trainer-db-role.test.ts` közvetlen SQL-lel bizonyítja:
+
+- edzői kontextusban a `select payment_status from orders`, a `select *` és a `row_to_json` is jogosultsági hibát ad;
+- hamisított vendégkontextussal (`app.role = ugyfel`) is hibát ad, mert a jog a szerepkörből hiányzik;
+- az edző nem látja az előre fizetett kedvezmény sorát, a vendég és az admin igen;
+- a vendég továbbra is olvassa a saját fizetési állapotát;
+- a régi szerepkör-hozzárendeléssel a teszt 10 esetéből 5 elbukik (ellenőrizve).
 
 ## Tesztek
 
+- `src/server/dal/__tests__/trainer-db-role.test.ts`: az edzői adatbázis-szerepkör tiltásai közvetlen SQL-lel (10 eset).
 - `src/server/dal/__tests__/security-sweep.test.ts`:
   - párhuzamos rendelés, visszatérítés és csere;
   - kedvezményhalmozás;
