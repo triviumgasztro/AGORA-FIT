@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql, type SQL } from "drizzle-orm";
+import { setAiReviewSettings } from "@/server/dal/admin-ai";
 import { connect, migrate, type Connection } from "@/server/db/connect";
 import { asSystem, withContext } from "@/server/db/context";
 import { seedReference } from "@/server/db/seed";
@@ -69,7 +70,9 @@ const profileOf = (o: Partial<ProfileInput>): ProfileInput => ({
   pace: "lassu",
   activity: "mersekelt",
   workType: "ulo",
-  trainingPerWeek: 2,
+  // 3 a week: the level the answers support for "mérsékelten aktív" (0025); with 2 the targets would wait for review.
+  // The trainings do not enter the formula, so the targets are the same as before.
+  trainingPerWeek: 3,
   trainingType: "ero",
   mealsPerDay: 3,
   dietStyle: "mindenevo",
@@ -140,6 +143,10 @@ beforeAll(async () => {
   u.g1 = await selfGuest("mi.matrix1@teszt.hu", "tartas");
   u.g2 = await selfGuest("mi.matrix2@teszt.hu", "fogyas");
   u.g3 = await selfGuest("mi.matrix3@teszt.hu", "izomepites");
+  // TESZTADAT, nem üzleti érték: ez a fájl a tervezés működését vizsgálja, ezért minden célértéket az automatikus
+  // tartományba enged. A célérték-felülvizsgálatot (0025) az ai-target-review.test.ts vizsgálja.
+  const range = await setAiReviewSettings(conn.db, u.admin, 1, 100_000, "tesztadat – a tervezés működésének vizsgálatához");
+  if (!range.ok) throw new Error(range.error);
 }, 120_000);
 
 afterAll(async () => {

@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Badge, PageTitle, Section, Table } from "@/components/admin/fields";
+import { AdminForm } from "@/components/admin/AdminForm";
+import { Badge, Input, PageTitle, Section, Table } from "@/components/admin/fields";
+import { Notice } from "@/components/ui/Notice";
 import { ALLERGEN_LABEL, SLOT_LABEL, day } from "@/lib/admin-labels";
-import { GOAL_LABEL } from "@/lib/ai-planner/targets";
+import { ACTIVITY_LABEL, GOAL_LABEL, SEX_LABEL, TARGET_REVIEW_LABEL, TARGET_REVIEW_REASON, WORK_LABEL } from "@/lib/ai-planner/targets";
 import { ORDER_STATUS_LABEL } from "@/lib/order-labels";
 import { formatDateRange } from "@/lib/format";
 import type { Allergen } from "@/server/db/schema";
 import { liveAdmin } from "@/server/auth/session";
-import { checkMiCatalog, listAiGuests, listFailedGenerations } from "@/server/dal/admin-ai";
+import { checkMiCatalog, getAiReview, listAiGuests, listFailedGenerations, type AiReviewRow } from "@/server/dal/admin-ai";
 
 export const metadata: Metadata = { title: "MI-étrendek" };
 
@@ -23,7 +25,15 @@ const allergenList = (xs: string[]) => xs.map((a) => ALLERGEN_LABEL[a as Allerge
  */
 export default async function AiPlansPage() {
   const { db, user } = await liveAdmin();
-  const [guests, failed, mi] = await Promise.all([listAiGuests(db, user), listFailedGenerations(db, user, 50), checkMiCatalog(db, user)]);
+  const [guests, failed, mi, review] = await Promise.all([
+    listAiGuests(db, user),
+    listFailedGenerations(db, user, 50),
+    checkMiCatalog(db, user),
+    getAiReview(db, user),
+  ]);
+  const pending = review.rows.filter((r) => r.status === "felulvizsgalatra_var");
+  const decided = review.rows.filter((r) => r.status !== "felulvizsgalatra_var");
+  const range = review.settings;
   return (
     <>
       <PageTitle eyebrow="Önálló étrendtervezés" title="MI-étrendek" />
@@ -33,6 +43,58 @@ export default async function AiPlansPage() {
       </p>
 
       <div className="flex flex-col gap-8">
+        <Section
+          title={`Célértékek szakmai ellenőrzése (${pending.length} vár)`}
+          description="Ellenőrzésre váró vagy elutasított célértékkel a vendég nem tervezhet és nem aktiválhat MI-étrendet. Az étlapról rendelhet."
+        >
+          <div data-ai-review-settings className="mb-4 max-w-3xl">
+            {range.kcalMax === null ? (
+              <Notice tone="warning" title="Nincs rögzítve automatikusan elfogadható tartomány">
+                Amíg nincs rögzítve, minden MI-célérték szakmai ellenőrzésre vár. A tartományt a rendszer nem javasolja: szakember (pl.
+                dietetikus) véleménye alapján kell megadni, a döntés alapjával együtt.
+              </Notice>
+            ) : (
+              <p className="text-[14px] text-ink-soft">
+                Automatikusan elfogadható napi energiacél: {range.kcalMin !== null ? `${range.kcalMin}–` : "legfeljebb "}
+                {range.kcalMax} kcal.
+                {range.basis && <span className="block text-[12.5px] text-muted">Alap: „{range.basis}”{range.updatedBy ? ` · ${range.updatedBy}` : ""}{range.updatedAt ? ` · ${day(range.updatedAt)}` : ""}</span>}
+              </p>
+            )}
+            <AdminForm op="aiReview.settings" layout="inline" submitLabel="Tartomány rögzítése" variant="secondary" className="mt-3">
+              <Input label="Alsó határ, kcal (üres = nincs)" name="kcalMin" type="number" min={1} step={1} defaultValue={range.kcalMin ?? ""} className="w-40" />
+              <Input label="Felső határ, kcal (üres = mindent ellenőrzünk)" name="kcalMax" type="number" min={1} step={1} defaultValue={range.kcalMax ?? ""} className="w-48" />
+              <Input label="A döntés szakmai alapja (kötelező)" name="basis" required maxLength={450} className="w-72" />
+            </AdminForm>
+            <p className="mt-2 text-[12.5px] text-muted">
+              A választott aktivitási szintet a tartománytól függetlenül ellenőrzésre küldjük, ha magasabb annál, amit a vendég munkája és heti
+              edzésszáma alátámaszt.
+            </p>
+          </div>
+          <Table head={["Vendég", "Adatok", "Számítás", "Célérték", "Miért vár", "Döntés"]} empty={pending.length === 0} label="Ellenőrzésre váró célértékek">
+            {pending.map((r) => (
+              <ReviewRow key={r.customerId} r={r} />
+            ))}
+          </Table>
+          {decided.length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-[13.5px] font-medium text-forest-800">Korábbi döntések ({decided.length})</summary>
+              <Table head={["Vendég", "Célérték", "Döntés", "Alap"]} label="Korábbi döntések">
+                {decided.map((r) => (
+                  <tr key={r.customerId} data-ai-review-decided={r.email}>
+                    <td className="px-3 py-2">{r.name}</td>
+                    <td className="px-3 py-2 tabular-nums">{r.kcal} kcal</td>
+                    <td className="px-3 py-2">
+                      <Badge tone={r.status === "jovahagyva" ? "good" : "bad"}>{TARGET_REVIEW_LABEL[r.status]}</Badge>
+                      <span className="block text-[12.5px] text-muted">{r.decidedAt ? day(r.decidedAt) : ""}{r.decidedBy ? ` · ${r.decidedBy}` : ""}</span>
+                    </td>
+                    <td className="px-3 py-2 text-[12.5px] text-ink-soft">„{r.note}”</td>
+                  </tr>
+                ))}
+              </Table>
+            </details>
+          )}
+        </Section>
+
         <Section title={`MI-étrendes vendégek (${guests.length})`} description="Edző nélküli vendégek, akik saját étrendet terveznek vagy terveztek. A kérdőív egészségügyi válaszait nem tároljuk.">
           <Table head={["Vendég", "Útvonal", "Cél", "Étrend", "Utolsó tervezés", "Rendelések", "Utolsó rendelés"]} empty={guests.length === 0}>
             {guests.map((g) => (
@@ -52,6 +114,9 @@ export default async function AiPlansPage() {
                   {g.goal ? `${GOAL_LABEL[g.goal as keyof typeof GOAL_LABEL] ?? g.goal}` : <span className="text-muted">nincs kérdőív</span>}
                   {g.targetKcal !== null && !g.paused && <span className="block text-[12.5px] text-muted">{g.targetKcal} kcal · {g.mealsPerDay} étkezés</span>}
                   {g.paused && <span className="block"><Badge tone="warn">tervezés szünetel</Badge></span>}
+                  {!g.paused && g.targetReview && g.targetReview !== "nem_kell" && (
+                    <span className="block"><Badge tone={g.targetReview === "jovahagyva" ? "good" : "warn"}>{TARGET_REVIEW_LABEL[g.targetReview]}</Badge></span>
+                  )}
                 </td>
                 <td className="px-3 py-2">
                   {g.activePlan ? (
@@ -158,5 +223,63 @@ export default async function AiPlansPage() {
         </Section>
       </div>
     </>
+  );
+}
+
+const n1 = (v: number) => v.toLocaleString("hu-HU", { maximumFractionDigits: 1 });
+
+/** One guest's targets waiting for a decision: the inputs, the formula's steps, the reasons and the two decisions. */
+function ReviewRow({ r }: { r: AiReviewRow }) {
+  return (
+    <tr data-ai-review={r.email} className="align-top">
+      <td className="px-3 py-2 font-medium">
+        <Link href={`/admin/vendegek/${r.customerId}`} className="text-forest-800 hover:underline">
+          {r.name}
+        </Link>
+        <span className="block text-[12.5px] font-normal text-muted">{r.email}</span>
+        {r.hasActivePlan && (
+          <span className="block">
+            <Badge tone="warn">korábbi aktív terve van</Badge>
+          </span>
+        )}
+      </td>
+      <td className="px-3 py-2 text-[12.5px]">
+        {SEX_LABEL[r.sex as keyof typeof SEX_LABEL] ?? r.sex}, {r.age} év, {r.heightCm} cm, {n1(r.weightKg)} kg (BMI {n1(r.bmi)})
+        {r.targetWeightKg !== null && <span className="block">célsúly {n1(r.targetWeightKg)} kg</span>}
+        <span className="block">{GOAL_LABEL[r.goal as keyof typeof GOAL_LABEL] ?? r.goal}</span>
+        <span className="block">
+          {WORK_LABEL[r.workType]}, heti {r.trainingPerWeek} edzés
+        </span>
+      </td>
+      <td className="px-3 py-2 text-[12.5px] tabular-nums">
+        alapanyagcsere {r.bmr} kcal
+        <span className="block">
+          × {String(r.activityFactor).replace(".", ",")} ({ACTIVITY_LABEL[r.activity].split(" (")[0]}) = {r.tdee} kcal
+        </span>
+        <span className="block text-muted">a válaszai alapján javasolt szint: {ACTIVITY_LABEL[r.supportedActivity].split(" (")[0]}</span>
+        <span className="block text-muted">{r.formulaVersion}</span>
+      </td>
+      <td className="px-3 py-2 tabular-nums" data-ai-review-kcal>
+        <span className="font-semibold">{r.kcal} kcal</span>
+        <span className="block text-[12.5px] text-muted">
+          F {r.protein} g · Sz {r.carbs} g · Zs {r.fat} g
+        </span>
+      </td>
+      <td className="px-3 py-2 text-[12.5px] text-ink-soft">
+        <ul className="list-disc pl-4">
+          {r.reasons.map((x) => (
+            <li key={x}>{TARGET_REVIEW_REASON[x] ?? x}</li>
+          ))}
+        </ul>
+      </td>
+      <td className="px-3 py-2">
+        <AdminForm op="aiReview.decide" hidden={{ customerId: r.customerId, decision: "jovahagy" }} submitLabel="Jóváhagyás" variant="secondary">
+          <Input label="Szakmai alap (kötelező)" name="basis" required maxLength={450} className="w-56" />
+        </AdminForm>
+        <AdminForm op="aiReview.decide" hidden={{ customerId: r.customerId, decision: "elutasit" }} submitLabel="Elutasítás" variant="danger" className="mt-2">
+          <Input label="Indoklás a vendégnek (kötelező)" name="basis" required maxLength={450} className="w-56" />
+        </AdminForm>
+      </td>
+    </tr>
   );
 }

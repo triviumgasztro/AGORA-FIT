@@ -22,6 +22,7 @@ import {
   type ProfileErrors,
   type ProfileInput,
   type Screening,
+  type TargetReviewStatus,
 } from "@/lib/ai-planner/targets";
 import {
   checkDay,
@@ -92,6 +93,8 @@ export { AI_AUTHOR, AI_DIET_TITLE };
 
 export interface AiProfileDTO extends ProfileInput {
   riskFlag: boolean;
+  /** The professional review of the targets (0025); planning waits while it is pending or refused. */
+  review: { status: TargetReviewStatus; reasons: string[]; note: string; decidedAt: string | null };
   riskCheckedAt: string | null;
   targets: MacroTargets & { bmr: number; tdee: number };
   formulaVersion: string;
@@ -148,6 +151,7 @@ const toProfileDTO = (p: typeof t.aiProfiles.$inferSelect): AiProfileDTO => ({
   sports: p.sports,
   dislikedRecipes: p.dislikedRecipes,
   riskFlag: p.riskFlag,
+  review: { status: p.targetReview, reasons: p.targetReviewReasons, note: p.targetReviewNote, decidedAt: p.targetReviewedAt?.toISOString() ?? null },
   riskCheckedAt: p.riskCheckedAt?.toISOString() ?? null,
   targets: { kcal: p.targetKcal, protein: p.targetProtein, carbs: p.targetCarbs, fat: p.targetFat, bmr: p.bmr, tdee: p.tdee },
   formulaVersion: p.formulaVersion,
@@ -222,7 +226,7 @@ export function setAiConsent(db: Database, user: AuthUser, give: boolean): Promi
 }
 
 export type ProfileSaveResult =
-  | { ok: true; risk: false; targets: MacroTargets }
+  | { ok: true; risk: false; targets: MacroTargets; review: TargetReviewStatus }
   | { ok: true; risk: true; reasons: string[]; closedPlans: number }
   | { ok: false; errors: ProfileErrors };
 
@@ -305,7 +309,11 @@ export async function saveAiProfile(
       }
       // Filling in the questionnaire is choosing the self-service path.
       await tx.execute(sql`select app_set_my_path('onallo')`);
-      if (!risk.risk) return { ok: true as const, risk: false as const, targets: targets! };
+      if (!risk.risk) {
+        // The database decided whether the targets may be used without a person's review (0025).
+        const [after] = await tx.select({ review: t.aiProfiles.targetReview }).from(t.aiProfiles).where(eq(t.aiProfiles.customerId, customerId));
+        return { ok: true as const, risk: false as const, targets: targets!, review: after.review };
+      }
       // A risk signal: no automatic plan any more – the guest's own MI plans are closed (placed orders stay as they are).
       const closed = await tx.execute(sql`update diets set status = 'lejart'
         where customer_id = ${customerId} and source = 'ai' and status in ('piszkozat', 'jovahagyva') returning id`);

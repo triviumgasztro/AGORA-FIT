@@ -15,6 +15,7 @@ import * as H from "@/server/dal/admin-holds";
 import * as N from "@/server/dal/notifications";
 import * as V from "@/server/dal/admin-refunds";
 import * as M from "@/server/dal/admin-retention";
+import * as AI from "@/server/dal/admin-ai";
 import { scheduleDelivery } from "@/server/notifications/schedule";
 
 /*
@@ -323,6 +324,16 @@ const OPS: Record<string, Op> = {
   // retention (0022): records the decision only; nothing is deleted
   "retention.set": async (db, user, d) =>
     saved(await M.setRetention(db, user, str(d, "kind"), optInt(d, "months"), str(d, "note")), "A megőrzési döntés rögzítve és naplózva. Adat nem törlődött."),
+  // the MI targets' professional review (0025): the database checks the role, the basis and the state
+  "aiReview.settings": async (db, user, d) => {
+    const result = await AI.setAiReviewSettings(db, user, optInt(d, "kcalMin"), optInt(d, "kcalMax"), str(d, "basis"));
+    return { result, message: `A tartomány rögzítve és naplózva. Újraértékelt kérdőívek: ${result.ok ? result.value : 0}.` };
+  },
+  "aiReview.decide": async (db, user, d) =>
+    saved(
+      await AI.decideAiTargets(db, user, int(d, "customerId"), str(d, "decision") === "jovahagy", str(d, "basis")),
+      str(d, "decision") === "jovahagy" ? "A célértéket jóváhagytad; a vendég tervezhet." : "A célértéket elutasítottad; a vendég nem tervezhet vele.",
+    ),
   // pricing and risk notice
   "pricing.create": async (db, user, d) =>
     saved(await A.createPricingVersion(db, user, pricingInput(d), bool(d, "activate")), bool(d, "activate") ? "Új árazási verzió mentve és érvénybe léptetve." : "Új árazási verzió mentve."),

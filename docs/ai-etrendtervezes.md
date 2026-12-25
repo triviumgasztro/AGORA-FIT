@@ -325,6 +325,70 @@ A tervező ilyenkor helyesen **nem ad ki pontatlan tervet** (4.3/4.):
 - A kérdőív egészségügyi válaszai szándékosan nem tárolódnak, ezért az admin nem látja, miért szünetel egy vendég tervezése.
 - Nincs havi újragenerálási keret (D19 előfizetés nincs még a rendszerben).
 
+## 7a. Célértékek szakmai ellenőrzése (2026-12-25, migráció 0025)
+
+### A 6880 kcal-os napi cél vizsgálata
+
+Az eset: férfi, 18 év, 230 cm, 211 kg (BMI 39,9), „nagyon aktív” szint, izomépítés.
+
+| Lépés | Számítás | Érték |
+|---|---|---|
+| Alapanyagcsere (Mifflin–St Jeor) | 10·211 + 6,25·230 − 5·18 + 5 | 3462,5 → **3463 kcal** |
+| Teljes energiaigény | 3462,5 · 1,9 (nagyon aktív) | 6578,75 → **6579 kcal** |
+| Célkorrekció | izomépítés: +10%, legfeljebb +300 kcal → +300 | 6878,75 |
+| Kerekítés | 10 kcal-ra | **6880 kcal** |
+
+Mit ellenőriztünk:
+- **Képlet:** helyes. A Mifflin–St Jeor-egyenlet tankönyvi példáit a teszt visszaszámolja (70 kg, 175 cm, 30 év: férfi 1649, nő 1483 kcal).
+- **Aktivitási szorzók:** 1,2 / 1,375 / 1,55 / 1,725 / 1,9. Ezek a szokásos értékek, változatlanok.
+- **Mértékegységek:** kg, cm, év. Az űrlap és az adatbázis is ezt kezeli. A tartományokat (pl. magasság 120–230 cm) az adatbázis ellenőrzi.
+- **Szélsőséges bemenet:** az összes bemenet a megengedett tartomány szélén van. A BMI 39,9 éppen a 40-es kockázati határ alatt van, ezért nem jelzett kockázatot.
+- **A tényleges hiba:** a rendszer **önellenőrzés nélkül, automatikusan** jóváhagyta a célt. Ráadásul a „nagyon aktív” szintet a vendég maga választotta, és a saját válaszai (munka, edzésszám) ezt nem támasztották alá.
+
+A képleteket és a szorzókat **nem módosítottuk**. Egészségügyi határértéket **nem találtunk ki**.
+
+### Az új szabály (fail closed)
+
+1. Új táblázat: `ai_target_review_settings`. Ide az admin rögzítheti az **automatikusan elfogadható napi energiatartományt** (alsó és felső kcal), **kötelező szakmai indoklással**.
+   - Az értéket nem a rendszer adja; **alapértelmezésben nincs beállítva**.
+   - Amíg nincs beállítva, **minden** MI-célérték szakmai ellenőrzésre vár.
+2. A célt csak akkor fogadja el a rendszer ellenőrzés nélkül, ha **mindkét** feltétel teljesül:
+   - a napi energiacél a rögzített tartományon belül van;
+   - a választott aktivitási szint nem magasabb, mint amit a vendég saját válaszai alátámasztanak. A meglévő `suggestedActivity` szabály számolja: munka + heti edzésszám. Ezt az adatbázis is kiszámolja, és a teszt minden esetre összeveti a kettőt.
+3. Egyébként a profil állapota **„szakmai ellenőrzésre vár”**:
+   - a vendég nem tervezhet, és látja az okot;
+   - az admin a `/admin/mi-etrendek` oldalon látja a teljes levezetést: BMR, szorzó, teljes energiaigény, cél, BMI, alátámasztott szint;
+   - az admin indoklással **jóváhagyja** vagy **elutasítja** a célt. Mindkettő naplózódik.
+4. A döntés csak addig érvényes, amíg a célt meghatározó adatok nem változnak:
+   - ha a vendég új testsúlyt, célt vagy aktivitási szintet ad meg, a célt újra kell értékelni;
+   - ugyanazok az adatok újramentése megtartja a döntést.
+5. **Adatbázis-szintű védelem:**
+   - az állapotot csak az adatbázis trigger számolja;
+   - a döntést csak admin hozhatja, SECURITY DEFINER függvénnyel;
+   - vendég, edző és konyha nem írhatja (közvetlen SQL-lel is „permission denied”);
+   - az `app_ai_planning_allowed()` is ellenőrzi, ezért a tervezés közvetlen hívással sem kerülhető meg.
+6. A már **aktív MI-étrendek megmaradnak**. Nem töröltünk adatot. Az admin listája jelzi, ha egy ellenőrzésre váró vendégnek aktív terve van.
+
+### Szükséges döntés (indulás előtti feltétel az MI-önkiszolgáláshoz)
+
+- **Ki és milyen szakmai alapon** határozza meg az automatikusan elfogadható napi energiatartományt? Javasolt, hogy dietetikus határozza meg; a rendszer az indoklást is rögzíti.
+- Amíg nincs ilyen döntés, az MI-tervezés **minden** vendégnél admin-jóváhagyáshoz kötött. Ez biztonságos, de kézi munkát igényel.
+- A tesztekben használt 1200–4000 kcal, illetve 1–100 000 kcal **tesztadat**. Nem javaslat, és nem üzleti érték.
+
+### Tesztek
+
+- `src/server/dal/__tests__/ai-target-review.test.ts` (10 teszt):
+  - a 6880-as eset levezetése;
+  - a képlet ellenőrzése;
+  - a TS- és SQL-szabály egyezése minden munkatípusra × 0–14 edzésre;
+  - tartomány nélkül minden esetben ellenőrzésre vár;
+  - csak admin állíthat be és dönthet, indoklással;
+  - vendég, edző és konyha nem hamisíthatja a döntést;
+  - adatváltozáskor a döntés megszűnik;
+  - elutasításkor nincs tervezés;
+  - naplózás.
+- E2E `e2e-ai.mjs` 2c. lépés: a vendég „ellenőrzésre vár” üzenetet lát, az admin jóváhagyja, és utána a vendég tervezhet.
+
 ## 8. Javított hibák a munka közben
 
 - Az MI-étrendnél üres volt a szerző a Hét és a Rendelés nézetben → „AGORA MI-tervező”.
@@ -333,6 +397,8 @@ A tervező ilyenkor helyesen **nem ad ki pontatlan tervet** (4.3/4.):
 - A régi Preview-demóadatban az MI-kínálat bővítése nem érvényesült volna → egyszeri, biztonságos bővítés.
 
 ## 9. Ami hátravan, illetve döntést igényel
+
+- **Az automatikusan elfogadható napi energiatartomány** (7a. fejezet). Ezt szakember határozza meg; addig minden MI-cél admin-jóváhagyásra vár.
 
 - **Az MI-kínálat bővítése** valódi, jóváhagyott receptekkel (a tartás célhoz különösen). Ez AGORA-döntés és adatfeladat.
 - Ha az AGORA a jövőben külső MI-szolgáltatót szeretne, az új döntés, külön adatvédelmi felülvizsgálattal.

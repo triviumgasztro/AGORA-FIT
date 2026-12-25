@@ -106,6 +106,10 @@ beforeAll(async () => {
   u.admin = await login("admin@example.hu");
   u.trainer = await login("szabo.daniel@example.hu");
   u.kata = await login("molnar.kata@example.hu");
+  // TESZTADAT, nem üzleti érték: ez a fájl a tervezés működését vizsgálja, ezért minden célértéket az automatikus
+  // tartományba enged. A célérték-felülvizsgálatot (0025) az ai-target-review.test.ts vizsgálja.
+  const range = await AI.setAiReviewSettings(conn.db, u.admin, 1, 100_000, "tesztadat – a tervezés működésének vizsgálatához");
+  if (!range.ok) throw new Error(range.error);
 }, 120_000);
 
 afterAll(async () => {

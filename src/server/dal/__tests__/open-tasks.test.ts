@@ -16,7 +16,7 @@ import { deliverNow, listMyNotifications, markNotificationsRead, unreadNotificat
 import { getKitchenDay } from "@/server/dal/kitchen";
 import { getMyHealthProfile, saveMyHealthProfile } from "@/server/dal/allergies";
 import { getOrderContext, placeMyOrder, quoteMyOrder } from "@/server/dal/orders";
-import { addDays, mondayOf, todayIso } from "@/lib/ordering/calendar";
+import { addDays, todayIso } from "@/lib/ordering/calendar";
 
 /*
  * 0022 – the open tasks before the trial run:

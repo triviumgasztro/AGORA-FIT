@@ -1312,10 +1312,24 @@ export const aiProfiles = pgTable(
     targetProtein: integer("target_protein").notNull().default(0),
     targetCarbs: integer("target_carbs").notNull().default(0),
     targetFat: integer("target_fat").notNull().default(0),
+    /**
+     * The professional review of the computed targets (0025): set by the database alone (trigger), decided by an admin.
+     * nem_kell: within the admin's range and supported by the guest's own answers; felulvizsgalatra_var: waits for
+     * a decision (no plan meanwhile); jovahagyva / elutasitva: decided by an admin, with the basis in the note.
+     */
+    targetReview: text("target_review")
+      .$type<"nem_kell" | "felulvizsgalatra_var" | "jovahagyva" | "elutasitva">()
+      .notNull()
+      .default("felulvizsgalatra_var"),
+    targetReviewReasons: text("target_review_reasons").array().notNull().default(sql`'{}'::text[]`),
+    targetReviewNote: text("target_review_note").notNull().default(""),
+    targetReviewedBy: integer("target_reviewed_by").references(() => users.id),
+    targetReviewedAt: timestamp("target_reviewed_at", { withTimezone: true }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: created(),
   },
   (t) => [
+    check("ai_profiles_target_review", sql`${t.targetReview} in ('nem_kell', 'felulvizsgalatra_var', 'jovahagyva', 'elutasitva')`),
     check("ai_profiles_sex", sql`${t.sex} in ('no', 'ferfi', 'nem_adom_meg')`),
     check("ai_profiles_age", sql`${t.age} between 14 and 100`),
     check("ai_profiles_height", sql`${t.heightCm} between 120 and 230`),
@@ -1359,6 +1373,16 @@ export const aiGenerations = pgTable(
  * Retention (0022): the decided period per data set, in months; null = no decision yet, everything is kept.
  * Nothing deletes by it yet: app_retention_report() shows what a decision would affect.
  */
+/** The range of daily energy targets accepted without a person's review (0025); null: not set, every target is reviewed. */
+export const aiTargetReviewSettings = pgTable("ai_target_review_settings", {
+  id: integer("id").primaryKey().default(1),
+  autoKcalMin: integer("auto_kcal_min"),
+  autoKcalMax: integer("auto_kcal_max"),
+  basis: text("basis").notNull().default(""),
+  updatedBy: integer("updated_by").references(() => users.id),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const retentionPolicies = pgTable("retention_policies", {
   kind: text("kind")
     .$type<"audit_log" | "order_status_history" | "notifications" | "sessions" | "password_resets" | "ai_generations">()

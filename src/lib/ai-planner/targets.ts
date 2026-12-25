@@ -213,6 +213,34 @@ export function suggestedActivity(work: WorkType, trainingsPerWeek: number): Act
   return ACTIVITIES[Math.min(4, level)];
 }
 
+/**
+ * Is the chosen activity level supported by the guest's own answers (work, weekly trainings)? A higher level than the
+ * suggestion is accepted, but not automatically: the targets then wait for a person's review (0025). The database has
+ * the same rule (app_ai_supported_level); a test compares the two for every answer.
+ */
+export function activitySupported(activity: Activity, work: WorkType, trainingsPerWeek: number): boolean {
+  return ACTIVITIES.indexOf(activity) <= ACTIVITIES.indexOf(suggestedActivity(work, trainingsPerWeek));
+}
+
+/** The professional review of the targets (0025): set by the database, decided by an admin. */
+export type TargetReviewStatus = "nem_kell" | "felulvizsgalatra_var" | "jovahagyva" | "elutasitva";
+
+/** Why the targets wait for a person (the database stores the codes). No health limit is invented here. */
+export const TARGET_REVIEW_REASON: Record<string, string> = {
+  tartomany_nincs_beallitva:
+    "Az automatikusan elfogadható napi energiatartományt még nem rögzítették, ezért minden célértéket szakember néz át.",
+  energia_felso_hatar_felett: "A napi energiacél magasabb az automatikusan elfogadható tartománynál.",
+  energia_also_hatar_alatt: "A napi energiacél alacsonyabb az automatikusan elfogadható tartománynál.",
+  aktivitas_nem_alatamasztott: "A választott aktivitási szint magasabb annál, amit a munkád jellege és a heti edzésszámod alátámaszt.",
+};
+
+export const TARGET_REVIEW_LABEL: Record<TargetReviewStatus, string> = {
+  nem_kell: "Automatikusan elfogadva",
+  felulvizsgalatra_var: "Szakmai ellenőrzésre vár",
+  jovahagyva: "Szakember jóváhagyta",
+  elutasitva: "Szakember nem hagyta jóvá",
+};
+
 const SEX_CONSTANT: Record<Sex, number> = { ferfi: 5, no: -161, nem_adom_meg: -78 };
 const KCAL_FLOOR: Record<Sex, number> = { ferfi: 1500, no: 1200, nem_adom_meg: 1350 };
 const PROTEIN_PER_KG: Record<Goal, number> = { fogyas: 1.8, tartas: 1.4, izomepites: 2.0 };

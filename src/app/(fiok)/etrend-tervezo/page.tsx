@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/Notice";
 import { redirect } from "next/navigation";
 import { ConsentForm, GenerateForm, OrderOnlyForm, PathChooser } from "@/components/ai/AiForms";
 import { formatDateRange } from "@/lib/format";
-import { ACTIVITY_LABEL, DIET_STYLE_LABEL, GOAL_LABEL, lossOutlook, PACE_LABEL } from "@/lib/ai-planner/targets";
+import { ACTIVITY_LABEL, DIET_STYLE_LABEL, GOAL_LABEL, lossOutlook, PACE_LABEL, TARGET_REVIEW_REASON } from "@/lib/ai-planner/targets";
 import { todayIso } from "@/lib/ordering/calendar";
 import { liveCustomer } from "@/server/auth/session";
 import { getAiStatus } from "@/server/dal/ai-plan";
@@ -121,6 +121,28 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
           </Notice>
         ) : null}
 
+        {!p.riskFlag && p.review.status === "felulvizsgalatra_var" && (
+          <div data-target-review="felulvizsgalatra_var">
+          <Notice tone="warning" title="A célértékeidet szakember ellenőrzi">
+            Amíg az ellenőrzés tart, új étrendet nem tervezünk és nem aktiválunk; az étlapról továbbra is rendelhetsz.
+            <ul className="mt-2 list-disc pl-5">
+              {p.review.reasons.map((r) => (
+                <li key={r}>{TARGET_REVIEW_REASON[r] ?? r}</li>
+              ))}
+            </ul>
+          </Notice>
+          </div>
+        )}
+        {!p.riskFlag && p.review.status === "elutasitva" && (
+          <div data-target-review="elutasitva">
+          <Notice tone="warning" title="A célértékeidet szakember nem hagyta jóvá">
+            {p.review.note && <span className="block">„{p.review.note}”</span>}
+            Automatikus étrendet ezekkel az adatokkal nem készítünk. Ha a válaszaid megváltoztak, frissítsd a kérdőívet; az étlapról
+            továbbra is rendelhetsz.
+          </Notice>
+          </div>
+        )}
+
         {s.hasSevereAllergy && (
           <Notice tone="info" title="Súlyos allergia">
             A tervező csak olyan ételt javasol, amelyre az AGORA dokumentált, négy szem elvével jóváhagyott kockázatértékelést készített. Teljes
@@ -154,6 +176,7 @@ export default async function PlannerPage({ searchParams }: { searchParams: Prom
                   <Stat label="Szénhidrát" value={`${p.targets.carbs} g`} />
                   <Stat label="Zsír" value={`${p.targets.fat} g`} />
                 </div>
+                {p.review.status === "jovahagyva" && <p className="mt-3 type-small text-forest-700">Szakember jóváhagyta.</p>}
                 <p className="mt-3 type-small text-muted">
                   Becsült alapanyagcsere {p.targets.bmr} kcal, napi energiaigény {p.targets.tdee} kcal (Mifflin–St Jeor-képlet, aktivitási szorzóval).
                   Tájékoztató érték, nem orvosi ajánlás.

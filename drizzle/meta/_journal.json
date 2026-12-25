@@ -176,6 +176,13 @@
       "when": 1797700000000,
       "tag": "0024_edzo_adatbazis_szerepkor",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0025_mi_celertek_felulvizsgalat",
+      "breakpoints": true
     }
   ]
 }
