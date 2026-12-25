@@ -98,7 +98,7 @@ A „Teszt” oszlop: DB = adatbázisos Vitest (PGlite és PostgreSQL 16); U = u
 | Új adminfiók létrehozása | 2 | DB | Csak parancssorból (`npm run db:create-admin`). |
 | Értesítési napló, kiküldés Preview módban | 1 | DB, E2E | Valódi e-mail nem megy ki. |
 | Naplónézet (audit log), szűrhető | 1 | DB, E2E | |
-| Naplómegőrzés: időtartamok rögzítése, jelentés a lejárt tételekről | 2 | DB, E2E | Automatikus törlés nincs. Az időtartamokról jogi döntés kell. |
+| Megőrzési szabályok: 10 adatkör, időszak + művelet + alap, tervezet → jóváhagyás, naplózott próbafuttatás | 2 | DB, E2E | 2026-12-25 (`docs/adatmegorzes.md`, 0029). Automatikus törlés nincs, jóváhagyott szabállyal sem. Az időtartamokról jogi döntés kell. |
 | Sikertelen MI-generálások áttekintése | 1 | DB, E2E | |
 
 ### Konyha

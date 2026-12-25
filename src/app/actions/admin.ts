@@ -351,7 +351,24 @@ const OPS: Record<string, Op> = {
     ),
   // retention (0022): records the decision only; nothing is deleted
   "retention.set": async (db, user, d) =>
-    saved(await M.setRetention(db, user, str(d, "kind"), optInt(d, "months"), str(d, "note")), "A megőrzési döntés rögzítve és naplózva. Adat nem törlődött."),
+    saved(
+      // An empty period means "no decision": the action chosen in the same form goes with it.
+      await M.setRetention(db, user, str(d, "kind"), optInt(d, "months"), str(d, "note"), optInt(d, "months") === null ? null : str(d, "action") || null),
+      "A megőrzési szabály tervezetként rögzítve és naplózva. Adat nem törlődött.",
+    ),
+  // 0029: approval of a complete draft, and the logged dry run – neither deletes anything
+  "retention.approve": async (db, user, d) =>
+    saved(await M.approveRetention(db, user, str(d, "kind")), "A megőrzési szabály jóváhagyva és naplózva. Automatikus törlés nem indul."),
+  "retention.dryRun": async (db, user) => {
+    const result = await M.retentionDryRun(db, user);
+    const hit = result.ok
+      ? result.value.filter((x) => x.older !== null).map((x) => `${M.RETENTION_LABEL[x.kind as M.RetentionKind] ?? x.kind}: ${x.older}`)
+      : [];
+    return saved(
+      result,
+      `Próbafuttatás naplózva. Adat nem törlődött.${hit.length ? ` A szabályok ma ennyi bejegyzést érintenének – ${hit.join("; ")}.` : " Egyik adatkörnek sincs megőrzési ideje."}`,
+    );
+  },
   // the MI targets' professional review (0025): the database checks the role, the basis and the state
   "aiReview.settings": async (db, user, d) => {
     const result = await AI.setAiReviewSettings(db, user, optInt(d, "kcalMin"), optInt(d, "kcalMax"), str(d, "basis"));

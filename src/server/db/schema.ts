@@ -1440,10 +1440,27 @@ export const guestCancellationSettings = pgTable("guest_cancellation_settings", 
 
 export const retentionPolicies = pgTable("retention_policies", {
   kind: text("kind")
-    .$type<"audit_log" | "order_status_history" | "notifications" | "sessions" | "password_resets" | "ai_generations">()
+    .$type<
+      | "audit_log"
+      | "order_status_history"
+      | "notifications"
+      | "sessions"
+      | "password_resets"
+      | "ai_generations"
+      | "diet_uploads"
+      | "orders"
+      | "ai_profiles"
+      | "inactive_accounts"
+    >()
     .primaryKey(),
   months: integer("months"),
+  /** 0029: what happens to rows past the period (null = not decided yet). Nothing runs it yet. */
+  action: text("action").$type<"torles" | "anonimizalas">(),
+  /** 0029: nincs_dontes → tervezet (recorded) → jovahagyva (approved); any change sets it back to tervezet. */
+  status: text("status").$type<"nincs_dontes" | "tervezet" | "jovahagyva">().notNull().default("nincs_dontes"),
   note: text("note").notNull().default(""),
   decidedBy: integer("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
+  approvedBy: integer("approved_by").references(() => users.id, { onDelete: "set null" }),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
 });

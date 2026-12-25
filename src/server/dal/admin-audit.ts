@@ -52,7 +52,9 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   visszaterites_elokeszitve: "Visszatérítés előkészítve",
   visszaterites_teljesitve: "Visszatérítés teljesítve",
   visszaterites_elvetve: "Visszatérítés elvetve",
-  megorzes_beallitas: "Megőrzési idő beállítása",
+  megorzes_beallitas: "Megőrzési szabály rögzítése",
+  megorzes_jovahagyas: "Megőrzési szabály jóváhagyása",
+  megorzes_probafuttatas: "Megőrzési próbafuttatás (törlés nélkül)",
   // 0025–0026 (2026-12-25)
   mi_celertek_jovahagyva: "MI-célérték jóváhagyva (szakmai ellenőrzés)",
   mi_celertek_elutasitva: "MI-célérték elutasítva (szakmai ellenőrzés)",

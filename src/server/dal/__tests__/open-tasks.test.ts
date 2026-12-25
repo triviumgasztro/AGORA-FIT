@@ -383,14 +383,19 @@ describe("notifications: every role, each only their own", () => {
 describe("retention: the decision is recorded, nothing is deleted", () => {
   it("reports every log, records a period with its basis, and deletes nothing", async () => {
     const rows = await getRetention(conn.db, u.admin);
-    expect(rows.map((r) => r.kind).sort()).toEqual(["ai_generations", "audit_log", "notifications", "order_status_history", "password_resets", "sessions"]);
+    // 2026-12-25 (0029): four categories were added on purpose (uploaded diet files, orders, MI profiles, inactive
+    // accounts) – the 0022 logs are still all here; the new rules are tested in retention.test.ts.
+    expect(rows.map((r) => r.kind).sort()).toEqual(
+      ["ai_generations", "ai_profiles", "audit_log", "diet_uploads", "inactive_accounts", "notifications", "order_status_history", "orders", "password_resets", "sessions"],
+    );
     expect(rows.every((r) => r.months === null && r.older === null)).toBe(true);
     const audit = rows.find((r) => r.kind === "audit_log")!;
     expect(audit.total).toBeGreaterThan(0);
 
     expect(await setRetention(conn.db, u.admin, "audit_log", 24, "")).toMatchObject({ ok: false });
     expect(await setRetention(conn.db, u.admin, "audit_log", 0, "x")).toMatchObject({ ok: false });
-    expect(await setRetention(conn.db, u.admin, "orders", 24, "x")).toMatchObject({ ok: false });
+    // "orders" is a category since 0029, so the unknown one is checked with another name.
+    expect(await setRetention(conn.db, u.admin, "nincs_ilyen", 24, "x")).toMatchObject({ ok: false });
     expect(await setRetention(conn.db, u.admin, "notifications", 1, "Jogi vélemény szerint (teszt)")).toEqual({ ok: true, value: undefined });
     const counts = async () => Number((await sys(sql`select count(*)::int as n from notifications`))[0].n);
     const n = await counts();
