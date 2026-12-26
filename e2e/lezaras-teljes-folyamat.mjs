@@ -707,7 +707,6 @@ await check("13a. G09 a visszaigazolás után allergiát ad meg egy rendelt éte
 const kitchen = await login("konyha@example.hu", PW, "tablet");
 const expectedDishes = () =>
   q(`select coalesce(string_agg(x, ';' order by x), '') from (select oi.slot || ':' || oi.meal_name || ':' || sum(oi.quantity) as x from order_items oi join orders o on o.id = oi.order_id where oi.date = ${lit(D1)} and o.status in ${PRODUCTION} and oi.status = 'aktiv' group by oi.slot, oi.meal_name) s`);
-const SLOT_HU = { reggeli: "Reggeli", tizorai: "Tízórai", ebed: "Ebéd", uzsonna: "Uzsonna", vacsora: "Vacsora" };
 async function kitchenDishes() {
   await kitchen.p.goto(`${BASE}/konyha?nap=${D1}`, { waitUntil: "networkidle" });
   const rows = await kitchen.p.locator("[data-kitchen-dish]").evaluateAll((els) => els.map((e) => [e.getAttribute("data-kitchen-dish"), e.children[1].textContent.trim(), e.children[2].textContent.trim()]));
