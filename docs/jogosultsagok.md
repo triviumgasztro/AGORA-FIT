@@ -96,3 +96,27 @@ A `src/server/dal/__tests__/trainer-db-role.test.ts` közvetlen SQL-lel bizonyí
   - a migráció csak jogot vesz el; adat, tábla vagy függvénytörzs nem változik;
   - meglévő demóadatos adatbázison ellenőrizve: a séma naprakész, az adatok változatlanok;
   - a rendelési, kedvezményes és próbaüzemi tesztek zöldek PostgreSQL 16-on.
+
+## Böngésző-gyorsítótár (service worker) – javítva 2026-12-26
+
+**A hiba (az első PWA-verzió óta):** a service worker (`public/sw.js`, v1) minden megnyitott oldal utolsó példányát
+eltárolta a böngészőben, és kapcsolat nélkül azt mutatta. Ez minden oldalt érintett: vendégprofil, rendelések,
+allergiák, edzői, admin- és konyhai oldalak. Reprodukálva (`e2e-sw`, régi verzió):
+- hat személyes oldal volt a gyorsítótárban;
+- kapcsolat nélkül a „Rendeléseim” jelent meg;
+- kilépés után, kapcsolat nélkül is olvasható volt a személyes adat.
+
+Ez közös eszközön (konyhai tablet) adatvédelmi kockázat. Elavult allergén- és rendelési adat megjelenítése
+biztonsági kockázat.
+
+**A javítás (v2):**
+- oldalt nem tárol: hálózatról tölt, kapcsolat nélkül az offline oldalt mutatja;
+- csak a statikus, személyes adatot nem tartalmazó fájlokat és az offline oldalt tárolja;
+- frissítéskor törli a v1 gyorsítótárát, így a már telepített eszközökről is eltűnnek a régi másolatok;
+- az offline oldal szövege már nem ígér korábbi oldalakat.
+
+**Teszt (`e2e-sw`, 5 eset):**
+- régi v1 gyorsítótár személyes oldallal → frissítés után törölve;
+- látogatás után csak az offline oldal és statikus fájlok vannak a gyorsítótárban;
+- kapcsolat nélkül vendég-, admin- és konyhai oldalon az offline oldal jelenik meg;
+- kilépés után semmi személyes nem olvasható.

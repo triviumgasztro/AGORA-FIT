@@ -16,6 +16,7 @@ mutatja meg, mit kell a próbaüzem első hetében kézzel, valódi eszközön k
 | Haptika | `e2e-haptic`: Pixel 7 rezgés-kémmel, iPhone 15 (rezgő API nélkül, mint Safariban), asztali, csökkentett mozgás | H12 |
 | iOS beviteli nagyítás | 16 px-es mezők érintőképernyőn (`globals.css`) | stílusszabály + bejárás |
 | Címkenyomtatás | `e2e-labels`: A4 (két címke egymás mellett) és címkenyomtató-mód (egy címke oldalanként), PDF-oldalszámlálással; a mód napváltáskor megmarad | 5/5 (2026-12-26) |
+| Gyorsítótár és kapcsolat nélküli működés | `e2e-sw`: a böngészőben nincs személyes oldal, kapcsolat nélkül az offline oldal jelenik meg, kilépés után semmi nem olvasható, a régi verzió gyorsítótára törlődik | 5/5 (2026-12-26) |
 | PWA-jegyzék | önálló (standalone) megjelenés, kezdőlap `/vezerlopult`, álló tájolás | kódban |
 
 ## Kézi ellenőrzés valódi eszközön
@@ -30,6 +31,8 @@ Jelölés: ☐ még nincs kipróbálva. A próbaüzem alatt töltendő ki: dátu
 - ☐ „Hozzáadás a főképernyőhöz”: ikon, név, indítás teljes képernyőn, a kivágás (notch) és az alsó sáv nem takar ki gombot.
 - ☐ Rezgés nincs: ez **elvárt**, mert iOS-en weboldal nem rezegtethet. A kapcsoló iPhone-on nem látszik.
 - ☐ Rendszerbeállítás „Mozgás csökkentése” bekapcsolva: nincs animáció, minden működik.
+- ☐ Repülőgép-üzemmódban bármely oldal: az „Nincs internetkapcsolat” oldal jelenik meg, régi rendelési vagy
+  allergénadat nem (2026-12-26 óta így működik).
 
 ### Android (Chrome) – vendég
 - ☐ Ugyanaz, mint iPhone-on.
