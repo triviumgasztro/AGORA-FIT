@@ -269,9 +269,20 @@ describe("3. étrendek: MI, edzői, többhetes, csere, adag", () => {
     const after = firstDay((await ai.getAiPlan(conn.db, u.v07, dietOf.v07))!).meals.find((m) => m.id === meal.id)!;
     expect(after.portionFactor).toBe(next);
     v07Lunch = { amounts: after.items.map((i) => i.amount), before: meal.portionFactor };
-    // Every amount is the recipe's base × the factor (inside its range), as ai-plan.test.ts checks too.
-    const rows = await sys(sql`select x.amount, ri.amount as base from diet_meal_items x join recipe_items ri on ri.id = x.recipe_item_id where x.meal_id = ${meal.id}`);
-    for (const r of rows) expect(Number(r.amount)).toBeCloseTo(Number(r.base) * next, 0);
+    // Every amount is the recipe's base × the factor (inside its range), stored in whole grams (plan.ts `fit`):
+    // 175 g × 1.5 = 262.5 → 263 g, so the gap is at most 0.5 g, the half included. The old check
+    // (toBeCloseTo(…, 0), i.e. a gap under 0.5) failed on such halves, which only some dates' first lunch has.
+    const rows = await sys(sql`select x.amount, ri.amount as base, ri.min_amount as lo, ri.max_amount as hi from diet_meal_items x join recipe_items ri on ri.id = x.recipe_item_id where x.meal_id = ${meal.id}`);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      const exact = Number(r.base) * next;
+      const lo = Number(r.lo ?? r.base) * next;
+      const hi = Number(r.hi ?? r.base) * next;
+      const whole = Math.round(exact);
+      // Whole grams where the range allows, the exact bound otherwise.
+      expect(Number(r.amount)).toBe(whole >= lo && whole <= hi ? whole : Math.round(Math.min(hi, Math.max(lo, exact)) * 100) / 100);
+      expect(Math.abs(Number(r.amount) - exact)).toBeLessThanOrEqual(0.5);
+    }
   });
 
   it("V03: az edző hétnapos étrendet készít és jóváhagy; a vendég látja", async () => {

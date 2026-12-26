@@ -1,9 +1,22 @@
-# Végleges technikai ellenőrzőlista (2026-12-25)
+# Végleges technikai ellenőrzőlista (frissítve 2026-12-26)
 
 ## Mire vonatkozik
 
-- **Kód:** a `claude/loving-hamilton-16yzzq` ág, a `8ad97f2` utáni állapot.
-- **Ellenőrzések:** az eredményeket a [regresszio-2026-12-25.md](regresszio-2026-12-25.md) írja le.
+- **Kód:** a `claude/loving-hamilton-16yzzq` ág, a `3250bec` utáni állapot (35 migráció, 0000–0034).
+- **Ellenőrzések:** a friss eredményeket a [regresszio-2026-12-26.md](regresszio-2026-12-26.md) írja le. A korábbi
+  ([regresszio-2026-12-25.md](regresszio-2026-12-25.md)) eredményei ebbe nem számítanak bele.
+- **A friss regresszió röviden:**
+  - TypeScript és ESLint hibátlan;
+  - Vitest 56 fájl, 562/562;
+  - PostgreSQL 16: 39 fájl, 424/424;
+  - build sikeres;
+  - migráció meglévő adatbázisra: az adatok változatlanok;
+  - E2E: 23 csomag, 251 OK, 0 FAIL;
+  - bejárás: 2 × 218 oldal (normál és csökkentett mozgás), 0 hiba;
+  - dátumrögzített Vitest-futások: egy, csak a tesztben lévő kerekítési elvárás bukott, javítva (lásd a regressziós
+    dokumentumot).
+- **Próbaüzem:** terv [agora-fit-probauzem-terv.md](agora-fit-probauzem-terv.md), jogi teendők
+  [jogi-dokumentumlista.md](jogi-dokumentumlista.md), eszközök [eszkozteszt-lista.md](eszkozteszt-lista.md).
 - **Adatok:** minden ellenőrzés helyi, demó- és tesztadatos adatbázison futott.
   - Valódi eszközön, nyomtatón és éles infrastruktúrán nem próbáltam.
   - A Preview Vercel-belépés mögött van, innen nem nyitható meg.
@@ -32,15 +45,19 @@ A feltételek:
 | MI-étrendtervező | 🟡 | Csak jóváhagyott ételekből tervez, és a tápérték az adatbázisból jön. A napi kalóriacél **soha nem automatikusan elfogadott**, amíg nincs szakmailag rögzített tartomány: admin-ellenőrzésre vár (0025). Lásd: C. 1. |
 | Admin: alapanyag, recept, kínálat, árazás, rendelések, csere, visszatartás, részleges visszatérítés (kézi), napló | ✅ | Pénz nem mozog: a visszatérítés csak nyilvántartás. |
 | Admin: kedvezményszabályok | ✅ | Felület, kombinálhatósági mátrix, napló. A halmozást (D8) a felületről nem lehet bekapcsolni (adatbázis-trigger). |
-| Vendég saját lemondása | 🟡 | Kész, **alapból kikapcsolva**. A határidőt az admin állítja be; értéket nem adtam meg. Lásd: C. 2. |
+| Lemondás | ✅ | A jóváhagyott szabály (2026-12-26): a vendég a rendelési napot megelőző nap 12:00-ig mondhat le; utána csak admin (napokra is, indoklással); minden lemondás naplózva (`order_cancellations`); a visszatérítés kézi. A vendég **napi** lemondása előkészítve, alapból kikapcsolva (C. 2). |
 | Étrendfájl feltöltése | 🟡 | Feltöltés, típusellenőrzés a tartalom alapján, admin-ellenőrzési sor. **Soha nem automatikus jóváhagyás**, és MI-kinyerés nincs. Lásd: C. 5. |
 | Adatmegőrzés | 🟡 | Szabályok, tervezet → jóváhagyás, próbafuttatás. **Automatikus törlés nincs.** Lásd: C. 4. |
-| Konyha: gyártási lista, címke, csomagolás | ✅ | Cím, telefon és fizetési adat nélkül. Valódi nyomtatón próbálni kell (próbaüzem). |
-| Értesítések (fiókon belül) | ✅ | E-mail csak az értesítési naplóba kerül (Preview mód). Valódi e-mail nem megy ki. |
-| Jogosultságok (4 szerepkör + rendszer) | ✅ | Kettős zár: alkalmazásszintű szerepkör-ellenőrzés (szerkezeti őrteszt) és sorszintű biztonság (FORCE RLS) minden táblán. |
+| Konyha: gyártási lista, címke, csomagolás | ✅ | Cím, telefon és fizetési adat nélkül. Visszatartott vagy lemondott tétel nem kerül gyártásba, címkére, csomagba (`kitchen-workday`, 7 eset). Címkenyomtató-mód (egy címke oldalanként) előkészítve; valódi nyomtatón próbálni kell. |
+| Receptek és árazás | ✅ | Receptverziók (0032), kalkuláció az adminban; az ÁFA hiányát a rendszer jelzi, nem pótolja. |
+| Értesítések (fiókon belül) | ✅ | E-mail csak az értesítési naplóba kerül (Preview mód). Valódi e-mail nem megy ki. 18 esemény × 4 szerepkör mátrixa tesztelve (`notification-matrix`). |
+| Online fizetés és számlázás | 🟡 | Integrációs pontok szolgáltató nélkül (0033): webhook (ma 503), egyszer ható, ellenőrzött fizetési esemény, számlavázlat ÁFA nélkül nem készül. Sikeres fizetést nem szimulál. Lásd B. 1–2. |
+| Jogosultságok (4 szerepkör + rendszer) | ✅ | Kettős zár: alkalmazásszintű szerepkör-ellenőrzés (szerkezeti őrteszt) és sorszintű biztonság (FORCE RLS). Az adatbázis jogleltára egészében tesztelve (`db-security-structure`); a PUBLIC végrehajtási jogok elvéve (0034). |
+| Böngésző-gyorsítótár | ✅ | Javítva 2026-12-26: a service worker nem tárol személyes oldalt; kapcsolat nélkül az offline oldal jelenik meg; a régi gyorsítótár frissítéskor törlődik (`e2e-sw`). |
+| Üzemeltetés | 🟡 | `/api/health`, `npm run ops:check`, maszkolt szerverhiba-napló, mentés és visszaállítás (helyben kipróbálva). Külső figyelő és riasztás döntésre vár (B. 10). |
 | Content Security Policy | ✅ | Nonce-alapú script-CSP minden oldalon. A feltöltött fájlok letöltésénél `default-src 'none'; sandbox`. Az `unsafe-inline` a stílusnál tudatos kivétel (`docs/csp.md`). |
 | Akadálymentesség | ✅ | axe WCAG 2.2 AA: 0 hiba a bejárt oldalakon. Csökkentett mozgás és haptikus visszajelzés megmaradt. Képernyőolvasóval valódi eszközön próbálni kell. |
-| Migrációk | ✅ | 31 migráció. Üres és meglévő adatbázison ellenőrizve, a második futtatás nem változtat semmin, adatot nem törölnek. |
+| Migrációk | ✅ | 35 migráció. Üres és meglévő adatbázison ellenőrizve, a második futtatás nem változtat semmin, adatot nem törölnek. |
 
 **Próbaüzem feltételei** (lépések: [probauzem-forgatokonyv.md](probauzem-forgatokonyv.md)):
 
@@ -53,16 +70,16 @@ A feltételek:
 
 | # | Akadály | Kié a döntés vagy a munka | Mi van előkészítve |
 | --- | --- | --- | --- |
-| 1 | **Fizetés:** szolgáltató vagy kizárólag átvételkori fizetés | AGORA (üzleti) | A fizetési állapot kézzel rögzíthető. Szolgáltatót nem integráltam (`docs/integracios-terv.md`). |
-| 2 | **Számlázás, NAV online számla, ÁFA-kulcs** | AGORA, könyvelő | Az ÁFA-kulcs mező üres; nem töltöttem ki. |
+| 1 | **Fizetés:** szolgáltató vagy kizárólag átvételkori fizetés | AGORA (üzleti) | A fizetési állapot kézzel rögzíthető. Szolgáltató-felület, webhook és eseménynapló kész, szolgáltató nélkül (`docs/fizetes-szamlazas-elokeszites.md`). |
+| 2 | **Számlázás, NAV online számla, ÁFA-kulcs** | AGORA, könyvelő | Az ÁFA-kulcs mező üres; nem töltöttem ki. Számlavázlat és számlázó-felület kész; ÁFA, eladói és vevői adat nélkül nem készül számla. |
 | 3 | **E-mail-szolgáltató**, vagy írásos döntés, hogy nincs e-mail | AGORA | `Transport` csatlakozási pont, Preview mód (`docs/ertesitesek.md`). |
-| 4 | **Éles adatbázis** EU-régióban, mentéssel és visszaállítási próbával | AGORA, üzemeltetés | `docs/telepites-es-migracio.md`, `docs/uzemeltetes.md`. |
+| 4 | **Éles adatbázis** EU-régióban, mentéssel és visszaállítási próbával | AGORA, üzemeltetés | `scripts/backup.sh`, `scripts/restore.sh` (csak üres célba), helyben ugyanabba és új fürtbe is kipróbálva; `docs/uzemeltetes-elokeszites.md`. A mentési rend döntésre vár. |
 | 5 | **Valós adatok:** árak, receptek, tápértékek, allergének, beszállítói „nyomokban” adatok, MI-kínálat | AGORA | Admin-felületek. A demóadat nem valós adat. |
-| 6 | **Jogi szövegek:** ÁSZF, adatkezelési tájékoztató, egészségügyi adat hozzájárulási szövegei (a feltöltött étrendfájlé is) | AGORA, jogász | A mostani oldalak helyőrzők. |
+| 6 | **Jogi szövegek:** ÁSZF, adatkezelési tájékoztató, egészségügyi adat hozzájárulási szövegei (a feltöltött étrendfájlé is), kockázati tájékoztató, címke | AGORA, jogász, élelmiszer-biztonsági felelős | A mostani oldalak helyőrzők; a kockázati tájékoztató demószöveg. Teljes lista: `docs/jogi-dokumentumlista.md`. |
 | 7 | **Megőrzési idők** adatkörönként, a művelettel (törlés vagy anonimizálás) együtt | AGORA, jogász, könyvelő | `/admin/megorzes`, tervezet → jóváhagyás, próbafuttatás. Törlő futtatás **nincs**. Csak a döntés után, külön fejlesztéssel és jóváhagyással vezethető be. |
 | 8 | **Adatfeldolgozói szerződések:** hosting, adatbázis, majd e-mail és fizetés | AGORA, jogász | – |
-| 9 | **Próbaüzem valódi eszközökön** (iPhone, Android, nyomtató, képernyőolvasó) | AGORA + fejlesztés | Forgatókönyv kész. |
-| 10 | **Hibafigyelés** élesben | AGORA, üzemeltetés | – |
+| 9 | **Próbaüzem valódi eszközökön** (iPhone, Android, nyomtató, képernyőolvasó) | AGORA + fejlesztés | Terv, sikerkritériumok és élesítési feltételek: `docs/agora-fit-probauzem-terv.md`; eszközlista: `docs/eszkozteszt-lista.md`. |
+| 10 | **Hibafigyelés** élesben | AGORA, üzemeltetés | `/api/health` és maszkolt hibanapló kész; a külső figyelő- és hibafigyelő szolgáltatás kiválasztása döntés. |
 | 11 | **Az érintettek kérései** (adatkikérés, törlés kérésre) | AGORA, jogász | Felület nincs. Most kézzel kell intézni. |
 
 ## C. Döntést igényel (nem találtam ki szabályt)
@@ -71,8 +88,9 @@ A feltételek:
    - Javasolt, hogy dietetikus.
    - Amíg nincs ilyen döntés, minden MI-cél admin-jóváhagyásra vár.
    - A képleteket és a szorzókat nem módosítottam (`docs/ai-etrendtervezes.md`, a 6880 kcal-os eset levezetése).
-2. **Vendég saját lemondása:** határidő, mely rendelési állapotokban lehet, és mi lesz a fizetett rendeléssel
-   (`docs/vendeg-lemondas.md`).
+2. **Vendég napi lemondása:** a határidő eldőlt (előző nap 12:00), de hogy a vendég egy-egy napot maga lemondhat-e,
+   az nyitott: a 2000 Ft-os minimum, a kiszállítási díj és a százalékos kedvezmények miatt üzleti döntés
+   (`docs/vendeg-lemondas.md`). Addig az admin mondja le napokra.
 3. **Kedvezmények:**
    - legyenek-e induláskor általános kuponok vagy napi kedvezmények;
    - mikor engedélyezhető a halmozás (D8);
@@ -89,6 +107,16 @@ A feltételek:
      csökkentettem (`docs/etrend-feltoltes.md`).
 6. **Automatikus (MI-alapú) kinyerés** a feltöltött étrendből: külső LLM-szolgáltatás lenne, ezért csak külön
    jóváhagyással.
+7. **Fizetés és számlázás részletei** (`docs/fizetes-szamlazas-elokeszites.md`): mikor fizet a vendég, mely rendelést
+   kell előre fizetni, az előrefizetéses kedvezmény bekapcsolása, automatikus vagy kézi visszatérítés, a számla
+   időpontja, a kedvezmény megjelenése, vevői számlázási adatok, sztornó.
+8. **Címkenyomtató és címkeméret:** 62×100 mm-re a mostani címke nem fér rá; 62 mm-es tekercs vagy legalább
+   100×150 mm (`docs/eszkozteszt-lista.md`).
+9. **Konyhai tablet tájolása:** a telepített alkalmazás álló tájolású (jóváhagyott beállítás); böngészőből fekvő is
+   működik.
+10. **Mentési rend:** gyakoriság, tárolási hely, megőrzés, visszaállítási próba rendje.
+11. **Süti-tájékoztatás:** csak működéshez szükséges tárolás van; kell-e külön hozzájárulás (jogász).
+12. **Fióktörlés és adatkikérés:** kézi ügyintézés a próbaüzemben, vagy felületi funkció az élesítésig.
 
 ## D. Ismert korlátok (nem hibák)
 
