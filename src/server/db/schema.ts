@@ -1474,6 +1474,25 @@ export const orderCancellations = pgTable(
  * 0032: every approved state of a recipe, numbered – written only by the database (on approval and on every change
  * of an approved recipe's content), read by admins. The recipe's history; orders keep their own stored portions.
  */
+/** Events from a payment provider's signed webhook (0033). No provider is integrated yet; written only by app_payment_event. */
+export const paymentEvents = pgTable(
+  "payment_events",
+  {
+    id: serial("id").primaryKey(),
+    provider: text("provider").notNull(),
+    providerRef: text("provider_ref").notNull(),
+    kind: text("kind").$type<"fizetve" | "sikertelen" | "visszaterites">().notNull(),
+    orderId: integer("order_id").references(() => orders.id, { onDelete: "restrict" }),
+    orderNumber: text("order_number").notNull(),
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull(),
+    result: text("result").$type<"alkalmazva" | "rogzitve">().notNull(),
+    reason: text("reason").notNull().default(""),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("payment_events_provider_provider_ref_kind_key").on(t.provider, t.providerRef, t.kind), index("payment_events_order_idx").on(t.orderId, t.receivedAt)],
+);
+
 export const recipeVersions = pgTable(
   "recipe_versions",
   {

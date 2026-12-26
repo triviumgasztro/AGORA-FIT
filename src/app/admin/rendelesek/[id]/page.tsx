@@ -6,6 +6,7 @@ import { Badge, Input, PageTitle, Section, Select, Table } from "@/components/ad
 import { liveAdmin } from "@/server/auth/session";
 import { getOrderForAdmin } from "@/server/dal/admin-orders";
 import { getOrderRefunds } from "@/server/dal/admin-refunds";
+import { paymentOverview } from "@/server/dal/admin-payments";
 import { ALLERGEN_LABEL, day, huf, SEVERITY_LABEL, SLOT_LABEL } from "@/lib/admin-labels";
 import {
   FREQUENCY_LABEL,
@@ -32,7 +33,7 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
   const id = Number((await params).id);
   if (!Number.isSafeInteger(id) || id <= 0) notFound();
   // Side by side: two transactions on two connections instead of one after the other.
-  const [o, refunds] = await Promise.all([getOrderForAdmin(db, user, id), getOrderRefunds(db, user, id)]);
+  const [o, refunds, pay] = await Promise.all([getOrderForAdmin(db, user, id), getOrderRefunds(db, user, id), paymentOverview(db, user, id)]);
   if (!o) notFound();
 
   const byDay = new Map<string, typeof o.items>();
@@ -308,6 +309,40 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
             )}
           </div>
         </Section>
+
+        {pay && (
+          <Section
+            title="Online fizetés és számla"
+            description="Előkészítve, szolgáltató nélkül: a rendszer nem indít fizetést és nem állít ki számlát. A fizetést a fenti fizetési állapottal rögzítsd."
+          >
+            <div className="flex flex-col gap-3 text-[13.5px]" data-payment-overview>
+              <p data-payment-provider={pay.provider.configured ? "be" : "nincs"}>{pay.provider.message}</p>
+              {pay.events.length > 0 && (
+                <Table head={["Érkezett", "Szolgáltató", "Esemény", "Összeg", "Eredmény"]}>
+                  {pay.events.map((e, i) => (
+                    <tr key={i} data-payment-event>
+                      <td className="px-3 py-2">{day(e.receivedAt)}</td>
+                      <td className="px-3 py-2">{e.provider}</td>
+                      <td className="px-3 py-2">{e.kind}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {e.amount.toLocaleString("hu-HU")} {e.currency}
+                      </td>
+                      <td className="px-3 py-2">
+                        <Badge tone={e.result === "alkalmazva" ? "good" : "warn"}>{e.result === "alkalmazva" ? "alkalmazva" : `csak rögzítve: ${e.reason}`}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </Table>
+              )}
+              <div data-invoice-status>
+                <p>{pay.invoice.issuer.message}</p>
+                {pay.invoice.missing.length > 0 && (
+                  <p className="mt-1 text-muted">Rendszerből kiállított számlához még hiányzik: {pay.invoice.missing.join("; ")}.</p>
+                )}
+              </div>
+            </div>
+          </Section>
+        )}
 
         <Section
           title="Visszatérítés"

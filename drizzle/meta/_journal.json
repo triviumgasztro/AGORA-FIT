@@ -232,6 +232,13 @@
       "when": 1798500000000,
       "tag": "0032_recept_verziok",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0033_fizetesi_esemenyek",
+      "breakpoints": true
     }
   ]
 }
