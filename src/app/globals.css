@@ -506,3 +506,21 @@ html:has(dialog.sheet[open]) {
     font-size: max(16px, 1em);
   }
 }
+
+/*
+ * H9 (2026-12-26): label printer layout of /konyha/cimkek (?elrendezes=egyenkent) – one label per printed page, no page
+ * margin, no card border; the printer driver's paper size is the label. The default A4 layout is unchanged.
+ */
+@page agora-cimke {
+  margin: 0;
+}
+@media print {
+  [data-print-layout="egyenkent"] > [data-label] {
+    page: agora-cimke;
+    break-after: page;
+    border: 0;
+  }
+  [data-print-layout="egyenkent"] > [data-label]:last-child {
+    break-after: auto;
+  }
+}

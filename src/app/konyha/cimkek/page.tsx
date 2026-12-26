@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Notice } from "@/components/ui/Notice";
 import { DayNav, kitchenDayTitle } from "@/components/kitchen/DayNav";
 import { PrintButton } from "@/components/kitchen/KitchenNav";
@@ -18,10 +19,19 @@ export const metadata: Metadata = { title: "Címkék" };
  * was not assessed (printed, as AGORA asked on 2026-12-16), the storage note
  * only as the admin entered it on the recipe – otherwise a blank line to fill in. No "free from" claim, no
  * best-before date worked out here.
+ *
+ * Two print layouts (H9, 2026-12-26): the default fills A4 sheets, two labels across; `?elrendezes=egyenkent` prints one
+ * label per page, borderless, for a label printer whose driver offers the label itself as the paper size.
  */
-export default async function KitchenLabelsPage({ searchParams }: { searchParams: Promise<{ nap?: string | string[] }> }) {
+export default async function KitchenLabelsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ nap?: string | string[]; elrendezes?: string | string[] }>;
+}) {
   const { db, user } = await liveKitchen();
-  const date = kitchenDate((await searchParams).nap);
+  const params = await searchParams;
+  const date = kitchenDate(params.nap);
+  const single = params.elrendezes === "egyenkent";
   const day = await getKitchenDay(db, user, date);
   const missing = day.labels.filter((l) => l.allergenDataMissing).length;
   const unassessed = day.labels.filter((l) => l.crossContactUnassessed).length;
@@ -29,11 +39,26 @@ export default async function KitchenLabelsPage({ searchParams }: { searchParams
   return (
     <>
       <div className="print:hidden">
-        <DayNav date={date} path="/konyha/cimkek" title="Címkék" />
+        <DayNav date={date} path="/konyha/cimkek" title="Címkék" keep={single ? { elrendezes: "egyenkent" } : {}} />
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <p className="text-[14px] text-ink-soft">{day.labels.length} címke (adagonként egy)</p>
-          <PrintButton label="Címkék nyomtatása" />
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href={`/konyha/cimkek?nap=${date}${single ? "" : "&elrendezes=egyenkent"}`}
+              className="text-[14px] font-semibold text-forest-800 underline-offset-4 hover:underline"
+              data-label-layout-toggle
+            >
+              {single ? "A4-es lapra (két címke egymás mellett)" : "Címkenyomtatóra (egy címke oldalanként)"}
+            </Link>
+            <PrintButton label="Címkék nyomtatása" />
+          </div>
         </div>
+        {single && (
+          <p className="mb-5 text-[13.5px] text-ink-soft" data-label-layout-hint>
+            Címkenyomtató-mód: minden címke külön oldalra kerül, margó nélkül. A nyomtatási ablakban papírméretnek a
+            címke méretét válaszd, és kapcsold ki a fejlécet és a láblécet.
+          </p>
+        )}
         {missing > 0 && (
           <Notice tone="warning" title="Hiányos allergénadat" className="mb-5">
             {missing} címkén hiányzik egy összetevő allergénadata. Ezeket ne használd: szólj az adminnak, hogy pótolja.
@@ -52,7 +77,10 @@ export default async function KitchenLabelsPage({ searchParams }: { searchParams
           Erre a napra nincs visszaigazolt rendelés.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-2 print:gap-2">
+        <div
+          className={cn("grid gap-3 sm:grid-cols-2 lg:grid-cols-3", single ? "print:block" : "print:grid-cols-2 print:gap-2")}
+          data-print-layout={single ? "egyenkent" : "a4"}
+        >
           {day.labels.map((l) => (
             <FoodLabel key={l.key} label={l} />
           ))}

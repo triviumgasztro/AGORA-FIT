@@ -24,3 +24,6 @@ next-env.d.ts
 
 # local embedded database (pglite)
 /.data/
+
+# database backups (personal data – never committed)
+/backups/

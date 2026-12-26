@@ -13,6 +13,10 @@ készült, és a felelős üzemeltetőnek szól.
 | `AGORA_DEMO_SEED=1` | **csak Preview** | Demóadat betöltése. Kell mellé `DEMO_PASSWORD` (legalább 10 karakter). |
 | `NOTIFY_TRANSPORT` | mind | Üres vagy `preview`: semmi nem megy ki. Más érték jóváhagyott szolgáltató nélkül nem küld, az üzenet a sorban marad. |
 | `ADMIN_PASSWORD` | csak a `db:create-admin` futtatásakor | Az első admin jelszava. Ne tárold a projektben. |
+| `PAYMENT_PROVIDER`, `INVOICE_PROVIDER`, `INVOICE_SELLER_*` | még egyik sem | Fizetési szolgáltató és számlázó – nincs bekötve, lásd [fizetes-szamlazas-elokeszites.md](fizetes-szamlazas-elokeszites.md). |
+
+A beállításokat a `npm run ops:check` ellenőrzi (csak a változók nevét írja ki, értéket soha); az élő állapotot a
+`GET /api/health` mutatja. Lásd [uzemeltetes-elokeszites.md](uzemeltetes-elokeszites.md).
 
 Titkos értékeket (jelszó, kapcsolati karakterlánc) soha ne írj a tárolóba, dokumentumba vagy naplóba.
 
@@ -63,14 +67,14 @@ Production és helyi build esetén nem csinál semmit.
 
 ## Ellenőrzés új migráció előtt (kötelező)
 
-1. Mentés az éles adatbázisról (Neon: ág vagy pillanatkép; egyébként `pg_dump`).
-2. Visszatöltés egy **külön tesztadatbázisba**.
+1. Mentés az éles adatbázisról (Neon: ág vagy pillanatkép; egyébként `scripts/backup.sh`).
+2. Visszatöltés egy **külön, üres tesztadatbázisba** (`scripts/restore.sh` – üres célon kívül nem állít vissza).
 3. `npm run db:migrate` a tesztadatbázison.
 4. Ellenőrzés:
    - rendelések száma és végösszege;
    - kedvezmények száma;
    - új triggerek és indexek megléte.
-5. Csak ezután élesben.
+5. Csak ezután élesben; előtte és utána `npm run ops:check` (utána: „naprakész”, és a `/api/health` 200).
 
 ### Így ellenőriztem a 0022-t és a 0023-at (2026-12-22, helyi PostgreSQL 16)
 

@@ -70,3 +70,29 @@ A `src/server/dal/__tests__/trainer-db-role.test.ts` közvetlen SQL-lel bizonyí
   - konyhai és edzői adatszivárgás.
 - `trainer-privacy.test.ts`, `guards.test.ts`, `auth.test.ts`, `kitchen.test.ts`, `notifications.test.ts` és a
   szerepkörönkénti E2E-csomagok.
+- `src/server/db/__tests__/db-security-structure.test.ts` (H8, 2026-12-26, 6 eset): az adatbázis védelme egészében,
+  frissen migrált adatbázison:
+  - minden táblán kényszerített sorszintű védelem. Kivétel a hat, személyes adatot nem tartalmazó törzsadattábla,
+    amelyet a vendég és az edző csak oszloponként olvashat;
+  - a SECURITY DEFINER függvényeknek rögzített `search_path`-juk van, és egyiket sem hívhatja bárki (PUBLIC);
+  - nincs PUBLIC tábla- vagy szekvenciajog;
+  - nincs TRUNCATE, TRIGGER vagy REFERENCES jog;
+  - a négy szerepkör NOLOGIN, nem superuser, nem kerülheti meg az RLS-t;
+  - a vendég és az edző teljes táblás jogai pontosan az átnézett listát adják;
+  - a konyhának nincs közvetlen joga;
+  - a jelszó-hash, a tokenek, a beszerzési ár, a kihozatal, a munkadíj, a rezsi és a haszon csak a személyzet
+    számára olvasható, ahogy a napló, a fizetési események és a receptverziók is.
+
+  **Új migrációnál:** ha a teszt elbukik, a változást át kell nézni. A várt listát csak ezzel együtt szabad módosítani.
+
+## Jogosultság-szigorítás (0034, 2026-12-26)
+
+- **`app_referral_code_ok`** (edzői ajánlókód ellenőrzése a rendelésnél): eddig a PUBLIC is hívhatta. A
+  kockázata alacsony volt, mert csak a bejelentkezett vendég saját edzőjének kódjára felel igent. Mostantól csak az
+  `agora_app` hívhatja.
+- **A SECURITY DEFINER trigger-függvények:** elvettük róluk a PUBLIC végrehajtási jogot. Trigger-függvényt
+  közvetlenül hívni nem lehet, és a triggerek működése nem változik.
+- **Hatás és ellenőrzés:**
+  - a migráció csak jogot vesz el; adat, tábla vagy függvénytörzs nem változik;
+  - meglévő demóadatos adatbázison ellenőrizve: a séma naprakész, az adatok változatlanok;
+  - a rendelési, kedvezményes és próbaüzemi tesztek zöldek PostgreSQL 16-on.

@@ -68,7 +68,10 @@ címkén szerepel-e az allergén és a „nincs felmérve” figyelmeztetés.
 
 ## Ha valami nem működik
 
-1. Az alkalmazás hibaoldalt mutat: a Vercel naplójában kell keresni. Hibafigyelő szolgáltatás még nincs.
+1. Az alkalmazás hibaoldalt mutat: a Vercel naplójában az `[agora-hiba]` kezdetű sorokat kell keresni (maszkolt, egy
+   sor hibánként). Az állapot: `/api/health`. Külső hibafigyelő és riasztás még nincs (döntés kell, lásd
+   [uzemeltetes-elokeszites.md](uzemeltetes-elokeszites.md)).
 2. Adatbázis-hiba: az adatbázis-szolgáltató állapotoldalát kell nézni. Visszaállítás csak mentésből lehetséges,
-   lásd [telepites-es-migracio.md](telepites-es-migracio.md).
+   lásd [uzemeltetes-elokeszites.md](uzemeltetes-elokeszites.md) (mentés, visszaállítás üres adatbázisba) és
+   [telepites-es-migracio.md](telepites-es-migracio.md).
 3. Biztonsági gyanú (pl. idegen belépés): a felhasználó letiltása a felületen. Ez kilépteti minden eszközéről.
