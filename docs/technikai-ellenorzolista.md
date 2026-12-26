@@ -15,6 +15,10 @@
   - bejárás: 2 × 218 oldal (normál és csökkentett mozgás), 0 hiba;
   - dátumrögzített Vitest-futások: egy, csak a tesztben lévő kerekítési elvárás bukott, javítva (lásd a regressziós
     dokumentumot).
+- **Végső lezárás (2026-12-26 este):** [agora-fit-vegso-lezaras.md](agora-fit-vegso-lezaras.md).
+  - Tartalma: a 10 vendéges teljes folyamat (39/39) és a lezáró regresszió eredménye.
+  - Döntés: GO a belső Preview-próbaüzemre, NO-GO az élesítésre.
+  - A külső blokkolók és azok pontos teendői is ott vannak.
 - **Próbaüzem:** terv [agora-fit-probauzem-terv.md](agora-fit-probauzem-terv.md), jogi teendők
   [jogi-dokumentumlista.md](jogi-dokumentumlista.md), eszközök [eszkozteszt-lista.md](eszkozteszt-lista.md).
 - **Adatok:** minden ellenőrzés helyi, demó- és tesztadatos adatbázison futott.
