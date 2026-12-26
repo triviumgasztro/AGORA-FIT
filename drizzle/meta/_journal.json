@@ -225,6 +225,13 @@
       "when": 1798400000000,
       "tag": "0031_lemondas_veglegesites",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0032_recept_verziok",
+      "breakpoints": true
     }
   ]
 }

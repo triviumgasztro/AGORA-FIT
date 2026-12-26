@@ -19,7 +19,7 @@ export default async function PricingPage() {
       <PageTitle eyebrow="Pénzügy" title="Árazás" />
       <Notice tone="info" className="mb-5">
         Az árazás verziózott: minden mentés új verzió, egyszerre egy van érvényben, és a rendelések megőrzik, melyikkel számoltunk.
-        A vendégfelület a rendelés adatbázisba kötéséig (4d) a mintaárakat mutatja. Az ÁFA-kulcsot a könyvelővel egyeztetve állítsd be.
+        Fix áras módban minden étkezés a beállított bruttó árat kapja; alapanyag-alapú módban az árat a receptek alapanyagköltségéből, a munkadíjból, a rezsiből, a haszonból és az ÁFÁ-ból számoljuk (a recept oldalán lépésenként látható). Az ÁFA-kulcsot a könyvelővel egyeztetve állítsd be; nélküle az alapanyag-alapú mód nem léptethető érvénybe.
       </Notice>
 
       <Section title="Verziók">

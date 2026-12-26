@@ -6,7 +6,7 @@ import { Badge, Input, PageTitle, Section, Select, Table } from "@/components/ad
 import { IngredientForm } from "@/components/admin/IngredientForm";
 import { liveAdmin } from "@/server/auth/session";
 import { ALLERGENS, getIngredient } from "@/server/dal/admin-kinalat";
-import { ALLERGEN_LABEL, RISK_LABEL, SOURCE_LABEL, day, huf } from "@/lib/admin-labels";
+import { ALLERGEN_LABEL, RISK_LABEL, SOURCE_LABEL, day, dec, huf } from "@/lib/admin-labels";
 
 export const metadata: Metadata = { title: "Alapanyag" };
 
@@ -23,6 +23,28 @@ export default async function IngredientPage({ params }: { params: Promise<{ id:
       <PageTitle eyebrow="Alapanyagok" title={ing.name} />
       <div className="flex flex-col gap-5">
         <Section title="Adatok">
+          <dl className="mb-4 grid gap-x-6 gap-y-1 rounded-[10px] border border-sand-200 bg-white p-3 text-[13.5px] tabular-nums sm:grid-cols-3" data-ingredient-derived>
+            <div>
+              <dt className="text-muted">Ft / {ing.unit} az adagban</dt>
+              <dd data-ingredient-effective>
+                {ing.purchasePricePerKg === null ? "nincs ár" : `${dec(ing.purchasePricePerKg / 1000 / ing.yieldFactor, 3)} Ft (nettó ár ÷ 1000 ÷ kihozatal)`}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">Kihozatal</dt>
+              <dd>
+                {ing.yieldFactor < 1
+                  ? `${dec((1 - ing.yieldFactor) * 100, 0)}% veszteség (tisztítás / főzés)`
+                  : ing.yieldFactor > 1
+                    ? `×${dec(ing.yieldFactor, 2)} súlynövekedés (pl. főzés)`
+                    : "nincs veszteség"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted">A receptek grammjai</dt>
+              <dd>{ing.amountBasis === "kesz" ? "kész (elkészített) súly" : "nyers súly"}</dd>
+            </div>
+          </dl>
           <IngredientForm value={ing} />
         </Section>
         <Section

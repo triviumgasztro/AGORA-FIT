@@ -70,7 +70,7 @@ export function IngredientForm({ value }: { value: IngredientValues }) {
       <fieldset className="grid gap-3 sm:grid-cols-3">
         <legend className="mb-2 text-[13px] font-semibold text-ink">Beszerzés és adagolás</legend>
         <NumberInput label="Nettó beszerzési ár (Ft / kg vagy l)" name="purchasePricePerKg" defaultValue={dec(value.purchasePricePerKg, 2)} hint="üresen: még nincs ára" />
-        <NumberInput label="Kihozatal" name="yieldFactor" required defaultValue={dec(value.yieldFactor, 3)} hint="pl. 0,75 (tisztítás után) vagy 2,5 (rizs főzve)" />
+        <NumberInput label="Kihozatal" name="yieldFactor" required defaultValue={dec(value.yieldFactor, 3)} hint="1 kg (l) beszerzésből ennyi kerül az adagba, a recept súlyalapja (kész / nyers) szerint – pl. 0,75 tisztítás után, 2,5 főtt rizs" />
         <Select
           label="A grammok jelentése"
           name="amountBasis"

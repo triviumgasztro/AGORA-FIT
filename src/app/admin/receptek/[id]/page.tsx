@@ -4,9 +4,11 @@ import { notFound } from "next/navigation";
 import { AdminForm } from "@/components/admin/AdminForm";
 import { Badge, Check, Input, NumberInput, PageTitle, Section, Select, Table, TextBox } from "@/components/admin/fields";
 import { RecipeForm } from "@/components/admin/RecipeForm";
+import { RecipeCalcSection, RecipeVersionsSection } from "@/components/admin/RecipeCalc";
 import { Notice } from "@/components/ui/Notice";
 import { liveAdmin } from "@/server/auth/session";
 import { ALLERGENS, getRecipe, ingredientOptions } from "@/server/dal/admin-kinalat";
+import { listRecipeVersions, recipeCalculation } from "@/server/dal/admin-recipe-calc";
 import { ALLERGEN_LABEL, CATALOG_KIND, RECIPE_STATUS, RISK_LABEL, SOURCE_LABEL, day, dec, huf } from "@/lib/admin-labels";
 
 export const metadata: Metadata = { title: "Recept" };
@@ -21,7 +23,7 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
   const data = await getRecipe(db, user, id);
   if (!data) notFound();
   const { recipe, items, crossContact, inheritedTraces, assessments, catalogs, allergens, allergenDataMissing, totals } = data;
-  const options = await ingredientOptions(db, user);
+  const [options, calc, versions] = await Promise.all([ingredientOptions(db, user), recipeCalculation(db, user, id), listRecipeVersions(db, user, id)]);
   const status = RECIPE_STATUS[recipe.status];
   const today = new Date();
   const inAYear = new Date(today);
@@ -73,7 +75,10 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
             ))}
           </Table>
           <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[13.5px] text-ink-soft tabular-nums">
-            <span>Egy adag: {dec(totals.kcal, 0)} kcal</span>
+            <span data-recipe-portion-weight>
+              Egy adag: {dec(calc?.portion.g ?? 0, 0)} g{calc?.portion.ml ? ` + ${dec(calc.portion.ml, 0)} ml` : ""}
+            </span>
+            <span>{dec(totals.kcal, 0)} kcal</span>
             <span>fehérje {dec(totals.protein)} g</span>
             <span>szénhidrát {dec(totals.carbs)} g</span>
             <span>zsír {dec(totals.fat)} g</span>
@@ -203,9 +208,13 @@ export default async function RecipePage({ params }: { params: Promise<{ id: str
           </details>
         </Section>
 
+        {calc && <RecipeCalcSection calc={calc} />}
+
         <Section title="Adatok">
           <RecipeForm value={recipe} />
         </Section>
+
+        <RecipeVersionsSection versions={versions} />
 
         <Section title="Kínálatokban">
           {catalogs.length === 0 ? (

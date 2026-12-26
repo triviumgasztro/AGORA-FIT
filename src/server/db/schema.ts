@@ -1470,6 +1470,41 @@ export const orderCancellations = pgTable(
   (t) => [index("order_cancellations_order_idx").on(t.orderId), index("order_cancellations_created_idx").on(t.createdAt.desc())],
 );
 
+/**
+ * 0032: every approved state of a recipe, numbered – written only by the database (on approval and on every change
+ * of an approved recipe's content), read by admins. The recipe's history; orders keep their own stored portions.
+ */
+export const recipeVersions = pgTable(
+  "recipe_versions",
+  {
+    id: serial("id").primaryKey(),
+    recipeId: integer("recipe_id")
+      .notNull()
+      .references(() => recipes.id, { onDelete: "restrict" }),
+    version: integer("version").notNull(),
+    reason: text("reason").notNull(),
+    snapshot: jsonb("snapshot").$type<RecipeSnapshot>().notNull(),
+    byUser: integer("by_user").references(() => users.id, { onDelete: "set null" }),
+    byRole: text("by_role").notNull(),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("recipe_versions_recipe_id_version_key").on(t.recipeId, t.version), index("recipe_versions_recipe_idx").on(t.recipeId, t.version.desc())],
+);
+
+export interface RecipeSnapshot {
+  name: string;
+  slot: string;
+  status: string;
+  active: boolean;
+  description: string;
+  preparation: string;
+  shelfLifeDays: number | null;
+  storageNote: string;
+  dietTags: string[];
+  items: { ingredientId: number; ingredient: string; unit: "g" | "ml"; amount: number; min: number | null; max: number | null; allergens: string[] | null }[];
+  crossContact: { allergen: string; risk: string; source: string }[];
+}
+
 export const retentionPolicies = pgTable("retention_policies", {
   kind: text("kind")
     .$type<
