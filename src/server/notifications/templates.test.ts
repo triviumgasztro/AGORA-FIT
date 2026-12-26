@@ -38,6 +38,7 @@ const AUDIENCES: Partial<Record<NotificationEvent, string[]>> = {
   uj_rendeles: ["admin"],
   allergen_problema: ["admin"],
   etrend_feltoltes: ["vendeg", "admin"],
+  nap_lemondva: ["vendeg", "konyha", "admin"],
 };
 
 describe("notification texts", () => {
@@ -68,6 +69,13 @@ describe("notification texts", () => {
     const admin = renderNotification("rendeles_lemondva", { ...base, audience: "admin", payment: "visszateritesre_var" });
     expect(admin.subject).toMatch(/vendég lemondta/);
     expect(admin.text).toMatch(/Teszt Elek[\s\S]*visszatérítésre vár/);
+    // One day cancelled (0031): the guest is told who cancelled it, never the admin's reason; the kitchen not to make it.
+    const byAdmin = renderNotification("nap_lemondva", { ...base, audience: "vendeg", by: "admin", payment: "fizetve", reason: "belső megjegyzés" });
+    expect(byAdmin.text).toMatch(/munkatársunk lemondta[\s\S]*többi napja változatlan[\s\S]*visszatérítéséről/);
+    expect(byAdmin.text).not.toMatch(/belső megjegyzés/);
+    expect(renderNotification("nap_lemondva", { ...base, by: "ugyfel", orderCancelled: true }).text).toMatch(/lemondtad[\s\S]*a rendelés lemondásra került/);
+    expect(renderNotification("nap_lemondva", { ...base, audience: "konyha" }).subject).toMatch(/ne készítsd el.*2026\. 12\. 28\./);
+    expect(renderNotification("nap_lemondva", { ...base, audience: "admin", value: 4580, payment: "fizetve" }).text).toMatch(/Teszt Elek[\s\S]*4[\s ]?580 Ft[\s\S]*kézi ügyintézés/);
     // Older rows without an audience are the guest's.
     expect(audienceOf({})).toBe("vendeg");
     expect(audienceOf({ audience: "valami" })).toBe("vendeg");

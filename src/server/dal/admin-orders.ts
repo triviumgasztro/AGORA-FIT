@@ -335,8 +335,16 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
       await tx.execute(sql`select (app_today() + 2)::text as "swapFrom",
           coalesce((select json_agg(json_build_object('oldId', s.old_item_id, 'newId', s.new_item_id, 'note', s.note,
                       'listPrice', s.list_price, 'difference', s.difference) order by s.id)
-                    from order_item_swaps s join order_items oi on oi.id = s.old_item_id where oi.order_id = ${o.id}), '[]'::json) as swaps`)
-    ).rows as { swapFrom: string; swaps: unknown }[];
+                    from order_item_swaps s join order_items oi on oi.id = s.old_item_id where oi.order_id = ${o.id}), '[]'::json) as swaps,
+          app_today()::text as "today", to_char(app_local_now(), 'YYYY-MM-DD"T"HH24:MI') as "localNow",
+          coalesce((select json_agg(json_build_object('date', d.d, 'guestDeadline', to_char(app_cancel_deadline(d.d), 'YYYY-MM-DD"T"HH24:MI')) order by d.d)
+                    from (select distinct oi.date as d from order_items oi where oi.order_id = ${o.id} and oi.status::text <> 'lemondva') d), '[]'::json) as "liveDays",
+          coalesce((select json_agg(json_build_object('id', c.id, 'scope', c.scope, 'day', c.day, 'byRole', c.by_role,
+                      'by', nullif(btrim(coalesce(u.last_name, '') || ' ' || coalesce(u.first_name, '')), ''), 'reason', c.reason,
+                      'itemCount', c.item_count, 'itemValue', c.item_value, 'payment', c.payment_status,
+                      'guestDeadline', to_char(c.guest_deadline, 'YYYY-MM-DD"T"HH24:MI'), 'at', c.created_at) order by c.id)
+                    from order_cancellations c left join users u on u.id = c.by_user where c.order_id = ${o.id}), '[]'::json) as cancellations`)
+    ).rows as { swapFrom: string; swaps: unknown; today: string; localNow: string; liveDays: unknown; cancellations: unknown }[];
     const swapFrom = swapRow.swapFrom;
     const swaps = (typeof swapRow.swaps === "string" ? JSON.parse(swapRow.swaps) : swapRow.swaps) as {
       oldId: number;
@@ -346,6 +354,14 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
       difference: number | null;
     }[];
     const orderOpen = o.status !== "lemondva" && o.status !== "teljesitve";
+    const json = <T,>(v: unknown) => (typeof v === "string" ? JSON.parse(v) : v) as T;
+    // 0031: the days an admin can still cancel (today or later), each with the guest's own deadline for reference.
+    const cancelDays = orderOpen
+      ? json<{ date: string; guestDeadline: string | null }[]>(swapRow.liveDays)
+          .filter((d) => d.date >= swapRow.today)
+          .map((d) => ({ ...d, guestCanStill: d.guestDeadline !== null && swapRow.localNow < d.guestDeadline }))
+      : [];
+    const cancellations = json<OrderCancellation[]>(swapRow.cancellations);
 
     const health = await loadGuestHealth(tx, o.customerId);
     await logHealthView(tx, user, o.customerId, `rendeles:${o.number}`);
@@ -403,6 +419,8 @@ export function getOrderForAdmin(db: Database, user: AuthUser, id: number) {
       next: NEXT_STATUS[o.status],
       nextPayment: NEXT_PAYMENT[o.paymentStatus].filter((p) => !(p === "fizetve" && o.status === "lemondva")),
       cancellable: canCancel(o.status),
+      cancelDays,
+      cancellations,
     };
   });
 }
@@ -441,44 +459,154 @@ export function cancelOrder(db: Database, user: AuthUser, id: number, reason: st
   });
 }
 
-/* ------------------------------------------------------------ the guest's own cancellation (0026) */
+/* ------------------------------------------------------------ cancellations (0026, 0031) */
 
 export interface GuestCancelSettings {
   enabled: boolean;
   minDaysBefore: number | null;
+  /** 0031: the deadline's time of day ("12:00"); null = the end of the deadline day. */
+  cutoffTime: string | null;
   allowConfirmed: boolean;
   allowPaid: boolean;
+  /** 0031: single days may be cancelled by the guest. */
+  allowPartial: boolean;
   basis: string;
   updatedAt: string;
   updatedBy: string | null;
 }
 
-/** The rule for a guest cancelling their own order. Off, with no deadline, until an admin sets one. */
+/**
+ * The rule for a guest cancelling their own order. 0031 sets the approved rule (the day before, 12:00) unless an
+ * admin has already set one; the admin can change it at any time.
+ */
 export function getGuestCancelSettings(db: Database, user: AuthUser): Promise<GuestCancelSettings> {
   return adminRead(db, user, async (tx) => {
     const [s] = (
       await tx.execute(sql`
-        select s.enabled, s.min_days_before as "minDaysBefore", s.allow_confirmed as "allowConfirmed", s.allow_paid as "allowPaid",
+        select s.enabled, s.min_days_before as "minDaysBefore", to_char(s.cutoff_time, 'HH24:MI') as "cutoffTime",
+               s.allow_confirmed as "allowConfirmed", s.allow_paid as "allowPaid", s.allow_partial as "allowPartial",
                s.basis, s.updated_at as "updatedAt", nullif(btrim(coalesce(u.last_name, '') || ' ' || coalesce(u.first_name, '')), '') as "updatedBy"
         from guest_cancellation_settings s left join users u on u.id = s.updated_by where s.id = 1`)
     ).rows as unknown as (Omit<GuestCancelSettings, "updatedAt"> & { updatedAt: Date | string })[];
     return s
       ? { ...s, minDaysBefore: s.minDaysBefore === null ? null : Number(s.minDaysBefore), updatedAt: new Date(s.updatedAt).toISOString() }
-      : { enabled: false, minDaysBefore: null, allowConfirmed: false, allowPaid: false, basis: "", updatedAt: new Date(0).toISOString(), updatedBy: null };
+      : {
+          enabled: false,
+          minDaysBefore: null,
+          cutoffTime: null,
+          allowConfirmed: false,
+          allowPaid: false,
+          allowPartial: false,
+          basis: "",
+          updatedAt: new Date(0).toISOString(),
+          updatedBy: null,
+        };
   });
 }
 
-/** Sets the rule. The database requires the deadline for switching it on and a basis for every change, and logs it. */
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Sets the rule. The database requires the deadline for switching it on and a basis for every change, and logs it.
+ * cutoffTime "HH:MM" (local) or null; left out, it is null (the end of the deadline day), as is allowPartial false.
+ */
 export function setGuestCancelSettings(
   db: Database,
   user: AuthUser,
-  v: { enabled: boolean; minDaysBefore: number | null; allowConfirmed: boolean; allowPaid: boolean; basis: string },
+  v: {
+    enabled: boolean;
+    minDaysBefore: number | null;
+    cutoffTime?: string | null;
+    allowConfirmed: boolean;
+    allowPaid: boolean;
+    allowPartial?: boolean;
+    basis: string;
+  },
 ): Promise<Result<undefined>> {
+  const cut = v.cutoffTime?.trim() || null;
+  if (cut !== null && !TIME_RE.test(cut)) return Promise.resolve(fail("Az időpontot óó:pp alakban add meg (pl. 12:00)."));
   return adminWrite(db, user, async (tx) => {
     await tx.execute(
-      sql`select app_guest_cancel_settings_set(${v.enabled}, ${v.minDaysBefore}, ${v.allowConfirmed}, ${v.allowPaid}, ${v.basis.trim().slice(0, 450)})`,
+      sql`select app_guest_cancel_rule_set(${v.enabled}, ${v.minDaysBefore}, ${cut}::time, ${v.allowConfirmed}, ${v.allowPaid}, ${v.allowPartial ?? false}, ${v.basis.trim().slice(0, 450)})`,
     );
     return ok(undefined);
+  });
+}
+
+/** One cancellation (0031): a whole order or one day, by the guest or an admin. */
+export interface OrderCancellation {
+  id: number;
+  scope: "rendeles" | "nap";
+  day: string | null;
+  byRole: string;
+  by: string | null;
+  reason: string;
+  itemCount: number;
+  itemValue: number;
+  /** The payment state when it was cancelled ("fizetve": a manual refund is due). */
+  payment: string;
+  guestDeadline: string | null;
+  at: string;
+}
+
+/**
+ * An admin cancels one day of an order (0031): at any time on or before that day, also after the guest's deadline,
+ * with a reason. Prices stay; the guest (and for a confirmed order the kitchen) is told; logged.
+ */
+export function cancelOrderDay(db: Database, user: AuthUser, id: number, day: string, reason: string): Promise<Result<{ orderCancelled: boolean }>> {
+  if (!reason.trim()) return Promise.resolve(fail("Add meg a lemondás okát."));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return Promise.resolve(fail("Válassz napot."));
+  return adminWrite(db, user, async (tx) => {
+    const [r] = (await tx.execute(sql`select app_admin_cancel_day(${id}, ${day}::date, ${reason.trim().slice(0, 500)}) as r`)).rows as {
+      r: { orderCancelled: boolean };
+    }[];
+    return ok({ orderCancelled: r.r.orderCancelled });
+  });
+}
+
+export interface CancellationRow extends OrderCancellation {
+  orderId: number;
+  orderNumber: string;
+  guest: string;
+  orderStatus: string;
+  paymentStatus: string;
+  /** Refunds recorded for the order (not discarded): prepared and completed, in forints. */
+  refundPrepared: number;
+  refundDone: number;
+}
+
+/**
+ * Every cancellation, newest first (0031), with what the manual refund needs: the payment state at the time and
+ * what has been recorded since. Filter: by whom (vendeg/admin) and only those with a refund still to handle.
+ */
+export function listCancellations(
+  db: Database,
+  user: AuthUser,
+  f: { by?: "vendeg" | "admin" | null; refundDue?: boolean; limit?: number } = {},
+): Promise<CancellationRow[]> {
+  return adminRead(db, user, async (tx) => {
+    const rows = (
+      await tx.execute(sql`
+        select c.id, c.scope, c.day::text as day, c.by_role as "byRole",
+               nullif(btrim(coalesce(u.last_name, '') || ' ' || coalesce(u.first_name, '')), '') as by,
+               c.reason, c.item_count as "itemCount", c.item_value as "itemValue", c.payment_status as payment,
+               to_char(c.guest_deadline, 'YYYY-MM-DD"T"HH24:MI') as "guestDeadline", c.created_at as at,
+               o.id as "orderId", o.number as "orderNumber", o.status::text as "orderStatus", o.payment_status::text as "paymentStatus",
+               gu.last_name || ' ' || gu.first_name as guest,
+               coalesce((select sum(r.amount) from refunds r where r.order_id = o.id and r.status = 'elokeszitve'), 0)::int as "refundPrepared",
+               coalesce((select sum(r.amount) from refunds r where r.order_id = o.id and r.status = 'teljesitve'), 0)::int as "refundDone"
+        from order_cancellations c
+        join orders o on o.id = c.order_id
+        join customers cu on cu.id = o.customer_id
+        join users gu on gu.id = cu.user_id
+        left join users u on u.id = c.by_user
+        where (${f.by ?? null}::text is null or (${f.by ?? null} = 'vendeg' and c.by_role = 'ugyfel') or (${f.by ?? null} = 'admin' and c.by_role <> 'ugyfel'))
+          and (not ${f.refundDue ?? false} or (c.payment_status = 'fizetve'
+               and not exists (select 1 from refunds r where r.order_id = o.id and r.status = 'teljesitve')))
+        order by c.created_at desc, c.id desc
+        limit ${Math.min(Math.max(f.limit ?? 200, 1), 500)}`)
+    ).rows as unknown as (Omit<CancellationRow, "at"> & { at: Date | string })[];
+    return rows.map((r) => ({ ...r, at: new Date(r.at).toISOString() }));
   });
 }
 

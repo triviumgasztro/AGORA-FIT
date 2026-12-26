@@ -262,6 +262,54 @@ export default async function AdminOrderPage({ params }: { params: Promise<{ id:
         </div>
 
         <Section
+          title="Lemondás napokra"
+          description="Egy-egy nap lemondása admin által: a vendég határideje (a jóváhagyott szabály szerint az előző nap 12:00) után is, indoklással. Elmúlt nap nem mondható le. Az árak nem változnak; a vendég (visszaigazolt rendelésnél a konyha is) értesítést kap. Ha nem marad élő tétel, a rendelés is lemondásra kerül."
+        >
+          <div className="flex flex-col gap-4" data-cancel-days-admin>
+            {o.cancelDays.length > 0 ? (
+              <AdminForm
+                op="order.cancelDay"
+                hidden={{ id: o.id }}
+                layout="inline"
+                submitLabel="Nap lemondása"
+                variant="danger"
+                resetOnSuccess
+                confirm="Biztosan lemondod ezt a napot? A nap tételei lemondottak lesznek, a konyha nem készíti el. Ez nem vonható vissza."
+              >
+                <Select
+                  label="Nap"
+                  name="day"
+                  options={o.cancelDays.map((d) => ({
+                    value: d.date,
+                    label: `${dayName(d.date)} – ${d.guestCanStill ? "a vendég még maga is lemondhatja" : "a vendég határideje lejárt"}`,
+                  }))}
+                  className="min-w-80"
+                />
+                <Input label="A lemondás oka (kötelező)" name="reason" required maxLength={450} className="min-w-72" placeholder="pl. a vendég telefonos kérésére" />
+              </AdminForm>
+            ) : (
+              <p className="text-[13.5px] text-muted">Nincs lemondható nap (a rendelés lezárult, vagy minden napja elmúlt vagy lemondott).</p>
+            )}
+            {o.cancellations.length > 0 && (
+              <ol className="flex flex-col gap-2 text-[13.5px]" data-order-cancellations>
+                {o.cancellations.map((c) => (
+                  <li key={c.id} className="border-l-2 border-danger/40 pl-3" data-order-cancellation={c.scope}>
+                    <p className="font-medium">
+                      {c.scope === "nap" && c.day ? `${dayName(c.day)} lemondva` : "A teljes rendelés lemondva"} · {c.itemCount} tétel · {huf(c.itemValue)}
+                    </p>
+                    <p className="text-[12px] text-muted">
+                      {when.format(new Date(c.at))} · {c.by ?? ROLE[c.byRole] ?? c.byRole} ({ROLE[c.byRole] ?? c.byRole})
+                      {c.payment === "fizetve" ? " · kifizetett rendelés: kézi visszatérítés" : ""}
+                    </p>
+                    {c.reason && <p className="text-[12.5px] text-ink-soft">{c.reason}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </Section>
+
+        <Section
           title="Visszatérítés"
           description="Előkészítés és nyilvántartás: a rendszer nem mozgat pénzt. A visszautalás vagy kifizetés után jelöld teljesítettnek, a móddal együtt; ekkor a vendég értesítést kap."
         >

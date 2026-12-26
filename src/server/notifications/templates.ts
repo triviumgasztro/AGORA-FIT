@@ -25,7 +25,8 @@ export type NotificationEvent =
   | "uj_rendeles"
   | "allergen_problema"
   | "visszaterites"
-  | "etrend_feltoltes";
+  | "etrend_feltoltes"
+  | "nap_lemondva";
 
 export const EVENT_LABEL: Record<NotificationEvent, string> = {
   regisztracio: "Sikeres regisztráció",
@@ -45,6 +46,7 @@ export const EVENT_LABEL: Record<NotificationEvent, string> = {
   allergen_problema: "Allergénprobléma",
   visszaterites: "Visszatérítés",
   etrend_feltoltes: "Feltöltött étrend",
+  nap_lemondva: "Egy nap lemondása",
 };
 
 /** Who an event's message is written for (0022); older rows without `audience` are the guest's. */
@@ -130,6 +132,40 @@ export function renderNotification(event: NotificationEvent, p: Payload): Render
           "\nHa kérdésed van, keress minket." +
           SIGN,
       };
+    // 0031: one day of an order cancelled (by the guest or an admin). The admin's reason is not sent to the guest.
+    case "nap_lemondva": {
+      const whole = p.orderCancelled === true;
+      if (audienceOf(p) === "admin")
+        return {
+          subject: `A vendég lemondott egy napot: ${s(p, "orderNumber")}, ${date(s(p, "date"))}`,
+          text:
+            `${s(p, "guest")} a lemondási szabály szerint lemondta a(z) ${s(p, "orderNumber")} számú rendelése ${date(s(p, "date"))} napját ` +
+            `(${s(p, "mealCount")} étkezés, ${ft(p.value)}). ` +
+            (whole ? "A rendelésnek nem maradt élő tétele, ezért a rendelés is lemondásra került. " : "") +
+            (s(p, "payment") === "fizetve" ? "A rendelés ki volt fizetve: a visszatérítés kézi ügyintézés (Lemondások oldal). " : "") +
+            "Az ár nem változott; a részletek a rendelés oldalán láthatók." +
+            STAFF_SIGN,
+        };
+      if (audienceOf(p) === "konyha")
+        return {
+          subject: `Lemondott nap – ne készítsd el: ${s(p, "orderNumber")}, ${date(s(p, "date"))}`,
+          text:
+            `A(z) ${s(p, "orderNumber")} számú, már visszaigazolt rendelés (${s(p, "guestLabel")}) ${date(s(p, "date"))} napját lemondták ` +
+            `(${s(p, "mealCount")} étkezés). Ezeket ne készítsd el; a napi listák már nem tartalmazzák.` +
+            KITCHEN_SIGN,
+        };
+      return {
+        subject: `Lemondott nap a rendelésedben – ${s(p, "orderNumber")}`,
+        text:
+          `${hello(p)}\n\nA(z) ${s(p, "orderNumber")} számú rendelésed ${date(s(p, "date"))} napját (${s(p, "mealCount")} étkezés) ` +
+          (s(p, "by") === "admin" ? "munkatársunk lemondta" : "lemondtad") +
+          "; ezeket az étkezéseket nem készítjük el. " +
+          (whole ? "A rendelésednek nem maradt más étkezése, így a rendelés lemondásra került. " : "A rendelés többi napja változatlan. ") +
+          (s(p, "payment") === "fizetve" ? "A már kifizetett összeg visszatérítéséről külön tájékoztatunk. " : "") +
+          "\n\nHa kérdésed van, keress minket." +
+          SIGN,
+      };
+    }
     case "edzoi_meghivo":
       return {
         subject: `${s(p, "trainerName")} meghívott az AGORA FIT-be`,

@@ -306,12 +306,19 @@ const OPS: Record<string, Op> = {
       await R.setGuestCancelSettings(db, user, {
         enabled: bool(d, "enabled"),
         minDaysBefore: optInt(d, "minDaysBefore"),
+        cutoffTime: str(d, "cutoffTime") || null,
         allowConfirmed: bool(d, "allowConfirmed"),
         allowPaid: bool(d, "allowPaid"),
+        allowPartial: bool(d, "allowPartial"),
         basis: str(d, "basis"),
       }),
       "A lemondási szabály mentve és naplózva.",
     ),
+  // 0031: one day of an order, by an admin (any time on or before the day, with a reason)
+  "order.cancelDay": async (db, user, d) => {
+    const r = await R.cancelOrderDay(db, user, id(d), str(d, "day"), str(d, "reason"));
+    return saved(r, r.ok && r.value.orderCancelled ? "A nap lemondva; a rendelésnek nem maradt élő tétele, ezért a rendelés is lemondva." : "A nap lemondva és naplózva; a konyha nem készíti el.");
+  },
   "order.payment": async (db, user, d) => saved(await R.setPaymentStatus(db, user, id(d), str(d, "to"), str(d, "note")), "A fizetési állapot rögzítve."),
   // held order lines (0018, 0019): the database decides whether a release is allowed
   "hold.release": async (db, user, d) => saved(await H.releaseHeldItem(db, user, id(d), str(d, "note")), "A tétel feloldva: visszakerült a konyhai gyártásba."),

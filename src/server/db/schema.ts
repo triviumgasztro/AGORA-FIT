@@ -12,6 +12,7 @@ import {
   pgTable,
   serial,
   text,
+  time,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
@@ -1217,6 +1218,8 @@ export const notificationEventEnum = pgEnum("notification_event", [
   "visszaterites",
   // 0028
   "etrend_feltoltes",
+  // 0031
+  "nap_lemondva",
 ]);
 
 /**
@@ -1431,12 +1434,41 @@ export const guestCancellationSettings = pgTable("guest_cancellation_settings", 
   id: integer("id").primaryKey().default(1),
   enabled: boolean("enabled").notNull().default(false),
   minDaysBefore: integer("min_days_before"),
+  /** 0031: the deadline's time of day (local); null = the end of the deadline day. */
+  cutoffTime: time("cutoff_time"),
   allowConfirmed: boolean("allow_confirmed").notNull().default(false),
   allowPaid: boolean("allow_paid").notNull().default(false),
+  /** 0031: the guest may cancel single days (each with its own deadline). Off by default: a business decision. */
+  allowPartial: boolean("allow_partial").notNull().default(false),
   basis: text("basis").notNull().default(""),
   updatedBy: integer("updated_by").references(() => users.id),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Every cancellation (0031): a whole order or one day, by the guest (within the rule) or an admin. Written only by
+ * the database (trigger and functions); admins read it. The basis of the "Lemondások" list and the manual refund.
+ */
+export const orderCancellations = pgTable(
+  "order_cancellations",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "restrict" }),
+    scope: text("scope").$type<"rendeles" | "nap">().notNull(),
+    day: date("day", { mode: "string" }),
+    byRole: text("by_role").notNull(),
+    byUser: integer("by_user").references(() => users.id, { onDelete: "set null" }),
+    reason: text("reason").notNull().default(""),
+    itemCount: integer("item_count").notNull(),
+    itemValue: integer("item_value").notNull(),
+    paymentStatus: text("payment_status").notNull(),
+    guestDeadline: timestamp("guest_deadline", { mode: "string" }),
+    createdAt: created(),
+  },
+  (t) => [index("order_cancellations_order_idx").on(t.orderId), index("order_cancellations_created_idx").on(t.createdAt.desc())],
+);
 
 export const retentionPolicies = pgTable("retention_policies", {
   kind: text("kind")

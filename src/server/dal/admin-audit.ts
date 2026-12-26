@@ -67,6 +67,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   etrend_feltoltes_bekuldve: "Étrend feltöltve (vendég)",
   etrend_feltoltes_visszavonva: "Feltöltött étrend visszavonva (vendég)",
   etrend_feltoltes_ellenorzes: "Feltöltött étrend ellenőrzése",
+  // 0031
+  rendeles_nap_lemondva: "Rendelés egy napja lemondva",
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {

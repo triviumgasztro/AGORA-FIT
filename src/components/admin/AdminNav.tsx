@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { PendingIcon } from "@/components/ui/LinkPending";
 import { usePathname } from "next/navigation";
-import { Archive, BadgePercent, Bell, FileUp, BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, OctagonAlert, Receipt, ScrollText, ShieldCheck, Mail, Sparkles, UserRound, Users } from "lucide-react";
+import { Archive, BadgePercent, Ban, Bell, FileUp, BookOpen, ChefHat, ClipboardList, CookingPot, FileWarning, LayoutGrid, Leaf, OctagonAlert, Receipt, ScrollText, ShieldCheck, Mail, Sparkles, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 export const ADMIN_NAV = [
   { href: "/admin", label: "Áttekintés", icon: LayoutGrid },
   { href: "/admin/rendelesek", label: "Rendelések", icon: ClipboardList },
+  { href: "/admin/lemondasok", label: "Lemondások", icon: Ban },
   { href: "/admin/visszatartott", label: "Visszatartott tételek", icon: OctagonAlert },
   { href: "/konyha", label: "Konyhai nézet", icon: CookingPot },
   { href: "/admin/alapanyagok", label: "Alapanyagok", icon: Leaf },

@@ -944,8 +944,55 @@ export interface CancelCheck {
   allowed: boolean;
   code: null | "kikapcsolva" | "nincs" | "allapot" | "visszaigazolt" | "fizetett" | "hatarido";
   minDays?: number;
+  /** 0031: the deadline's time of day ("12:00"), or null for the end of the deadline day. */
+  cutoff?: string | null;
   /** The last day the guest can cancel this order themselves. */
   lastDay?: string | null;
+  /** 0031: the whole order's deadline, local time "YYYY-MM-DDTHH:MM" (exclusive). */
+  deadline?: string | null;
+  /** 0031: whether single days may be cancelled (admin rule). */
+  partial?: boolean;
+  /** 0031: each live day with its own deadline and whether it may be cancelled now. */
+  days?: CancelDay[];
+}
+
+export interface CancelDay {
+  date: string;
+  deadline: string | null;
+  allowed: boolean;
+  code: null | "allapot" | "visszaigazolt" | "fizetett" | "hatarido" | "reszleges_ki";
+}
+
+/**
+ * The guest cancels one day of their order (0031), if the admin's rule allows day cancellation and the day's
+ * deadline has not passed. The database checks again, cancels the day's lines (prices kept), logs and notifies; when
+ * nothing live is left the order is cancelled too.
+ */
+export async function cancelMyOrderDay(
+  db: Database,
+  user: AuthUser,
+  number: string,
+  day: string,
+  reason: string,
+): Promise<{ ok: true; orderCancelled: boolean; paymentStatus: string } | { ok: false; error: string }> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, error: "Ismeretlen nap." };
+  try {
+    return await run(db, user, async (tx, customerId) => {
+      const [o] = await tx
+        .select({ id: t.orders.id })
+        .from(t.orders)
+        .where(and(eq(t.orders.customerId, customerId), eq(t.orders.number, number)));
+      if (!o) return { ok: false as const, error: "Nincs ilyen rendelésed." };
+      const [r] = (await tx.execute(sql`select app_my_order_cancel_day(${o.id}, ${day}::date, ${reason.slice(0, 300)}) as r`)).rows as {
+        r: { orderCancelled: boolean; payment: string };
+      }[];
+      return { ok: true as const, orderCancelled: r.r.orderCancelled, paymentStatus: r.r.payment };
+    });
+  } catch (e) {
+    const message = refusal(e);
+    if (message) return { ok: false, error: message };
+    throw e;
+  }
 }
 
 /**

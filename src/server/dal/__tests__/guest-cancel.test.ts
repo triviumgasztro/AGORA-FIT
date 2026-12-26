@@ -72,6 +72,13 @@ afterAll(async () => {
 });
 
 describe("off by default: no deadline is invented", () => {
+  // 2026-12-26: since 0031 the database starts with the approved rule (the day before, 12:00; cancel-rule.test.ts).
+  // This file checks the switched-off state and the configurable rule of 0026, so it switches the rule off first –
+  // an admin can do the same at any time. The checks themselves are unchanged.
+  beforeAll(async () => {
+    expect(await setRule(false, null)).toEqual({ ok: true, value: undefined });
+  });
+
   it("starts switched off with no deadline; the guest sees no cancel option and cannot cancel, even directly", async () => {
     const s = await A.getGuestCancelSettings(conn.db, u.admin);
     expect(s).toMatchObject({ enabled: false, minDaysBefore: null, allowConfirmed: false, allowPaid: false });
@@ -216,7 +223,7 @@ describe("switched on (test deadline)", () => {
   it("switched off again: no guest cancellation, the rule kept in the log", async () => {
     await setRule(false, 3);
     expect((await getMyOrderDetail(conn.db, u.bence, "AF-2026-0421"))?.cancel).toMatchObject({ allowed: false, code: "kikapcsolva" });
-    // Every successful change is logged (10 in this file); refused ones are not.
-    expect(Number((await sys(sql`select count(*) as n from audit_log where action = 'lemondasi_szabaly'`))[0].n)).toBe(10);
+    // Every successful change is logged (11 in this file, plus the approved rule set by migration 0031); refused ones are not.
+    expect(Number((await sys(sql`select count(*) as n from audit_log where action = 'lemondasi_szabaly'`))[0].n)).toBe(12);
   });
 });

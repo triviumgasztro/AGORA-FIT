@@ -129,9 +129,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
  * values come from the business (e.g. the terms and conditions), not from the system. Every change is logged.
  */
 function GuestCancelRule({ rule }: { rule: GuestCancelSettings }) {
+  const when =
+    rule.minDaysBefore === 1
+      ? "a rendelési napot megelőző nap"
+      : rule.minDaysBefore === 0
+        ? "a rendelési nap"
+        : `${rule.minDaysBefore} nappal a rendelési nap előtt`;
   const summary = rule.enabled
-    ? `bekapcsolva – legkésőbb ${rule.minDaysBefore} nappal az első kiszállítási nap előtt` +
-      `${rule.allowConfirmed ? ", visszaigazolt rendelésnél is" : ""}${rule.allowPaid ? ", kifizetett rendelésnél is" : ""}`
+    ? `bekapcsolva – ${when} ${rule.cutoffTime ? `${rule.cutoffTime}-ig` : "végéig"}` +
+      `${rule.allowConfirmed ? ", visszaigazolt rendelésnél is" : ""}${rule.allowPaid ? ", kifizetett rendelésnél is (kézi visszatérítés)" : ""}` +
+      `${rule.allowPartial ? ", egy-egy nap is" : ", csak a teljes rendelés"}`
     : "kikapcsolva (csak az admin mondhat le)";
   return (
     <details className="mb-5 rounded-[var(--radius-control)] border border-sand-200 bg-white px-4 py-3" data-guest-cancel-rule={rule.enabled ? "be" : "ki"}>
@@ -140,9 +147,11 @@ function GuestCancelRule({ rule }: { rule: GuestCancelSettings }) {
       </summary>
       <div className="mt-3 max-w-3xl text-[13.5px] text-ink-soft">
         <p>
-          Bekapcsolva a vendég a saját rendelését a Rendeléseim oldalon egészében lemondhatja, ha még nem került a konyhára (leadva, illetve
-          engedéllyel visszaigazolva), és egyik napja sem esik a határidőn belülre. A határidőt a rendszer nem javasolja: az ÁSZF szerint
-          add meg. Az árak nem változnak; kifizetett rendelés lemondásakor a rendelés visszatérítésre vár (pénz nem mozdul).
+          Jóváhagyott szabály (2026-12-26): a vendég a rendelési napot megelőző nap 12:00-ig mondhatja le a rendelését; utána csak admin
+          módosíthat; minden lemondás naplózódik; a visszatérítés kézi ügyintézés. A teljes rendelés határideje az első még élő nap
+          határideje. Egy-egy nap lemondása (ha engedélyezett) napi határidővel működik; bekapcsolása üzleti döntés, mert a minimális
+          rendelési értéket, a kiszállítási díjat és a kedvezményeket érinti. Az árak egyik esetben sem változnak, pénz nem mozdul. A
+          határidő után a napokat a rendelés oldalán az admin mondhatja le, indoklással.
         </p>
         {rule.basis && (
           <p className="mt-1 text-[12.5px] text-muted">
@@ -152,7 +161,7 @@ function GuestCancelRule({ rule }: { rule: GuestCancelSettings }) {
         <AdminForm op="order.guestCancel" layout="inline" submitLabel="Szabály mentése" variant="secondary" className="mt-3">
           <Check label="Vendég általi lemondás bekapcsolva" name="enabled" defaultChecked={rule.enabled} />
           <Input
-            label="Határidő: legalább ennyi nappal az első kiszállítási nap előtt"
+            label="Határidő: ennyi nappal a rendelési nap előtt (1 = előző nap)"
             name="minDaysBefore"
             type="number"
             min={0}
@@ -161,8 +170,10 @@ function GuestCancelRule({ rule }: { rule: GuestCancelSettings }) {
             defaultValue={rule.minDaysBefore ?? ""}
             className="w-80"
           />
+          <Input label="Időpont (üres = a nap vége)" name="cutoffTime" type="time" defaultValue={rule.cutoffTime ?? ""} className="w-48" />
           <Check label="Visszaigazolt rendelésnél is" name="allowConfirmed" defaultChecked={rule.allowConfirmed} />
-          <Check label="Kifizetett rendelésnél is (visszatérítésre vár)" name="allowPaid" defaultChecked={rule.allowPaid} />
+          <Check label="Kifizetett rendelésnél is (kézi visszatérítés)" name="allowPaid" defaultChecked={rule.allowPaid} />
+          <Check label="Egy-egy nap is lemondható (üzleti döntés)" name="allowPartial" defaultChecked={rule.allowPartial} />
           <Input label="A szabály alapja (kötelező, pl. ÁSZF pont)" name="basis" required maxLength={450} className="w-72" />
         </AdminForm>
       </div>
