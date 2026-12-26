@@ -239,6 +239,13 @@
       "when": 1798600000000,
       "tag": "0033_fizetesi_esemenyek",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0034_jogosultsag_szigoritas",
+      "breakpoints": true
     }
   ]
 }
